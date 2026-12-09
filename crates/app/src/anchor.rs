@@ -141,6 +141,7 @@ pub struct DesktopAnchor {
     show_desktop_active: bool,
     retry_step: usize,
     _hook: Option<WinEventHook>,
+    _minimize_hook: Option<WinEventHook>,
     quick: QuickHide,
     icons: DesktopIcons,
     pub quick_hide_enabled: bool,
@@ -213,6 +214,7 @@ impl DesktopAnchor {
             .ex_style(style::EX_NOACTIVATE | style::EX_TOOLWINDOW)
             .bounds(0, 0, 0, 0)
             .create(handler)?;
+        let _ = pecofence_platform::dwm::set_excluded_from_peek(sentinel.hwnd(), true);
         sentinel.show_no_activate();
 
         let hook = {
@@ -238,6 +240,23 @@ impl DesktopAnchor {
             }
         };
 
+        let minimize_hook = {
+            let cell = Rc::downgrade(&cell);
+            WinEventHook::install(
+                winevent::SYSTEM_MINIMIZESTART,
+                winevent::SYSTEM_MINIMIZEEND,
+                Box::new(move |_event, _hwnd| {
+                    if let Some(cell) = cell.upgrade()
+                        && let Ok(mut guard) = cell.try_borrow_mut()
+                        && let Some(anchor) = guard.as_mut()
+                    {
+                        anchor.on_minimize_event();
+                    }
+                }),
+            )
+            .ok()
+        };
+
         let anchor = DesktopAnchor {
             generation,
             mode,
@@ -248,6 +267,7 @@ impl DesktopAnchor {
             show_desktop_active: false,
             retry_step: 0,
             _hook: hook,
+            _minimize_hook: minimize_hook,
             quick: QuickHide::default(),
             icons: DesktopIcons::new(),
             quick_hide_enabled,
@@ -369,6 +389,9 @@ impl DesktopAnchor {
             // Each fence is inserted directly above the host, so the *last* one placed ends up
             // lowest. Iterate in reverse: the end of `fences` (newest / last raised) is on top.
             for (f, shadow) in s.fences.clone().into_iter().rev() {
+                if desktop::is_iconic(f) {
+                    desktop::show_no_activate(f);
+                }
                 if let Err(e) = place(f) {
                     tracing::warn!(hwnd = ?f, error = %e, "anchor SetWindowPos failed");
                 }
@@ -427,6 +450,18 @@ impl DesktopAnchor {
             }
         }
         false
+    }
+
+    /// Taskbar "Show desktop" (bottom-right click) and Win+D minimize app windows even when
+    /// foreground stays on `Shell_TrayWnd`. Re-anchor immediately and run the fast retry ladder
+    /// so fences stay visible above the raised desktop host.
+    fn on_minimize_event(&mut self) {
+        if self.peeking || self.behavior == ShowDesktopBehavior::HideWithDesktop {
+            return;
+        }
+        self.ensure_anchored("minimize");
+        self.retry_step = 0;
+        self.sentinel.set_timer(TIMER_RETRY, RETRY_DELAYS_MS[0]);
     }
 
     pub fn on_foreground(&mut self, hwnd: HWND) {

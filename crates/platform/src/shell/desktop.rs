@@ -282,16 +282,21 @@ pub fn insert_above(hwnd: HWND, host: HWND) -> Result<()> {
             above
         };
         match SetWindowPos(hwnd, Some(insert_after), 0, 0, 0, 0, ANCHOR_FLAGS).ok() {
-            Err(e)
-                if e.code() == E_ACCESS_DENIED
-                    && GetWindow(host, GW_HWNDNEXT as u32).0.is_null() =>
-            {
-                tracing::debug!(
-                    ?above,
-                    "placement under an elevated window refused; anchoring from the bottom"
-                );
-                SetWindowPos(hwnd, Some(HWND_BOTTOM), 0, 0, 0, 0, ANCHOR_FLAGS).ok()?;
-                SetWindowPos(host, Some(HWND_BOTTOM), 0, 0, 0, 0, ANCHOR_FLAGS).ok()
+            Err(e) if e.code() == E_ACCESS_DENIED => {
+                if GetWindow(host, GW_HWNDNEXT as u32).0.is_null() {
+                    tracing::debug!(
+                        ?above,
+                        "placement under an elevated window refused; anchoring from the bottom"
+                    );
+                    SetWindowPos(hwnd, Some(HWND_BOTTOM), 0, 0, 0, 0, ANCHOR_FLAGS).ok()?;
+                    SetWindowPos(host, Some(HWND_BOTTOM), 0, 0, 0, 0, ANCHOR_FLAGS).ok()
+                } else {
+                    tracing::debug!(
+                        ?above,
+                        "placement under an elevated window refused while host is raised; placing at HWND_TOP"
+                    );
+                    SetWindowPos(hwnd, Some(HWND_TOP), 0, 0, 0, 0, ANCHOR_FLAGS).ok()
+                }
             }
             placed => placed,
         }

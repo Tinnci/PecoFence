@@ -250,6 +250,9 @@ impl ShadowWindow {
             )
             .bounds(0, 0, 1, 1)
             .create(handler)?;
+        let hwnd = window.hwnd();
+        let _ = pecofence_platform::dwm::set_excluded_from_peek(hwnd, true);
+        let _ = pecofence_platform::dwm::set_transitions_disabled(hwnd, true);
         Ok(Self {
             window,
             style,

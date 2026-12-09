@@ -635,6 +635,10 @@ pub(super) fn on_syscommand(
 ) -> Option<isize> {
     let HandlerCtx { view, .. } = h;
     let cmd = (wparam & 0xFFF0) as u32;
+    // Desktop fences must never minimize (e.g. from taskbar "Show desktop" / Minimize All).
+    if cmd == 0xF020 {
+        return Some(0);
+    }
     let locked = view
         .try_borrow()
         .ok()
