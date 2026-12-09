@@ -627,9 +627,9 @@ impl SettingsComponent {
             .is_back_button_visible(NavigationViewBackButtonVisible::Collapsed)
             .is_settings_visible(false)
             .is_pane_open(self.pane_open)
-            .open_pane_length(280.0)
+            .open_pane_length(if self.pane_open { 280.0 } else { 48.0 })
             .pane_title(
-                if self.navigation_mode == NavigationViewDisplayMode::Expanded {
+                if self.pane_open && self.navigation_mode == NavigationViewDisplayMode::Expanded {
                     "PecoFence"
                 } else {
                     ""

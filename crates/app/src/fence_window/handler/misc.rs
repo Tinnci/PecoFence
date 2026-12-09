@@ -38,7 +38,7 @@ pub(super) fn on_showwindow(
     h: &HandlerCtx,
     hwnd: HWND,
     wparam: usize,
-    _lparam: isize,
+    lparam: isize,
 ) -> Option<isize> {
     let HandlerCtx { view, .. } = h;
     // State under the borrow; the shadow's ShowWindow after it.
@@ -54,6 +54,9 @@ pub(super) fn on_showwindow(
             v.reset_root();
             (v.shadow.hwnd(), true)
         } else {
+            if lparam != 0 {
+                tracing::info!(?hwnd, lparam, "fence received external WM_SHOWWINDOW(hide)");
+            }
             // Hidden (possibly from outside, mid-fade): a stale completion
             // must not show the shadow of a hidden window — and a retiring
             // window whose exit fade was cut short still has to be dropped.

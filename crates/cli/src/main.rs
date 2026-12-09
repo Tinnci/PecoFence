@@ -22,6 +22,7 @@ USAGE
   pecofence-cli order   --fence ID|TITLE [--by MODE] [--limit N] [OPTIONS]
   pecofence-cli status  [--instance NAME] [--json]
   pecofence-cli quit    [--wait SECONDS] [--instance NAME] [--json]
+  pecofence-cli log     <error|warn|info|debug|trace> [--instance NAME] [--json]
 
 COMMANDS
   fences    List fences with their kind, item count and sort mode.
@@ -33,12 +34,15 @@ COMMANDS
   quit      Ask the running app to save and exit, like the tray's Exit, and wait for it
             (default 30 s, --wait 0 to return at once). Never force-closes; succeeds when
             PecoFence is not running.
+  log       Live-reload the running app's log level (error, warn, info, debug, trace)
+            without restarting.
 
 OPTIONS
   --workspace PATH  workspace.v2.json, or the folder holding it. Default: $PECOFENCE_WORKSPACE,
                     then a portable config/ folder next to this program, then %APPDATA%\\PecoFence.
   --layout N        Monitor layout index (default 0; `fences` reports how many exist).
-  --instance NAME   A named test instance (PECOFENCE_INSTANCE) for status and quit.
+  --instance NAME   A named test instance (PECOFENCE_INSTANCE) for status, quit and log.
+  --level LEVEL     Log level for `log` (optional flag form of the positional level).
   --json            One JSON envelope on stdout; errors as an envelope on stderr.
   -h, --help        This text.   -V, --version   Version.
 
@@ -48,6 +52,7 @@ EXAMPLES
   pecofence-cli order --fence Apps --by frequent --limit 10
   pecofence-cli status --json
   pecofence-cli quit --wait 60
+  pecofence-cli log debug --json
 
 Nothing here changes the workspace. Results reflect the last save; PecoFence saves shortly
 after each change. Apply a suggestion in PecoFence: right-click the fence → Suggestions.
@@ -88,6 +93,7 @@ struct Options {
     by: Option<String>,
     instance: Option<String>,
     wait: Option<u32>,
+    level: Option<String>,
 }
 
 fn parse(args: &[String]) -> Result<Options, Failure> {
@@ -113,6 +119,7 @@ fn parse(args: &[String]) -> Result<Options, Failure> {
             }
             "--fence" => options.fence = Some(value(arg)?),
             "--instance" => options.instance = Some(value(arg)?),
+            "--level" => options.level = Some(value(arg)?),
             "--wait" => {
                 let raw = value(arg)?;
                 match raw.parse::<u32>() {
@@ -155,19 +162,26 @@ fn parse(args: &[String]) -> Result<Options, Failure> {
                 options.by = Some(by);
             }
             command if !command.starts_with('-') && options.command.is_empty() => {
-                if !["fences", "suggest", "order", "status", "quit"].contains(&command) {
+                if !["fences", "suggest", "order", "status", "quit", "log"].contains(&command) {
                     return Err(Failure::usage(format!(
-                        "unknown command {command:?}; use fences, suggest, order, status or quit"
+                        "unknown command {command:?}; use fences, suggest, order, status, quit or log"
                     )));
                 }
                 options.command = command.into();
+            }
+            positional
+                if !positional.starts_with('-')
+                    && options.command == "log"
+                    && options.level.is_none() =>
+            {
+                options.level = Some(positional.into());
             }
             other => return Err(Failure::usage(format!("unexpected argument {other:?}"))),
         }
     }
     if options.command.is_empty() {
         return Err(Failure::usage(
-            "missing command: fences, suggest, order, status or quit",
+            "missing command: fences, suggest, order, status, quit or log",
         ));
     }
     let only = |flag: &str, allowed: &[&str], set: bool| {
@@ -186,10 +200,11 @@ fn parse(args: &[String]) -> Result<Options, Failure> {
     only("--by", &["order"], options.by.is_some())?;
     only(
         "--instance",
-        &["status", "quit"],
+        &["status", "quit", "log"],
         options.instance.is_some(),
     )?;
     only("--wait", &["quit"], options.wait.is_some())?;
+    only("--level", &["log"], options.level.is_some())?;
     only(
         "--workspace/--layout",
         &["fences", "suggest", "order"],
@@ -198,6 +213,11 @@ fn parse(args: &[String]) -> Result<Options, Failure> {
     if options.command == "order" && options.fence.is_none() {
         return Err(Failure::usage(
             "order needs --fence ID|TITLE (see `pecofence-cli fences`)",
+        ));
+    }
+    if options.command == "log" && options.level.is_none() {
+        return Err(Failure::usage(
+            "log needs a level: error, warn, info, debug or trace",
         ));
     }
     Ok(options)
@@ -609,6 +629,7 @@ fn main_with(args: &[String], env: &Env, now: i64) -> (u8, String, String) {
         command => match command {
             "status" => lifecycle::status(&options, env, now),
             "quit" => lifecycle::quit(&options, env),
+            "log" => lifecycle::set_log_level(&options, env),
             _ => run(&options, env, now),
         }
         .map(|output| {

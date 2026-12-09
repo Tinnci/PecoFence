@@ -637,6 +637,7 @@ pub(super) fn on_syscommand(
     let cmd = (wparam & 0xFFF0) as u32;
     // Desktop fences must never minimize (e.g. from taskbar "Show desktop" / Minimize All).
     if cmd == 0xF020 {
+        tracing::info!("blocked SC_MINIMIZE on desktop fence");
         return Some(0);
     }
     let locked = view

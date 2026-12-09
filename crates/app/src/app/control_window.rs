@@ -34,6 +34,28 @@ pub(super) fn build_control_handler(
                     update_quit_queue.push(Command::Desktop(DesktopCmd::Quit));
                     Some(0)
                 }
+                pecofence_shell_contract::WM_APP_LOG_LEVEL => {
+                    if let Some(level) = u32::try_from(wparam)
+                        .ok()
+                        .and_then(pecofence_shell_contract::LogLevel::from_id)
+                    {
+                        match crate::reload_log_filter(level.cli_name()) {
+                            Ok(()) => {
+                                tracing::info!(
+                                    level = level.cli_name(),
+                                    "log level updated via CLI"
+                                );
+                                Some(1)
+                            }
+                            Err(error) => {
+                                tracing::warn!(%error, level = level.cli_name(), "failed to update log level");
+                                Some(0)
+                            }
+                        }
+                    } else {
+                        Some(0)
+                    }
+                }
                 pecofence_shell_contract::WM_APP_SHELL_COMMAND_AT => {
                     if let Some(command) = ShellCommand::from_wire(wparam, lparam) {
                         shell_command_queue

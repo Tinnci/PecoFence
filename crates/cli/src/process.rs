@@ -13,6 +13,12 @@ pub fn request_quit(title: &str) -> Option<u32> {
     imp::request_quit(title)
 }
 
+/// Posts a live log-level update to the control window titled `title`. Returns the pid that
+/// owns the window, or `None` when no such window exists.
+pub fn set_log_level(title: &str, level: pecofence_shell_contract::LogLevel) -> Option<u32> {
+    imp::set_log_level(title, level)
+}
+
 /// Waits up to `timeout_ms` for `pid` to exit. `Some(true)`: it exited; `Some(false)`: still
 /// running; `None`: it could not be opened (already gone, or no access).
 pub fn wait_exit(pid: u32, timeout_ms: u32) -> Option<bool> {
@@ -112,7 +118,7 @@ mod imp {
         text.encode_utf16().chain(Some(0)).collect()
     }
 
-    pub fn request_quit(title: &str) -> Option<u32> {
+    fn post_control(title: &str, message: u32, wparam: usize) -> Option<u32> {
         let title = wide(title);
         // SAFETY: null class matches any class; the title is NUL-terminated.
         let window = unsafe { FindWindowW(std::ptr::null(), title.as_ptr()) };
@@ -123,9 +129,20 @@ mod imp {
         // SAFETY: valid window handle and out pointer.
         unsafe { GetWindowThreadProcessId(window, &mut pid) };
         // SAFETY: posting a message id the control window defines; no pointers are passed.
-        let posted =
-            unsafe { PostMessageW(window, pecofence_shell_contract::WM_APP_QUIT_REQUEST, 0, 0) };
+        let posted = unsafe { PostMessageW(window, message, wparam, 0) };
         (posted != 0).then_some(pid)
+    }
+
+    pub fn request_quit(title: &str) -> Option<u32> {
+        post_control(title, pecofence_shell_contract::WM_APP_QUIT_REQUEST, 0)
+    }
+
+    pub fn set_log_level(title: &str, level: pecofence_shell_contract::LogLevel) -> Option<u32> {
+        post_control(
+            title,
+            pecofence_shell_contract::WM_APP_LOG_LEVEL,
+            level as usize,
+        )
     }
 
     pub fn wait_exit(pid: u32, timeout_ms: u32) -> Option<bool> {
@@ -145,6 +162,9 @@ mod imp {
         None
     }
     pub fn request_quit(_title: &str) -> Option<u32> {
+        None
+    }
+    pub fn set_log_level(_title: &str, _level: pecofence_shell_contract::LogLevel) -> Option<u32> {
         None
     }
     pub fn wait_exit(_pid: u32, _timeout_ms: u32) -> Option<bool> {

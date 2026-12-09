@@ -139,6 +139,10 @@ pub struct DesktopAnchor {
     sentinel: Window,
     fences: Vec<(HWND, Option<HWND>)>,
     show_desktop_active: bool,
+    /// True while Explorer has raised the desktop host into the topmost band (Win11 24H2 Show
+    /// Desktop / bottom-right Peek click) and we temporarily promoted fences to `WS_EX_TOPMOST`
+    /// to stay visible above it.
+    show_desktop_topmost: bool,
     retry_step: usize,
     _hook: Option<WinEventHook>,
     _minimize_hook: Option<WinEventHook>,
@@ -265,6 +269,7 @@ impl DesktopAnchor {
             sentinel,
             fences: Vec::new(),
             show_desktop_active: false,
+            show_desktop_topmost: false,
             retry_step: 0,
             _hook: hook,
             _minimize_hook: minimize_hook,
@@ -377,6 +382,20 @@ impl DesktopAnchor {
             });
             return;
         };
+        let host_topmost = desktop::is_topmost(host.host);
+        if !host_topmost && self.show_desktop_topmost {
+            self.with_anchoring(|s| {
+                for w in s.all_windows() {
+                    let _ = desktop::set_topmost(w, false);
+                }
+            });
+            self.show_desktop_topmost = false;
+            tracing::info!(reason, "cleared show-desktop topmost promotion");
+        }
+        if host_topmost {
+            self.promote_above_raised_host(reason);
+            return;
+        }
         self.with_anchoring(|s| {
             let mode = s.mode;
             let place = |w: HWND| -> Result<()> {
@@ -396,6 +415,40 @@ impl DesktopAnchor {
                     tracing::warn!(hwnd = ?f, error = %e, "anchor SetWindowPos failed");
                 }
                 if let Some(sh) = shadow {
+                    let _ = desktop::insert_after(sh, f);
+                }
+            }
+        });
+        // On Windows 11 24H2, clicking the bottom-right "Show desktop" button raises Progman
+        // above the entire normal z-order band (even when `is_topmost(Progman)` reports false or
+        // switches asynchronously), so `HWND_TOP` in the normal band leaves fences stuck below
+        // Progman. Promote to `WS_EX_TOPMOST` while Show Desktop is active; cleared as soon as
+        // a normal app takes foreground or Progman drops back down.
+        if self.behavior == ShowDesktopBehavior::KeepVisible
+            && !self.fences.is_empty()
+            && self.desktop_is_raised_over_us()
+        {
+            self.promote_above_raised_host(reason);
+        }
+    }
+
+    fn promote_above_raised_host(&mut self, reason: &str) {
+        if !self.show_desktop_topmost {
+            tracing::info!(
+                reason,
+                "promoting fences to topmost band above raised desktop host"
+            );
+        }
+        self.show_desktop_topmost = true;
+        self.with_anchoring(|s| {
+            let _ = desktop::set_topmost(s.sentinel.hwnd(), true);
+            for (f, shadow) in s.fences.clone().into_iter().rev() {
+                if desktop::is_iconic(f) {
+                    desktop::show_no_activate(f);
+                }
+                let _ = desktop::set_topmost(f, true);
+                if let Some(sh) = shadow {
+                    let _ = desktop::set_topmost(sh, true);
                     let _ = desktop::insert_after(sh, f);
                 }
             }
@@ -459,6 +512,16 @@ impl DesktopAnchor {
         if self.peeking || self.behavior == ShowDesktopBehavior::HideWithDesktop {
             return;
         }
+        let raised = self.desktop_is_raised_over_us();
+        let anchored = self.is_anchored();
+        if raised || !anchored {
+            tracing::info!(
+                raised,
+                anchored,
+                zorder = %self.zorder_report(false),
+                "minimize event triggered reanchor"
+            );
+        }
         self.ensure_anchored("minimize");
         self.retry_step = 0;
         self.sentinel.set_timer(TIMER_RETRY, RETRY_DELAYS_MS[0]);
@@ -492,7 +555,20 @@ impl DesktopAnchor {
         }
         let is_desktop = self.is_desktop_window(hwnd);
         let raised = self.desktop_is_raised_over_us();
-        tracing::debug!(?hwnd, %cls, is_desktop, raised, "foreground changed");
+        let anchored = self.is_anchored();
+        if is_desktop || raised || self.show_desktop_active || cls == "Shell_TrayWnd" || !anchored {
+            tracing::info!(
+                ?hwnd,
+                %cls,
+                is_desktop,
+                raised,
+                anchored,
+                show_desktop = self.show_desktop_active,
+                "foreground desktop/shell transition"
+            );
+        } else {
+            tracing::debug!(?hwnd, %cls, is_desktop, raised, "foreground changed");
+        }
 
         if is_desktop {
             self.set_raw_input_sink(true);
@@ -511,9 +587,20 @@ impl DesktopAnchor {
             if self.behavior == ShowDesktopBehavior::HideWithDesktop {
                 return;
             }
-        } else if !is_desktop && self.show_desktop_active {
-            tracing::info!("show-desktop ended");
-            self.show_desktop_active = false;
+        } else if !is_desktop && (self.show_desktop_active || self.show_desktop_topmost) {
+            if self.show_desktop_active {
+                tracing::info!("show-desktop ended");
+                self.show_desktop_active = false;
+            }
+            if self.show_desktop_topmost && cls != "Shell_TrayWnd" {
+                self.with_anchoring(|s| {
+                    for w in s.all_windows() {
+                        let _ = desktop::set_topmost(w, false);
+                    }
+                });
+                self.show_desktop_topmost = false;
+                tracing::info!(%cls, "cleared show-desktop topmost on app foreground");
+            }
         }
 
         // Explorer may reorder the host slightly after the foreground event, so verify now and
@@ -554,6 +641,7 @@ impl DesktopAnchor {
                     }
                 }
             });
+            self.show_desktop_topmost = false;
             self.reanchor("peek off");
             tracing::info!("peek off");
         }
@@ -581,8 +669,29 @@ impl DesktopAnchor {
         }
         let resolved = desktop::resolve_icon_host(self.generation);
         if resolved != self.host || !self.is_anchored() {
+            let first_fence = self.fences.first().map(|(f, _)| {
+                (
+                    *f,
+                    desktop::is_visible(*f),
+                    desktop::is_iconic(*f),
+                    desktop::is_cloaked(*f),
+                )
+            });
+            tracing::info!(
+                reason,
+                host_changed = resolved != self.host,
+                ?first_fence,
+                "reanchoring desktop fences"
+            );
             self.reanchor(reason);
             self.reconcile_visibility(&[]);
+            if !self.is_anchored() {
+                tracing::warn!(
+                    reason,
+                    zorder = %self.zorder_report(false),
+                    "fences still not anchored after reanchor"
+                );
+            }
         }
     }
 

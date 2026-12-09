@@ -9,6 +9,52 @@ pub const WM_APP_QUIT_REQUEST: u32 = 0x800e;
 pub const WM_APP_SHELL_COMMAND: u32 = 0x800f;
 /// WM_APP + 16; carries signed 32-bit screen coordinates in LPARAM.
 pub const WM_APP_SHELL_COMMAND_AT: u32 = 0x8010;
+/// WM_APP + 17; carries a `LogLevel` id in WPARAM to live-reload the app's log filter.
+pub const WM_APP_LOG_LEVEL: u32 = 0x8011;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u32)]
+pub enum LogLevel {
+    Error = 1,
+    Warn = 2,
+    Info = 3,
+    Debug = 4,
+    Trace = 5,
+}
+
+impl LogLevel {
+    pub const fn from_id(id: u32) -> Option<Self> {
+        match id {
+            1 => Some(Self::Error),
+            2 => Some(Self::Warn),
+            3 => Some(Self::Info),
+            4 => Some(Self::Debug),
+            5 => Some(Self::Trace),
+            _ => None,
+        }
+    }
+
+    pub const fn cli_name(self) -> &'static str {
+        match self {
+            Self::Error => "error",
+            Self::Warn => "warn",
+            Self::Info => "info",
+            Self::Debug => "debug",
+            Self::Trace => "trace",
+        }
+    }
+
+    pub fn from_cli_name(name: &str) -> Option<Self> {
+        match name.trim().to_ascii_lowercase().as_str() {
+            "error" => Some(Self::Error),
+            "warn" | "warning" => Some(Self::Warn),
+            "info" => Some(Self::Info),
+            "debug" => Some(Self::Debug),
+            "trace" => Some(Self::Trace),
+            _ => None,
+        }
+    }
+}
 
 /// The control window title of the main instance or of a named test instance
 /// (`PECOFENCE_INSTANCE`).
@@ -118,5 +164,16 @@ mod tests {
         }
         assert_eq!(ShellCommand::from_wire(0, 0), None);
         assert_eq!(ShellCommand::from_wire(usize::MAX, 0), None);
+    }
+
+    #[test]
+    fn log_level_round_trips() {
+        for id in 1..=5 {
+            let level = LogLevel::from_id(id).unwrap();
+            assert_eq!(LogLevel::from_cli_name(level.cli_name()), Some(level));
+        }
+        assert_eq!(LogLevel::from_cli_name("WARNING"), Some(LogLevel::Warn));
+        assert_eq!(LogLevel::from_id(0), None);
+        assert_eq!(LogLevel::from_cli_name("verbose"), None);
     }
 }

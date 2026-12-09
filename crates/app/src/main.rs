@@ -98,10 +98,22 @@ fn log_file_path() -> Option<std::path::PathBuf> {
     Some(dir.join(name))
 }
 
+type LogReloader = Box<dyn Fn(&str) -> std::result::Result<(), String> + Send + Sync>;
+static LOG_RELOADER: std::sync::OnceLock<LogReloader> = std::sync::OnceLock::new();
+
+/// Live-reloads the running process's `tracing` filter directive (used by `WM_APP_LOG_LEVEL`).
+pub(crate) fn reload_log_filter(directive: &str) -> std::result::Result<(), String> {
+    let reload = LOG_RELOADER
+        .get()
+        .ok_or_else(|| "logging not initialized".to_string())?;
+    reload(directive)
+}
+
 /// `RUST_LOG` filters as usual (default `info`). Output goes to the log file and to stderr; the
 /// latter only shows up when a console is attached.
 fn init_logging() {
     use tracing_subscriber::fmt::writer::MakeWriterExt;
+    use tracing_subscriber::util::SubscriberInitExt;
     let filter = tracing_subscriber::EnvFilter::try_from_default_env()
         .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info"));
     let file = log_file_path().and_then(|path| {
@@ -112,17 +124,32 @@ fn init_logging() {
     match file {
         Some(file) => {
             let file = std::sync::Mutex::new(file);
-            tracing_subscriber::fmt()
+            let builder = tracing_subscriber::fmt()
                 .with_env_filter(filter)
                 .with_ansi(false)
                 .with_writer(file.and(std::io::stderr))
-                .init();
+                .with_filter_reloading();
+            let handle = builder.reload_handle();
+            let _ = LOG_RELOADER.set(Box::new(move |directive| {
+                let next =
+                    tracing_subscriber::EnvFilter::try_new(directive).map_err(|e| e.to_string())?;
+                handle.reload(next).map_err(|e| e.to_string())
+            }));
+            builder.finish().init();
         }
         None => {
-            tracing_subscriber::fmt()
+            let builder = tracing_subscriber::fmt()
                 .with_env_filter(filter)
+                .with_ansi(false)
                 .with_writer(std::io::stderr)
-                .init();
+                .with_filter_reloading();
+            let handle = builder.reload_handle();
+            let _ = LOG_RELOADER.set(Box::new(move |directive| {
+                let next =
+                    tracing_subscriber::EnvFilter::try_new(directive).map_err(|e| e.to_string())?;
+                handle.reload(next).map_err(|e| e.to_string())
+            }));
+            builder.finish().init();
         }
     }
 }

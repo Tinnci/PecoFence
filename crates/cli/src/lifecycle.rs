@@ -262,3 +262,45 @@ pub fn quit(options: &Options, env: &Env) -> Result<Output, Failure> {
         meta,
     })
 }
+
+pub(crate) fn set_log_level(options: &Options, env: &Env) -> Result<Output, Failure> {
+    let raw = options
+        .level
+        .as_deref()
+        .ok_or_else(|| Failure::usage("log needs a level: error, warn, info, debug or trace"))?;
+    let level = pecofence_shell_contract::LogLevel::from_cli_name(raw).ok_or_else(|| {
+        Failure::usage(format!(
+            "unknown log level {raw:?}; use error, warn, info, debug or trace"
+        ))
+    })?;
+    let title = pecofence_shell_contract::control_title(options.instance.as_deref());
+    let Some(pid) = crate::process::set_log_level(&title, level) else {
+        return Err(Failure {
+            code: "NOT_RUNNING",
+            message: "PecoFence is not running".into(),
+            action: "Start PecoFence first, or pass --instance NAME for a named instance.".into(),
+            exit: 1,
+        });
+    };
+    let log_path = local_dir(env).ok().map(|dir| {
+        let name = match options.instance.as_deref().map(str::trim) {
+            Some(n) if !n.is_empty() => format!("pecofence.{n}.log"),
+            _ => "pecofence.log".to_string(),
+        };
+        dir.join(name).to_string_lossy().into_owned()
+    });
+    let text = format!(
+        "Updated PecoFence (pid {pid}) log level to {}.\n",
+        level.cli_name()
+    );
+    Ok(Output {
+        data: json!({
+            "applied": true,
+            "pid": pid,
+            "level": level.cli_name(),
+            "log": log_path,
+        }),
+        text,
+        meta: json!({ "readOnly": false }),
+    })
+}
