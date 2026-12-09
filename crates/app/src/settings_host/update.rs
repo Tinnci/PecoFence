@@ -48,13 +48,33 @@ impl SettingsComponent {
                 self.apply_pending_icons();
             }
             Message::NativeHandle(raw) => {
-                tracing::info!(source = %self.source, "settings: native controls ready");
+                tracing::info!(
+                    source = %self.source,
+                    open = self.pane_open,
+                    open_pane_length = self.open_pane_length(),
+                    mode = ?self.navigation_mode,
+                    window_size = ?self.window_size(),
+                    "settings: native controls ready"
+                );
                 self.shared
                     .hwnd
                     .set(Some(HWND(raw as *mut std::ffi::c_void)));
                 self.apply_pending_icons();
             }
-            Message::WindowPlacement(placement) => self.placement = Some(placement),
+            Message::WindowPlacement(placement) => {
+                self.placement = Some(placement);
+                tracing::debug!(
+                    x = placement.x,
+                    y = placement.y,
+                    width = placement.width,
+                    height = placement.height,
+                    maximized = placement.maximized,
+                    open = self.pane_open,
+                    open_pane_length = self.open_pane_length(),
+                    mode = ?self.navigation_mode,
+                    "settings: window placement updated"
+                );
+            }
             Message::Activate => {
                 _ = context.activate_window();
             }
@@ -77,7 +97,15 @@ impl SettingsComponent {
                 } else {
                     self.overlay_open = self.pane_open;
                 }
-                tracing::debug!(open = self.pane_open, mode = ?self.navigation_mode, "settings: pane toggle requested");
+                tracing::info!(
+                    open = self.pane_open,
+                    open_pane_length = self.open_pane_length(),
+                    mode = ?self.navigation_mode,
+                    pane_override = ?self.pane_override,
+                    overlay_open = self.overlay_open,
+                    window_size = ?self.window_size(),
+                    "settings: pane toggle requested"
+                );
             }
             Message::PaneOpenChanged(open) => {
                 if self.navigation_mode == NavigationViewDisplayMode::Expanded {
@@ -87,7 +115,27 @@ impl SettingsComponent {
                     self.pane_open = open;
                     self.overlay_open = open;
                 }
-                tracing::debug!(observed_open = open, open = self.pane_open, requested = ?self.pane_override, mode = ?self.navigation_mode, "settings: native pane state observed");
+                if open != self.pane_open {
+                    tracing::warn!(
+                        observed_open = open,
+                        open = self.pane_open,
+                        open_pane_length = self.open_pane_length(),
+                        requested = ?self.pane_override,
+                        mode = ?self.navigation_mode,
+                        window_size = ?self.window_size(),
+                        "settings: native pane state overridden"
+                    );
+                } else {
+                    tracing::debug!(
+                        observed_open = open,
+                        open = self.pane_open,
+                        open_pane_length = self.open_pane_length(),
+                        requested = ?self.pane_override,
+                        mode = ?self.navigation_mode,
+                        window_size = ?self.window_size(),
+                        "settings: native pane state observed"
+                    );
+                }
             }
             Message::NavigationModeChanged(mode) => {
                 #[cfg(test)]
@@ -95,7 +143,8 @@ impl SettingsComponent {
                 // Choose adaptive defaults until the first hamburger interaction. After
                 // that, display-mode notifications must not override the user's request
                 // or write IsPaneOpen in the middle of WinUI's own transition.
-                if self.navigation_mode != mode {
+                let prev_mode = self.navigation_mode;
+                if prev_mode != mode {
                     self.navigation_mode = mode;
                     self.pane_open = if mode == NavigationViewDisplayMode::Expanded {
                         self.overlay_open = false;
@@ -103,12 +152,25 @@ impl SettingsComponent {
                     } else {
                         self.overlay_open
                     };
+                    tracing::info!(
+                        ?prev_mode,
+                        ?mode,
+                        open = self.pane_open,
+                        open_pane_length = self.open_pane_length(),
+                        pane_override = ?self.pane_override,
+                        overlay_open = self.overlay_open,
+                        window_size = ?self.window_size(),
+                        "settings: navigation display mode changed"
+                    );
+                } else {
+                    tracing::debug!(
+                        open = self.pane_open,
+                        open_pane_length = self.open_pane_length(),
+                        ?mode,
+                        window_size = ?self.window_size(),
+                        "settings: navigation display mode observed"
+                    );
                 }
-                tracing::debug!(
-                    open = self.pane_open,
-                    ?mode,
-                    "settings: navigation display mode observed"
-                );
             }
             Message::Setting(change) => self.submit(
                 SettingsCommand::SetSetting { change },

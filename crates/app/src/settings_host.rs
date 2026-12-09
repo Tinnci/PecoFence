@@ -627,7 +627,7 @@ impl SettingsComponent {
             .is_back_button_visible(NavigationViewBackButtonVisible::Collapsed)
             .is_settings_visible(false)
             .is_pane_open(self.pane_open)
-            .open_pane_length(if self.pane_open { 280.0 } else { 48.0 })
+            .open_pane_length(self.open_pane_length())
             .pane_title(
                 if self.pane_open && self.navigation_mode == NavigationViewDisplayMode::Expanded {
                     "PecoFence"
@@ -674,6 +674,14 @@ impl SettingsComponent {
             .into()
     }
 
+    pub(super) fn open_pane_length(&self) -> f64 {
+        if self.pane_open { 280.0 } else { 48.0 }
+    }
+
+    pub(super) fn window_size(&self) -> Option<(i32, i32)> {
+        self.placement.map(|p| (p.width, p.height))
+    }
+
     fn navigate(&mut self, page: Page) {
         self.page = page;
         self.notice = None;
@@ -681,6 +689,14 @@ impl SettingsComponent {
             self.pane_open = false;
             self.overlay_open = false;
         }
+        tracing::info!(
+            ?page,
+            open = self.pane_open,
+            open_pane_length = self.open_pane_length(),
+            mode = ?self.navigation_mode,
+            window_size = ?self.window_size(),
+            "settings: page navigated"
+        );
     }
 
     fn projected_view(&self) -> Option<SettingsView> {
