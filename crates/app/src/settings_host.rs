@@ -677,6 +677,10 @@ impl SettingsComponent {
     pub(super) fn pane_display_mode(&self) -> NavigationViewPaneDisplayMode {
         if self.pane_override == Some(false) {
             NavigationViewPaneDisplayMode::LeftCompact
+        } else if self.pane_open && self.placement.is_none_or(|p| p.width >= 1008) {
+            // Explicit Left avoids WinUI 3's Auto-mode initial 0-width Compact->Expanded
+            // race that leaves MenuItemsScrollViewer stuck at 48px inside a 280px PaneRoot.
+            NavigationViewPaneDisplayMode::Left
         } else {
             NavigationViewPaneDisplayMode::Auto
         }
