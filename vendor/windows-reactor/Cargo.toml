@@ -1,6 +1,6 @@
 [package]
 name = "windows-reactor"
-version = "0.100.0"
+version = "0.101.0"
 edition = "2024"
 rust-version = "1.95"
 license = "MIT OR Apache-2.0"
@@ -17,41 +17,47 @@ readme = "readme.md"
 test = []
 
 [dependencies.windows-collections]
-version = "=0.100.0"
+version = "=0.101.0"
 git = "https://github.com/microsoft/windows-rs"
-rev = "2672e615d9cc0771448a781f3b2fe34e7fd08c6a"
+rev = "0ac578e045b59c383da5a27d6e28a3332ba9cb5c"
 default-features = false
 features = ["std"]
 
 [dependencies.windows-core]
-version = "=0.100.0"
+version = "=0.101.0"
 git = "https://github.com/microsoft/windows-rs"
-rev = "2672e615d9cc0771448a781f3b2fe34e7fd08c6a"
+rev = "0ac578e045b59c383da5a27d6e28a3332ba9cb5c"
 default-features = false
 
 [dependencies.windows-future]
-version = "=0.100.0"
+version = "=0.101.0"
 git = "https://github.com/microsoft/windows-rs"
-rev = "2672e615d9cc0771448a781f3b2fe34e7fd08c6a"
+rev = "0ac578e045b59c383da5a27d6e28a3332ba9cb5c"
 default-features = false
 
 [dependencies.windows-reference]
-version = "=0.100.0"
+version = "=0.101.0"
 git = "https://github.com/microsoft/windows-rs"
-rev = "2672e615d9cc0771448a781f3b2fe34e7fd08c6a"
+rev = "0ac578e045b59c383da5a27d6e28a3332ba9cb5c"
 default-features = false
 features = ["std"]
 
 [dependencies.windows-threading]
-version = "=0.100.0"
+version = "=0.101.0"
 git = "https://github.com/microsoft/windows-rs"
-rev = "2672e615d9cc0771448a781f3b2fe34e7fd08c6a"
+rev = "0ac578e045b59c383da5a27d6e28a3332ba9cb5c"
 default-features = false
 
 [dependencies.windows-time]
-version = "=0.100.0"
+version = "=0.101.0"
 git = "https://github.com/microsoft/windows-rs"
-rev = "2672e615d9cc0771448a781f3b2fe34e7fd08c6a"
+rev = "0ac578e045b59c383da5a27d6e28a3332ba9cb5c"
+default-features = false
+
+[dependencies.windows-window]
+version = "=0.101.0"
+git = "https://github.com/microsoft/windows-rs"
+rev = "0ac578e045b59c383da5a27d6e28a3332ba9cb5c"
 default-features = false
 
 [lints.rust]

@@ -22,11 +22,10 @@ use pecofence_shell_contract::{
     CONTROL_CLASS, CONTROL_TITLE_MAIN, ShellAction, ShellCommand, WM_APP_SHELL_COMMAND,
     WM_APP_SHELL_COMMAND_AT,
 };
-use std::cell::Cell;
 use std::ffi::c_void;
 use std::os::windows::ffi::OsStringExt;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicIsize, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicIsize, AtomicU32, AtomicUsize, Ordering};
 use windows_core::{
     BOOL, GUID, HRESULT, IUnknown, Interface, PCWSTR, PWSTR, Ref, Result, implement,
 };
@@ -194,14 +193,14 @@ impl IExplorerCommand_Impl for ExplorerCommand_Impl {
 #[implement(IEnumExplorerCommand)]
 struct ExplorerCommands {
     _live: LiveObject,
-    next: Cell<usize>,
+    next: AtomicUsize,
 }
 
 impl ExplorerCommands {
     fn new(next: usize) -> Self {
         Self {
             _live: LiveObject::new(),
-            next: Cell::new(next),
+            next: AtomicUsize::new(next),
         }
     }
 }
@@ -217,12 +216,16 @@ impl IEnumExplorerCommand_Impl for ExplorerCommands_Impl {
             return Err(E_POINTER.into());
         }
         let mut count = 0u32;
-        while count < celt && self.next.get() < CHILD_ACTIONS.len() {
-            let action = CHILD_ACTIONS[self.next.get()];
+        while count < celt {
+            let idx = self.next.load(Ordering::Relaxed);
+            if idx >= CHILD_ACTIONS.len() {
+                break;
+            }
+            let action = CHILD_ACTIONS[idx];
             let command: IExplorerCommand = ExplorerCommand::new(Kind::Action(action)).into();
             // SAFETY: Explorer allocated `celt` writable slots.
             unsafe { puicommand.add(count as usize).write(Some(command)) };
-            self.next.set(self.next.get() + 1);
+            self.next.store(idx + 1, Ordering::Relaxed);
             count += 1;
         }
         if !pceltfetched.is_null() {
@@ -237,8 +240,12 @@ impl IEnumExplorerCommand_Impl for ExplorerCommands_Impl {
     }
 
     fn Skip(&self, celt: u32) -> Result<()> {
-        let next = self.next.get().saturating_add(celt as usize);
-        self.next.set(next.min(CHILD_ACTIONS.len()));
+        let next = self
+            .next
+            .load(Ordering::Relaxed)
+            .saturating_add(celt as usize);
+        self.next
+            .store(next.min(CHILD_ACTIONS.len()), Ordering::Relaxed);
         if next <= CHILD_ACTIONS.len() {
             Ok(())
         } else {
@@ -247,12 +254,12 @@ impl IEnumExplorerCommand_Impl for ExplorerCommands_Impl {
     }
 
     fn Reset(&self) -> Result<()> {
-        self.next.set(0);
+        self.next.store(0, Ordering::Relaxed);
         Ok(())
     }
 
     fn Clone(&self) -> Result<IEnumExplorerCommand> {
-        Ok(ExplorerCommands::new(self.next.get()).into())
+        Ok(ExplorerCommands::new(self.next.load(Ordering::Relaxed)).into())
     }
 }
 

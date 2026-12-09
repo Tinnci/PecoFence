@@ -1,5 +1,7 @@
+use super::*;
+
 impl WinUiAdapter {
-    fn attach(
+    pub(super) fn attach(
         &mut self,
         parent: ObjectId,
         relation: RelationId,
@@ -26,14 +28,10 @@ impl WinUiAdapter {
                 parent.value.SetContent(&child_element)?;
                 parent.content = Some(child);
             }
-            (Handle::TextBox(parent), RelationId::Header) => {
-                parent.value.SetHeader(&child_element)?;
-            }
             (Handle::Data(parent), RelationId::Content) => {
-                let properties =
-                    parent.cast::<IMap<HSTRING, IInspectable>>()?;
-                let content: IInspectable = child_element.cast()?;
-                properties.Insert(&data_content_key, &content)?;
+                let properties = parent.cast::<IMap<HSTRING, IInspectable>>()?;
+                properties.Insert(&data_content_key, &child_element)?;
+                properties.Insert(&self.data_text_visibility_key, &data_string("Collapsed"))?;
             }
             _ => return Err(WinUiError::InvalidRelation(parent, relation)),
         }
@@ -41,7 +39,7 @@ impl WinUiAdapter {
         Ok(())
     }
 
-    fn detach(
+    pub(super) fn detach(
         &mut self,
         parent: ObjectId,
         relation: RelationId,
@@ -51,7 +49,6 @@ impl WinUiAdapter {
             return Err(WinUiError::ChildNotFound(child));
         }
         let data_content_key = self.data_content_key.clone();
-        let data_text_key = self.data_text_key.clone();
         match (self.handle(parent)?, relation) {
             (Handle::Generated(value), relation) => {
                 value
@@ -64,14 +61,10 @@ impl WinUiAdapter {
                 parent.value.SetContent(&content)?;
                 parent.content = None;
             }
-            (Handle::TextBox(parent), RelationId::Header) => {
-                parent.value.SetHeader(None::<&IInspectable>)?;
-            }
             (Handle::Data(parent), RelationId::Content) => {
-                let properties =
-                    parent.cast::<IMap<HSTRING, IInspectable>>()?;
-                let text = properties.Lookup(&data_text_key)?;
-                properties.Insert(&data_content_key, &text)?;
+                let properties = parent.cast::<IMap<HSTRING, IInspectable>>()?;
+                properties.Insert(&data_content_key, None)?;
+                properties.Insert(&self.data_text_visibility_key, &data_string("Visible"))?;
             }
             _ => return Err(WinUiError::InvalidRelation(parent, relation)),
         }
@@ -79,48 +72,7 @@ impl WinUiAdapter {
         Ok(())
     }
 
-    fn active_native_index(
-        &self,
-        parent: ObjectId,
-        relation: RelationId,
-        active_index: usize,
-    ) -> Result<usize, WinUiError> {
-        let retired = self
-            .retirements
-            .iter()
-            .filter_map(|(root, retirement)| {
-                (retirement.parent == parent && retirement.relation == relation).then_some(*root)
-            })
-            .collect::<Vec<_>>();
-        if retired.is_empty() {
-            return Ok(active_index);
-        }
-        let values = self.owned_collection(parent, relation)?;
-        let retired = retired
-            .into_iter()
-            .map(|root| {
-                self.ui_element(root)
-                    .and_then(|value| value.cast().map_err(Into::into))
-            })
-            .collect::<Result<Vec<IInspectable>, _>>()?;
-        let mut active = 0;
-        for index in 0..values.size()? {
-            if retired.contains(&values.get_at(index)?) {
-                continue;
-            }
-            if active == active_index {
-                return Ok(index as usize);
-            }
-            active += 1;
-        }
-        if active == active_index {
-            Ok(values.size()? as usize)
-        } else {
-            Err(WinUiError::InvalidMutation(relation))
-        }
-    }
-
-    fn insert(
+    pub(super) fn insert(
         &mut self,
         parent: ObjectId,
         relation: RelationId,
@@ -136,7 +88,6 @@ impl WinUiAdapter {
         ) {
             return Err(WinUiError::InvalidObject(child));
         }
-        let index = self.active_native_index(parent, relation, index)?;
         let selection = selection_for_relation(self.kind(parent)?, relation);
         let selected = selection
             .map(|selection| self.read_selected_item(parent, selection))
@@ -145,21 +96,23 @@ impl WinUiAdapter {
         let selection_item =
             selection.filter(|selection| self.kind(child).is_ok_and(|kind| kind == selection.item));
         let child_value = selection_item
-            .map(|_| {
-                self.ui_element(child)
-                    .and_then(|value| value.cast::<IInspectable>().map_err(Into::into))
-            })
+            .map(|_| self.ui_element(child).map(IInspectable::from))
             .transpose()?;
         let child_selected = selection_item
             .map(|selection| self.selection_item_is_selected(child, selection))
             .transpose()?
             .unwrap_or(false);
-        let feedback = self.begin_selection_feedback(parent, selection);
+        let tracked =
+            selection_item.is_some() || reorder_event(self.kind(parent)?, relation).is_some();
+        let identity = tracked
+            .then(|| self.item_identity(parent, relation, child))
+            .transpose()?;
+        let feedback = self.suppress_selection(parent, relation, selection)?;
         let result = (|| {
             match relation_contract(self.kind(parent)?, relation)?.realization {
                 Realization::Owned => {
                     self.owned_collection(parent, relation)?
-                        .insert_at(index32(index)?, &self.ui_element(child)?.cast()?)?;
+                        .insert_at(index32(index)?, &self.ui_element(child)?)?;
                 }
                 Realization::Structural => {
                     self.tree_nodes(parent)?
@@ -171,15 +124,16 @@ impl WinUiAdapter {
                 }
             }
             self.owners.insert(child, (parent, relation));
-            if let (Some(selection), Some(value)) = (selection_item, child_value.as_ref()) {
-                self.event_queue
-                    .selection_items
-                    .borrow_mut()
-                    .push(NativeSelectionItem {
+            if let Some(identity) = identity {
+                self.event_queue.items.borrow_mut().insert(
+                    child,
+                    NativeItem {
                         owner: parent,
-                        object: child,
-                        value: value.clone(),
-                    });
+                        identity,
+                    },
+                );
+            }
+            if let (Some(selection), Some(value)) = (selection_item, child_value.as_ref()) {
                 if child_selected {
                     self.write_selected_item(parent, selection, Some(value))?;
                 } else if let Some(selected) = selected.as_ref() {
@@ -188,11 +142,11 @@ impl WinUiAdapter {
             }
             Ok(())
         })();
-        self.finish_selection_feedback(parent, feedback);
+        self.release_selection(parent, feedback);
         result
     }
 
-    fn remove(
+    pub(super) fn remove(
         &mut self,
         parent: ObjectId,
         relation: RelationId,
@@ -202,7 +156,6 @@ impl WinUiAdapter {
         if self.owners.get(&child) != Some(&(parent, relation)) {
             return Err(WinUiError::ChildNotFound(child));
         }
-        let index = self.active_native_index(parent, relation, index)?;
         let selection = selection_for_relation(self.kind(parent)?, relation);
         let selected = selection
             .map(|selection| self.read_selected_item(parent, selection))
@@ -211,17 +164,14 @@ impl WinUiAdapter {
         let selection_item =
             selection.filter(|selection| self.kind(child).is_ok_and(|kind| kind == selection.item));
         let child_value = selection_item
-            .map(|_| {
-                self.ui_element(child)
-                    .and_then(|value| value.cast::<IInspectable>().map_err(Into::into))
-            })
+            .map(|_| self.ui_element(child).map(IInspectable::from))
             .transpose()?;
-        let feedback = self.begin_selection_feedback(parent, selection);
+        let feedback = self.suppress_selection(parent, relation, selection)?;
         let result = (|| {
             match relation_contract(self.kind(parent)?, relation)?.realization {
                 Realization::Owned => {
                     let values = self.owned_collection(parent, relation)?;
-                    if values.get_at(index32(index)?)? != self.ui_element(child)?.cast()? {
+                    if values.get_at(index32(index)?)? != self.ui_element(child)? {
                         return Err(WinUiError::ChildNotFound(child));
                     }
                     values.remove_at(index32(index)?)?;
@@ -242,24 +192,20 @@ impl WinUiAdapter {
                 }
             }
             self.owners.remove(&child);
-            if let Some(selection) = selection {
-                self.event_queue
-                    .selection_items
-                    .borrow_mut()
-                    .retain(|item| item.object != child);
-                if let Some(selected) = selected.as_ref()
-                    && child_value.as_ref() != Some(selected)
-                {
-                    self.write_selected_item(parent, selection, Some(selected))?;
-                }
+            self.event_queue.items.borrow_mut().remove(&child);
+            if let Some(selection) = selection
+                && let Some(selected) = selected.as_ref()
+                && child_value.as_ref() != Some(selected)
+            {
+                self.write_selected_item(parent, selection, Some(selected))?;
             }
             Ok(())
         })();
-        self.finish_selection_feedback(parent, feedback);
+        self.release_selection(parent, feedback);
         result
     }
 
-    fn reorder(
+    pub(super) fn reorder(
         &mut self,
         parent: ObjectId,
         relation: RelationId,
@@ -267,44 +213,32 @@ impl WinUiAdapter {
         children: &[ObjectId],
     ) -> Result<(), WinUiError> {
         let selection = selection_for_relation(self.kind(parent)?, relation);
-        let selected = selection
+        let mut selected = selection
             .map(|selection| self.read_selected_item(parent, selection))
             .transpose()?
             .flatten();
-        let feedback = self.begin_selection_feedback(parent, selection);
+        let feedback = self.suppress_selection(parent, relation, selection)?;
         let result = (|| {
             match relation_contract(self.kind(parent)?, relation)?.realization {
                 Realization::Owned => {
                     let values = self.owned_collection(parent, relation)?;
-                    let mut current = (0..values.size()?)
-                        .map(|index| {
-                            let value = values.get_at(index)?;
-                            Ok((com_identity(&value)?, value))
-                        })
-                        .collect::<Result<Vec<_>, WinUiError>>()?;
-                    let desired = children
-                        .iter()
-                        .map(|child| {
-                            self.ui_element(*child)
-                                .and_then(|value| com_identity(&value))
-                        })
-                        .collect::<Result<Vec<_>, _>>()?;
-                    let active = desired.iter().copied().collect::<HashSet<_>>();
-                    let swaps = simulate_active_slot_reorder(&mut current, &active, &desired)
-                        .ok_or(WinUiError::InvalidMutation(relation))?;
-                    for (left, right, left_value, right_value) in swaps {
-                        values.remove_at(index32(right)?)?;
-                        values.remove_at(index32(left)?)?;
-                        values.insert_at(index32(left)?, &left_value)?;
-                        values.insert_at(index32(right)?, &right_value)?;
+                    for movement in moves {
+                        let child = self.ui_element(movement.child)?;
+                        let previous = values
+                            .index_of(&child)?
+                            .ok_or(WinUiError::ChildNotFound(movement.child))?;
+                        values.remove_at(previous)?;
+                        let index = if let Some(before) = movement.before {
+                            values
+                                .index_of(&self.ui_element(before)?)?
+                                .ok_or(WinUiError::ChildNotFound(before))?
+                        } else {
+                            values.size()?
+                        };
+                        values.insert_at(index, &child)?;
                     }
                 }
                 Realization::Structural => {
-                    let tree = self.tree_owner(parent)?;
-                    let template = self.tree_template()?;
-                    let tree2 = tree.cast::<native::ITreeView2>()?;
-                    tree2.SetItemTemplate(None::<&native::DataTemplate>)?;
-                    tree.cast::<native::IUIElement>()?.UpdateLayout()?;
                     let values = self.tree_nodes(parent)?;
                     for movement in moves {
                         let child = self.tree_node(movement.child)?;
@@ -325,7 +259,6 @@ impl WinUiAdapter {
                         };
                         values.InsertAt(index, &child)?;
                     }
-                    tree2.SetItemTemplate(&template)?;
                 }
                 Realization::Container => {
                     let values = self.items(parent)?;
@@ -342,6 +275,10 @@ impl WinUiAdapter {
                             if !values.IndexOf(&child, &mut previous)? {
                                 return Err(WinUiError::ChildNotFound(movement.child));
                             }
+                            let moved = self.reissue_data_item(movement.child)?;
+                            if selected.as_ref() == Some(&child) {
+                                selected = Some(moved.clone());
+                            }
                             values.RemoveAt(previous)?;
                             let index = if let Some(before) = movement.before {
                                 let before = self.inspectable(before)?;
@@ -353,7 +290,7 @@ impl WinUiAdapter {
                             } else {
                                 values.Size()?
                             };
-                            values.InsertAt(index, &child)?;
+                            values.InsertAt(index, &moved)?;
                         }
                     }
                 }
@@ -363,20 +300,23 @@ impl WinUiAdapter {
             }
             Ok(())
         })();
-        self.finish_selection_feedback(parent, feedback);
+        self.release_selection(parent, feedback);
         result?;
-        let active = children.iter().copied().collect::<HashSet<_>>();
-        debug_assert_eq!(
-            children.len(),
-            self.owners
+        debug_assert!(
+            children
                 .iter()
-                .filter(|(object, owner)| **owner == (parent, relation) && active.contains(object))
-                .count()
+                .all(|child| self.owners.get(child) == Some(&(parent, relation)))
+                && children.len()
+                    == self
+                        .owners
+                        .values()
+                        .filter(|owner| **owner == (parent, relation))
+                        .count()
         );
         Ok(())
     }
 
-    fn selection_feedback(
+    pub(super) fn selection_feedback(
         &self,
         object: ObjectId,
         property: PropertyId,
@@ -390,22 +330,54 @@ impl WinUiAdapter {
         )
     }
 
-    fn begin_selection_feedback(
+    /// Drops the owner's selection notifications while Reactor mutates a relation whose children
+    /// carry the selection, or whose index the same batch writes afterwards.
+    fn suppress_selection(
         &self,
         owner: ObjectId,
+        relation: RelationId,
         selection: Option<SelectionContract>,
-    ) -> Option<EventId> {
-        let event = selection.map(|selection| selection.event)?;
-        self.event_queue
-            .feedback
-            .borrow_mut()
-            .begin(owner, event, FeedbackExpectation::Suppressed);
-        Some(event)
+    ) -> Result<Option<EventId>, WinUiError> {
+        let event = match selection {
+            Some(selection) => Some(selection.event),
+            None => self.index_event(owner, IndexItems::Relation(relation))?,
+        };
+        if let Some(event) = event {
+            self.event_queue
+                .feedback
+                .borrow_mut()
+                .suppress(owner, event);
+        }
+        Ok(event)
     }
 
-    fn finish_selection_feedback(&self, owner: ObjectId, event: Option<EventId>) {
+    /// The owner's index event when the batch being applied writes the index after `items`.
+    pub(super) fn index_event(
+        &self,
+        owner: ObjectId,
+        items: IndexItems,
+    ) -> Result<Option<EventId>, WinUiError> {
+        Ok(index_for_items(self.kind(owner)?, items)
+            .filter(|contract| self.index_writes.contains(&(owner, contract.property)))
+            .map(|contract| contract.event))
+    }
+
+    fn release_selection(&self, owner: ObjectId, event: Option<EventId>) {
         if let Some(event) = event {
-            self.event_queue.feedback.borrow_mut().finish(owner, event);
+            self.event_queue.feedback.borrow_mut().release(owner, event);
+        }
+    }
+
+    fn item_identity(
+        &self,
+        parent: ObjectId,
+        relation: RelationId,
+        child: ObjectId,
+    ) -> Result<usize, WinUiError> {
+        match relation_contract(self.kind(parent)?, relation)?.realization {
+            Realization::Owned => com_identity(&self.ui_element(child)?),
+            Realization::Structural => com_identity(&self.tree_node(child)?),
+            Realization::Container => com_identity(&self.inspectable(child)?),
         }
     }
 
@@ -449,13 +421,13 @@ impl WinUiAdapter {
             .unwrap_or(Err(WinUiError::InvalidObject(object)))
     }
 
-    fn handle(&mut self, object: ObjectId) -> Result<&mut Handle, WinUiError> {
+    pub(super) fn handle(&mut self, object: ObjectId) -> Result<&mut Handle, WinUiError> {
         self.handles
             .get_mut(&object)
             .ok_or(WinUiError::MissingObject(object))
     }
 
-    fn kind(&self, object: ObjectId) -> Result<ObjectType, WinUiError> {
+    pub(super) fn kind(&self, object: ObjectId) -> Result<ObjectType, WinUiError> {
         Ok(
             match self
                 .handles
@@ -463,27 +435,54 @@ impl WinUiAdapter {
                 .ok_or(WinUiError::MissingObject(object))?
             {
                 Handle::Generated(value) => value.kind(),
-                Handle::TextBox(_) => ObjectType::TextBox,
                 Handle::TreeView(_) => ObjectType::TreeView,
                 Handle::TreeNode(_) => ObjectType::TreeNode,
-                Handle::ListView(_) => ObjectType::ListView,
                 Handle::Data(_) => ObjectType::DataItem,
             },
         )
     }
 
-    fn ui_element(&self, object: ObjectId) -> Result<native::UIElement, WinUiError> {
+    pub(super) fn ui_element(&self, object: ObjectId) -> Result<native::UIElement, WinUiError> {
         match self
             .handles
             .get(&object)
             .ok_or(WinUiError::MissingObject(object))?
         {
             Handle::Generated(value) => value.ui_element(),
-            Handle::TextBox(value) => Ok(value.value.cast()?),
             Handle::TreeView(value) => Ok(value.value.cast()?),
-            Handle::ListView(value) => Ok(value.value.cast()?),
             Handle::TreeNode(_) | Handle::Data(_) => Err(WinUiError::InvalidObject(object)),
         }
+    }
+
+    /// Replaces a data item's native object before Reactor moves it within `Items`. WinUI keeps the
+    /// removed entry's container bound to the old object until its next layout pass, and a
+    /// selection write in the same batch can prepare a container for the moved item first. The old
+    /// object releases its content so the two containers never claim the same element.
+    fn reissue_data_item(&mut self, object: ObjectId) -> Result<IInspectable, WinUiError> {
+        let Some(Handle::Data(previous)) = self.handles.get(&object) else {
+            return Err(WinUiError::InvalidObject(object));
+        };
+        let previous = previous.clone();
+        let iterator = previous.First()?;
+        let mut values = BTreeMap::new();
+        while iterator.HasCurrent()? {
+            let pair = iterator.Current()?;
+            let value = match pair.Value() {
+                Ok(value) => Some(value),
+                Err(error) if error.code() == HRESULT(0) => None,
+                Err(error) => return Err(error.into()),
+            };
+            values.insert(pair.Key()?, value);
+            iterator.MoveNext()?;
+        }
+        let value = IObservableMap::<HSTRING, IInspectable>::from_marshaled(values)?;
+        previous.Insert(&self.data_content_key, None)?;
+        let inspectable: IInspectable = value.clone().into();
+        if let Some(item) = self.event_queue.items.borrow_mut().get_mut(&object) {
+            item.identity = com_identity(&inspectable)?;
+        }
+        self.handles.insert(object, Handle::Data(value));
+        Ok(inspectable)
     }
 
     fn inspectable(&self, object: ObjectId) -> Result<IInspectable, WinUiError> {
@@ -492,7 +491,7 @@ impl WinUiAdapter {
             .get(&object)
             .ok_or(WinUiError::MissingObject(object))?
         {
-            Handle::Data(value) => Ok(value.cast()?),
+            Handle::Data(value) => Ok(value.clone().into()),
             _ => Err(WinUiError::InvalidObject(object)),
         }
     }
@@ -508,7 +507,7 @@ impl WinUiAdapter {
         }
     }
 
-    fn owned_collection(
+    pub(super) fn owned_collection(
         &self,
         object: ObjectId,
         relation: RelationId,
@@ -525,10 +524,7 @@ impl WinUiAdapter {
         }
     }
 
-    fn tree_nodes(
-        &self,
-        object: ObjectId,
-    ) -> Result<IVector<native::TreeViewNode>, WinUiError> {
+    fn tree_nodes(&self, object: ObjectId) -> Result<IVector<native::TreeViewNode>, WinUiError> {
         match self
             .handles
             .get(&object)
@@ -540,60 +536,38 @@ impl WinUiAdapter {
         }
     }
 
-    fn tree_owner(&self, object: ObjectId) -> Result<native::TreeView, WinUiError> {
-        let mut current = object;
-        loop {
-            match self
-                .handles
-                .get(&current)
-                .ok_or(WinUiError::MissingObject(current))?
-            {
-                Handle::TreeView(tree) => return Ok(tree.value.clone()),
-                Handle::TreeNode(_) => {
-                    current = self
-                        .owners
-                        .get(&current)
-                        .map(|(parent, _)| *parent)
-                        .ok_or(WinUiError::StillOwned(current))?;
-                }
-                _ => return Err(WinUiError::InvalidObject(current)),
-            }
-        }
-    }
-
     fn items(&self, object: ObjectId) -> Result<native::ItemCollection, WinUiError> {
         match self
             .handles
             .get(&object)
             .ok_or(WinUiError::MissingObject(object))?
         {
-            Handle::ListView(value) => Ok(value.value.cast::<native::IItemsControl>()?.Items()?),
+            Handle::Generated(GeneratedHandle::ListView(value)) => {
+                Ok(value.value.cast::<native::IItemsControl>()?.Items()?)
+            }
             _ => Err(WinUiError::InvalidObject(object)),
         }
     }
 
-    fn set_data_text(&mut self, object: ObjectId, text: &str) -> Result<(), WinUiError> {
-        let content_key = self.data_content_key.clone();
+    pub(super) fn set_data_text(&mut self, object: ObjectId, text: &str) -> Result<(), WinUiError> {
         let text_key = self.data_text_key.clone();
         let Handle::Data(value) = self.handle(object)? else {
             return Err(WinUiError::InvalidObject(object));
         };
         let properties = value.cast::<IMap<HSTRING, IInspectable>>()?;
-        let text: IInspectable = windows_reference::IReference::from(HSTRING::from(text)).into();
-        properties.Insert(&text_key, &text)?;
-        if !properties.HasKey(&content_key)? {
-            properties.Insert(&content_key, &text)?;
-        }
+        properties.Insert(&text_key, &data_string(text))?;
         Ok(())
     }
 
-    fn tree_template(&mut self) -> Result<native::DataTemplate, WinUiError> {
+    pub(super) fn tree_template(&mut self) -> Result<native::DataTemplate, WinUiError> {
         if let Some(template) = &self.tree_template {
             return Ok(template.clone());
         }
+        // A ContentPresenter root would take its text content as its own DataContext, so the
+        // binding would stop following the node: renamed or recycled items kept stale text.
         let template = native::XamlReader::Load(
             "<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>\
-             <ContentPresenter Content='{Binding Content}'/>\
+             <ContentControl IsTabStop='False' Content='{Binding Content}'/>\
              </DataTemplate>",
         )?
         .cast::<native::DataTemplate>()?;
@@ -601,13 +575,17 @@ impl WinUiAdapter {
         Ok(template)
     }
 
-    fn list_template(&mut self) -> Result<native::DataTemplate, WinUiError> {
+    pub(super) fn list_template(&mut self) -> Result<native::DataTemplate, WinUiError> {
         if let Some(template) = &self.list_template {
             return Ok(template.clone());
         }
         let template = native::XamlReader::Load(
             "<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>\
+             <Grid>\
+             <TextBlock HorizontalAlignment='Left' Text='{Binding [Text]}' \
+             Visibility='{Binding [TextVisibility]}'/>\
              <ContentPresenter Content='{Binding [Content]}'/>\
+             </Grid>\
              </DataTemplate>",
         )?
         .cast::<native::DataTemplate>()?;
@@ -615,176 +593,92 @@ impl WinUiAdapter {
         Ok(template)
     }
 
-    fn start_retirement(
-        &mut self,
-        root: ObjectId,
-        nodes: Vec<ObjectId>,
-        parent: ObjectId,
-        relation: RelationId,
-        duration: Duration,
-    ) -> Result<(), WinUiError> {
-        if self.retirements.contains_key(&root)
-            || self.owners.get(&root) != Some(&(parent, relation))
-            || nodes.iter().any(|node| !self.handles.contains_key(node))
+    pub(super) fn native_event(&self, queued: &QueuedNativeEvent) -> Option<NativeEvent> {
+        let (observation, event) = match queued {
+            NativeEvent::Observation(observation) => (Some(observation), None),
+            NativeEvent::Record(observation) => {
+                return Some(NativeEvent::Record(observation.clone()));
+            }
+            NativeEvent::Event { observation, event } => (observation.as_ref(), Some(event)),
+            NativeEvent::Realization(request) => return Some(NativeEvent::Realization(*request)),
+        };
+        // Native handlers queue reorders without an order; reading it here keeps queued
+        // notifications from replaying an order that a later render has already replaced.
+        let mut observation = observation.cloned();
+        let mut native_order = None;
+        if let Some(Observation::Reorder {
+            object,
+            relation,
+            children,
+        }) = &mut observation
         {
-            return Err(WinUiError::MissingObject(root));
-        }
-        let duration =
-            TimeSpan::try_from(duration).map_err(|_| WinUiError::InvalidDuration)?;
-        let root_element = self.ui_element(root)?;
-        let transition = native::ScalarTransition::new()?;
-        transition.SetDuration(duration)?;
-        root_element.SetOpacityTransition(&transition)?;
-        let timer = native::DispatcherQueue::GetForCurrentThread()?.CreateTimer()?;
-        timer.SetInterval(duration)?;
-        timer.SetIsRepeating(false)?;
-        let event_queue = Rc::clone(&self.event_queue);
-        let tick = timer.Tick(move |_, _| {
-            event_queue
-                .events
-                .borrow_mut()
-                .push_back(QueuedNativeEvent {
-                    observation: None,
-                    event: None,
-                    retirement: Some(RetirementCompletion { root }),
-                    realization: None,
-                });
-            Self::schedule_event_wake(&event_queue);
-        })?;
-        self.retirements.insert(
-            root,
-            NativeRetirement {
-                nodes,
-                parent,
-                relation,
-                timer: timer.clone(),
-                _tick: tick,
-            },
-        );
-        if let Err(error) = root_element.SetOpacity(0.0) {
-            self.retirements.remove(&root);
-            return Err(error.into());
-        }
-        if let Err(error) = timer.Start() {
-            self.retirements.remove(&root);
-            return Err(error.into());
-        }
-        Ok(())
-    }
-
-    fn complete_retirement(
-        &mut self,
-        root: ObjectId,
-        nodes: &[ObjectId],
-    ) -> Result<(), WinUiError> {
-        let retirement = self
-            .retirements
-            .get(&root)
-            .ok_or(WinUiError::MissingObject(root))?;
-        if retirement.nodes != nodes {
-            return Err(WinUiError::InvalidObject(root));
-        }
-        retirement.timer.Stop()?;
-        let parent = retirement.parent;
-        let relation = retirement.relation;
-        let values = self.owned_collection(parent, relation)?;
-        let root_value: IInspectable = self.ui_element(root)?.cast()?;
-        let mut index = 0;
-        while index < values.size()? && values.get_at(index)? != root_value {
-            index += 1;
-        }
-        if index == values.size()? {
-            return Err(WinUiError::ChildNotFound(root));
-        }
-        values.remove_at(index)?;
-        self.retirements.remove(&root);
-        for object in nodes {
-            self.owners.remove(object);
-            self.resource_override_keys.remove(object);
-            self.style_states.remove(object);
-            self.encoded_image_failures.remove(object);
-            self.handles
-                .remove(object)
-                .ok_or(WinUiError::MissingObject(*object))?;
-            self.event_queue
-                .feedback
-                .borrow_mut()
-                .remove_object(*object);
-            self.event_queue
-                .selection_items
-                .borrow_mut()
-                .retain(|item| item.object != *object && item.owner != *object);
-        }
-        Ok(())
-    }
-
-    fn native_event(&self, queued: &QueuedNativeEvent) -> Option<NativeEvent> {
-        if let Some(completion) = queued.retirement {
-            return Some(NativeEvent::retirement(completion));
-        }
-        if let Some(request) = queued.realization {
-            return Some(NativeEvent::realization(request));
-        }
-        let event = queued.event.as_ref().and_then(|queued| {
-            if queued.event == EventId::MenuItemInvoked {
-                let menu = self.menus.get(&queued.object)?;
-                return (menu.revision == queued.revision).then(|| {
-                    EventDispatch::new(
-                        queued.object,
-                        queued.event,
-                        EventValue::Key(menu.menu.on_click.clone()),
-                        queued.payload.clone(),
-                    )
-                });
+            if !self.handles.contains_key(object) {
+                return None;
             }
-            if queued.event == EventId::CommandInvoked {
-                let flyout = self.command_bar_flyouts.get(&queued.object)?;
-                return (flyout.revision == queued.revision).then(|| {
-                    EventDispatch::new(
-                        queued.object,
-                        queued.event,
-                        EventValue::Key(flyout.flyout.on_click.clone()),
-                        queued.payload.clone(),
-                    )
-                });
-            }
-            let callback = match (self.handles.get(&queued.object), queued.event) {
-                (Some(Handle::TextBox(text_box)), EventId::TextChanged) => {
-                    let event = text_box.event.borrow();
-                    (event.revision == queued.revision)
-                        .then(|| event.callback.clone().map(EventValue::String))
-                        .flatten()
+            let native = self.native_children(*object, *relation).unwrap();
+            children.clone_from(&native);
+            native_order = Some(native);
+        }
+        let event = event.and_then(|queued| {
+            let call = match (&queued.handler, queued.event) {
+                (QueuedHandler::Presentation { revision, key }, EventId::MenuItemInvoked) => {
+                    let menu = self.menus.get(&queued.object)?;
+                    (menu.revision == *revision)
+                        .then(|| EventCall::Key(menu.menu.on_click.clone(), key.clone()))
                 }
-                (Some(Handle::ListView(list)), EventId::SelectionChanged) => {
-                    let event = list.selection_changed.borrow();
-                    (event.revision == queued.revision)
-                        .then(|| event.callback.clone().map(EventValue::SelectionIndex))
-                        .flatten()
+                (QueuedHandler::Presentation { revision, key }, EventId::CommandInvoked) => {
+                    let flyout = self.command_bar_flyouts.get(&queued.object)?;
+                    (flyout.revision == *revision)
+                        .then(|| EventCall::Key(flyout.flyout.on_click.clone(), key.clone()))
                 }
-                (Some(Handle::TreeView(tree)), EventId::ItemInvoked) => {
-                    let event = tree.item_invoked.borrow();
-                    (event.revision == queued.revision)
-                        .then(|| event.callback.clone().map(EventValue::String))
-                        .flatten()
+                (QueuedHandler::Callback { call, live }, _) => live.get().then(|| call.clone()),
+                (QueuedHandler::Presentation { .. }, event) => {
+                    unreachable!("{event:?} has no presentation")
                 }
-                (Some(Handle::ListView(list)), EventId::DragItemsCompleted) => {
-                    let event = list.drag_items_completed.borrow();
-                    (event.revision == queued.revision)
-                        .then(|| event.callback.clone().map(EventValue::StringList))
-                        .flatten()
-                }
-                (Some(Handle::Generated(handle)), event) => {
-                    handle.event_callback(event, queued.revision)
-                }
-                _ => None,
             }?;
-            Some(EventDispatch::new(
-                queued.object,
-                queued.event,
-                callback,
-                queued.payload.clone(),
-            ))
+            let call = match (call, native_order) {
+                (EventCall::Items(callback, _), Some(native)) => EventCall::Items(callback, native),
+                (call, _) => call,
+            };
+            Some(EventDispatch::new(queued.object, queued.event, call))
         });
-        Some(NativeEvent::new(queued.observation.clone(), event))
+        NativeEvent::report(observation, event)
     }
+
+    /// Returns the registered children of a reorderable relation in native order.
+    fn native_children(
+        &self,
+        object: ObjectId,
+        relation: RelationId,
+    ) -> Result<Vec<ObjectId>, WinUiError> {
+        let identities = match relation_contract(self.kind(object)?, relation)?.realization {
+            Realization::Owned => {
+                let values = self.owned_collection(object, relation)?;
+                (0..values.size()?)
+                    .map(|index| com_identity(&values.get_at(index)?))
+                    .collect::<Result<Vec<_>, _>>()?
+            }
+            Realization::Container => {
+                let values = self.items(object)?;
+                (0..values.Size()?)
+                    .map(|index| com_identity(&values.GetAt(index)?))
+                    .collect::<Result<Vec<_>, _>>()?
+            }
+            Realization::Structural => return Err(WinUiError::InvalidRelation(object, relation)),
+        };
+        let items = self.event_queue.items.borrow();
+        let registered = items
+            .iter()
+            .filter(|(_, item)| item.owner == object)
+            .map(|(child, item)| (item.identity, *child))
+            .collect::<HashMap<_, _>>();
+        Ok(identities
+            .iter()
+            .filter_map(|identity| registered.get(identity).copied())
+            .collect())
+    }
+}
+
+pub(super) fn data_string(value: &str) -> IInspectable {
+    windows_reference::IReference::from(HSTRING::from(value)).into()
 }

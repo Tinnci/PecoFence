@@ -16,7 +16,7 @@ impl AmbientLight {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -27,7 +27,7 @@ impl AmbientLight {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -38,7 +38,7 @@ impl AmbientLight {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -101,7 +101,7 @@ impl AmbientLight {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -252,7 +252,7 @@ impl BackEasingFunction {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -263,7 +263,7 @@ impl BackEasingFunction {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -274,7 +274,7 @@ impl BackEasingFunction {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -337,7 +337,7 @@ impl BackEasingFunction {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -415,7 +415,7 @@ impl BounceEasingFunction {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -426,7 +426,7 @@ impl BounceEasingFunction {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -437,7 +437,7 @@ impl BounceEasingFunction {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -500,7 +500,7 @@ impl BounceEasingFunction {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -578,7 +578,7 @@ impl CircleEasingFunction {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -589,7 +589,7 @@ impl CircleEasingFunction {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -600,7 +600,7 @@ impl CircleEasingFunction {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -663,7 +663,7 @@ impl CircleEasingFunction {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -1009,7 +1009,7 @@ impl ColorKeyFrameAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -1020,7 +1020,7 @@ impl ColorKeyFrameAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -1031,7 +1031,7 @@ impl ColorKeyFrameAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -1094,7 +1094,7 @@ impl ColorKeyFrameAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -1554,7 +1554,7 @@ impl CompositionAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -1565,7 +1565,7 @@ impl CompositionAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -1576,7 +1576,7 @@ impl CompositionAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -1639,7 +1639,7 @@ impl CompositionAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -1713,7 +1713,7 @@ impl CompositionAnimationGroup {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -1724,7 +1724,7 @@ impl CompositionAnimationGroup {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -1735,7 +1735,7 @@ impl CompositionAnimationGroup {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -1798,7 +1798,7 @@ impl CompositionAnimationGroup {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -1850,7 +1850,7 @@ impl CompositionAnimationGroup {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
 }
@@ -1903,7 +1903,7 @@ impl CompositionBackdropBrush {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -1914,7 +1914,7 @@ impl CompositionBackdropBrush {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -1925,7 +1925,7 @@ impl CompositionBackdropBrush {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -1988,7 +1988,7 @@ impl CompositionBackdropBrush {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -2085,7 +2085,7 @@ impl CompositionBatchCompletedEventArgs {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -2096,7 +2096,7 @@ impl CompositionBatchCompletedEventArgs {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -2107,7 +2107,7 @@ impl CompositionBatchCompletedEventArgs {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -2170,7 +2170,7 @@ impl CompositionBatchCompletedEventArgs {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -2316,7 +2316,7 @@ impl CompositionBrush {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -2327,7 +2327,7 @@ impl CompositionBrush {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -2338,7 +2338,7 @@ impl CompositionBrush {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -2401,7 +2401,7 @@ impl CompositionBrush {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -2631,7 +2631,7 @@ impl CompositionClip {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -2642,7 +2642,7 @@ impl CompositionClip {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -2653,7 +2653,7 @@ impl CompositionClip {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -2716,7 +2716,7 @@ impl CompositionClip {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -2814,7 +2814,7 @@ impl CompositionColorBrush {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -2825,7 +2825,7 @@ impl CompositionColorBrush {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -2836,7 +2836,7 @@ impl CompositionColorBrush {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -2899,7 +2899,7 @@ impl CompositionColorBrush {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -2973,7 +2973,7 @@ impl CompositionColorGradientStop {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -2984,7 +2984,7 @@ impl CompositionColorGradientStop {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -2995,7 +2995,7 @@ impl CompositionColorGradientStop {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -3058,7 +3058,7 @@ impl CompositionColorGradientStop {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -3152,7 +3152,7 @@ impl CompositionCommitBatch {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -3163,7 +3163,7 @@ impl CompositionCommitBatch {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -3174,7 +3174,7 @@ impl CompositionCommitBatch {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -3237,7 +3237,7 @@ impl CompositionCommitBatch {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -3344,7 +3344,7 @@ impl CompositionEasingFunction {
                 controlpoint2,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         })
     }
     pub(crate) fn CreateLinearEasingFunction<P0>(
@@ -3360,7 +3360,7 @@ impl CompositionEasingFunction {
                 owner.param().abi(),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         })
     }
     pub(crate) fn CreateStepEasingFunction<P0>(
@@ -3376,7 +3376,7 @@ impl CompositionEasingFunction {
                 owner.param().abi(),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         })
     }
     pub(crate) fn CreateStepEasingFunctionWithStepCount<P0>(
@@ -3394,7 +3394,7 @@ impl CompositionEasingFunction {
                 stepcount,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         })
     }
     pub(crate) fn CreateBackEasingFunction<P0>(
@@ -3414,7 +3414,7 @@ impl CompositionEasingFunction {
                 amplitude,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         })
     }
     pub(crate) fn CreateBounceEasingFunction<P0>(
@@ -3436,7 +3436,7 @@ impl CompositionEasingFunction {
                 bounciness,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         })
     }
     pub(crate) fn CreateCircleEasingFunction<P0>(
@@ -3454,7 +3454,7 @@ impl CompositionEasingFunction {
                 mode,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         })
     }
     pub(crate) fn CreateElasticEasingFunction<P0>(
@@ -3476,7 +3476,7 @@ impl CompositionEasingFunction {
                 springiness,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         })
     }
     pub(crate) fn CreateExponentialEasingFunction<P0>(
@@ -3496,7 +3496,7 @@ impl CompositionEasingFunction {
                 exponent,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         })
     }
     pub(crate) fn CreatePowerEasingFunction<P0>(
@@ -3516,7 +3516,7 @@ impl CompositionEasingFunction {
                 power,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         })
     }
     pub(crate) fn CreateSineEasingFunction<P0>(
@@ -3534,7 +3534,7 @@ impl CompositionEasingFunction {
                 mode,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         })
     }
     pub(crate) fn Compositor(&self) -> windows_core::Result<Compositor> {
@@ -3545,7 +3545,7 @@ impl CompositionEasingFunction {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -3556,7 +3556,7 @@ impl CompositionEasingFunction {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -3567,7 +3567,7 @@ impl CompositionEasingFunction {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -3630,7 +3630,7 @@ impl CompositionEasingFunction {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -3735,7 +3735,7 @@ impl CompositionEffectFactory {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -3746,7 +3746,7 @@ impl CompositionEffectFactory {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -3757,7 +3757,7 @@ impl CompositionEffectFactory {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -3820,7 +3820,7 @@ impl CompositionEffectFactory {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -4054,7 +4054,7 @@ impl CompositionGeometricClip {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetGeometry<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -4076,7 +4076,7 @@ impl CompositionGeometricClip {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetViewBox<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -4099,7 +4099,7 @@ impl CompositionGeometricClip {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -4110,7 +4110,7 @@ impl CompositionGeometricClip {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -4121,7 +4121,7 @@ impl CompositionGeometricClip {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -4184,7 +4184,7 @@ impl CompositionGeometricClip {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -4315,7 +4315,7 @@ impl CompositionGeometry {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -4326,7 +4326,7 @@ impl CompositionGeometry {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -4337,7 +4337,7 @@ impl CompositionGeometry {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -4400,7 +4400,7 @@ impl CompositionGeometry {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -4497,7 +4497,7 @@ impl CompositionGradientBrush {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -4508,7 +4508,7 @@ impl CompositionGradientBrush {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -4519,7 +4519,7 @@ impl CompositionGradientBrush {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -4582,7 +4582,7 @@ impl CompositionGradientBrush {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -4656,7 +4656,7 @@ impl CompositionLight {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -4667,7 +4667,7 @@ impl CompositionLight {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -4678,7 +4678,7 @@ impl CompositionLight {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -4741,7 +4741,7 @@ impl CompositionLight {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -4820,7 +4820,7 @@ impl CompositionLinearGradientBrush {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -4831,7 +4831,7 @@ impl CompositionLinearGradientBrush {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -4842,7 +4842,7 @@ impl CompositionLinearGradientBrush {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -4905,7 +4905,7 @@ impl CompositionLinearGradientBrush {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -4980,7 +4980,7 @@ impl CompositionMaskBrush {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -4991,7 +4991,7 @@ impl CompositionMaskBrush {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -5002,7 +5002,7 @@ impl CompositionMaskBrush {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -5065,7 +5065,7 @@ impl CompositionMaskBrush {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -5143,7 +5143,7 @@ impl CompositionNineGridBrush {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -5154,7 +5154,7 @@ impl CompositionNineGridBrush {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -5165,7 +5165,7 @@ impl CompositionNineGridBrush {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -5228,7 +5228,7 @@ impl CompositionNineGridBrush {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -5301,7 +5301,7 @@ impl CompositionObject {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -5311,7 +5311,7 @@ impl CompositionObject {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -5321,7 +5321,7 @@ impl CompositionObject {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -5382,7 +5382,7 @@ impl CompositionObject {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -5504,7 +5504,7 @@ impl CompositionPropertySet {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -5515,7 +5515,7 @@ impl CompositionPropertySet {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<Self> {
@@ -5526,7 +5526,7 @@ impl CompositionPropertySet {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -5589,7 +5589,7 @@ impl CompositionPropertySet {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -5971,7 +5971,7 @@ impl CompositionRoundedRectangleGeometry {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -5982,7 +5982,7 @@ impl CompositionRoundedRectangleGeometry {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -5993,7 +5993,7 @@ impl CompositionRoundedRectangleGeometry {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -6056,7 +6056,7 @@ impl CompositionRoundedRectangleGeometry {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -6191,7 +6191,7 @@ impl CompositionScopedBatch {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -6202,7 +6202,7 @@ impl CompositionScopedBatch {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -6213,7 +6213,7 @@ impl CompositionScopedBatch {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -6276,7 +6276,7 @@ impl CompositionScopedBatch {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -6420,7 +6420,7 @@ impl CompositionShadow {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -6431,7 +6431,7 @@ impl CompositionShadow {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -6442,7 +6442,7 @@ impl CompositionShadow {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -6505,7 +6505,7 @@ impl CompositionShadow {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -6583,7 +6583,7 @@ impl CompositionSurfaceBrush {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -6594,7 +6594,7 @@ impl CompositionSurfaceBrush {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -6605,7 +6605,7 @@ impl CompositionSurfaceBrush {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -6668,7 +6668,7 @@ impl CompositionSurfaceBrush {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -6742,7 +6742,7 @@ impl CompositionTarget {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -6753,7 +6753,7 @@ impl CompositionTarget {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -6764,7 +6764,7 @@ impl CompositionTarget {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -6827,7 +6827,7 @@ impl CompositionTarget {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -6901,7 +6901,7 @@ impl CompositionViewBox {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -6912,7 +6912,7 @@ impl CompositionViewBox {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -6923,7 +6923,7 @@ impl CompositionViewBox {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -6986,7 +6986,7 @@ impl CompositionViewBox {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -7075,7 +7075,7 @@ impl Compositor {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn CreateColorBrush(&self) -> windows_core::Result<CompositionColorBrush> {
@@ -7085,7 +7085,7 @@ impl Compositor {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn CreateColorBrushWithColor(
@@ -7099,7 +7099,7 @@ impl Compositor {
                 color,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn CreateContainerVisual(&self) -> windows_core::Result<ContainerVisual> {
@@ -7109,7 +7109,7 @@ impl Compositor {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn CreateCubicBezierEasingFunction(
@@ -7125,7 +7125,7 @@ impl Compositor {
                 controlpoint2,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn CreateEffectFactory<P0>(
@@ -7142,7 +7142,7 @@ impl Compositor {
                 graphicseffect.param().abi(),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn CreateEffectFactoryWithProperties<P0, P1>(
@@ -7162,7 +7162,7 @@ impl Compositor {
                 animatableproperties.param().abi(),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn CreateExpressionAnimation(&self) -> windows_core::Result<ExpressionAnimation> {
@@ -7172,7 +7172,7 @@ impl Compositor {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn CreateExpressionAnimationWithExpression(
@@ -7186,7 +7186,7 @@ impl Compositor {
                 core::mem::transmute_copy(expression),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn CreateInsetClip(&self) -> windows_core::Result<InsetClip> {
@@ -7196,7 +7196,7 @@ impl Compositor {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn CreateInsetClipWithInsets(
@@ -7216,7 +7216,7 @@ impl Compositor {
                 bottominset,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn CreateLinearEasingFunction(&self) -> windows_core::Result<LinearEasingFunction> {
@@ -7226,7 +7226,7 @@ impl Compositor {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn CreatePropertySet(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -7236,7 +7236,7 @@ impl Compositor {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn CreateQuaternionKeyFrameAnimation(
@@ -7248,7 +7248,7 @@ impl Compositor {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn CreateScalarKeyFrameAnimation(
@@ -7260,7 +7260,7 @@ impl Compositor {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn CreateScopedBatch(
@@ -7274,7 +7274,7 @@ impl Compositor {
                 batchtype,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn CreateSpriteVisual(&self) -> windows_core::Result<SpriteVisual> {
@@ -7284,7 +7284,7 @@ impl Compositor {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn CreateSurfaceBrush(&self) -> windows_core::Result<CompositionSurfaceBrush> {
@@ -7294,7 +7294,7 @@ impl Compositor {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn CreateSurfaceBrushWithSurface<P0>(
@@ -7311,7 +7311,7 @@ impl Compositor {
                 surface.param().abi(),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn CreateTargetForCurrentView(&self) -> windows_core::Result<CompositionTarget> {
@@ -7321,7 +7321,7 @@ impl Compositor {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn CreateVector2KeyFrameAnimation(
@@ -7333,7 +7333,7 @@ impl Compositor {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn CreateVector3KeyFrameAnimation(
@@ -7345,7 +7345,7 @@ impl Compositor {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn CreateVector4KeyFrameAnimation(
@@ -7357,7 +7357,7 @@ impl Compositor {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn GetCommitBatch(
@@ -7371,7 +7371,7 @@ impl Compositor {
                 batchtype,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn CreateAmbientLight(&self) -> windows_core::Result<AmbientLight> {
@@ -7382,7 +7382,7 @@ impl Compositor {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn CreateAnimationGroup(&self) -> windows_core::Result<CompositionAnimationGroup> {
@@ -7393,7 +7393,7 @@ impl Compositor {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn CreateBackdropBrush(&self) -> windows_core::Result<CompositionBackdropBrush> {
@@ -7404,7 +7404,7 @@ impl Compositor {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn CreateDistantLight(&self) -> windows_core::Result<DistantLight> {
@@ -7415,7 +7415,7 @@ impl Compositor {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn CreateDropShadow(&self) -> windows_core::Result<DropShadow> {
@@ -7426,7 +7426,7 @@ impl Compositor {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn CreateImplicitAnimationCollection(
@@ -7439,7 +7439,7 @@ impl Compositor {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn CreateLayerVisual(&self) -> windows_core::Result<LayerVisual> {
@@ -7450,7 +7450,7 @@ impl Compositor {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn CreateMaskBrush(&self) -> windows_core::Result<CompositionMaskBrush> {
@@ -7461,7 +7461,7 @@ impl Compositor {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn CreateNineGridBrush(&self) -> windows_core::Result<CompositionNineGridBrush> {
@@ -7472,7 +7472,7 @@ impl Compositor {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn CreatePointLight(&self) -> windows_core::Result<PointLight> {
@@ -7483,7 +7483,7 @@ impl Compositor {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn CreateSpotLight(&self) -> windows_core::Result<SpotLight> {
@@ -7494,7 +7494,7 @@ impl Compositor {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn CreateStepEasingFunction(&self) -> windows_core::Result<StepEasingFunction> {
@@ -7505,7 +7505,7 @@ impl Compositor {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn CreateStepEasingFunctionWithStepCount(
@@ -7520,7 +7520,7 @@ impl Compositor {
                 stepcount,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn CreateColorGradientStop(
@@ -7533,7 +7533,7 @@ impl Compositor {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn CreateColorGradientStopWithOffsetAndColor(
@@ -7550,7 +7550,7 @@ impl Compositor {
                 color,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn CreateLinearGradientBrush(
@@ -7563,7 +7563,7 @@ impl Compositor {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn CreateSpringScalarAnimation(
@@ -7576,7 +7576,7 @@ impl Compositor {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn CreateSpringVector2Animation(
@@ -7589,7 +7589,7 @@ impl Compositor {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn CreateSpringVector3Animation(
@@ -7602,7 +7602,7 @@ impl Compositor {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn CreateRoundedRectangleGeometry(
@@ -7615,7 +7615,7 @@ impl Compositor {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn CreateGeometricClipWithGeometry<P0>(
@@ -7633,7 +7633,7 @@ impl Compositor {
                 geometry.param().abi(),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn MaxGlobalPlaybackRate() -> windows_core::Result<f32> {
@@ -7700,7 +7700,7 @@ impl ContainerVisual {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -7711,7 +7711,7 @@ impl ContainerVisual {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -7722,7 +7722,7 @@ impl ContainerVisual {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -7785,7 +7785,7 @@ impl ContainerVisual {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -7834,7 +7834,7 @@ impl ContainerVisual {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn AnchorPoint(&self) -> windows_core::Result<windows_numerics::Vector2> {
@@ -7938,7 +7938,7 @@ impl ContainerVisual {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetClip<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -8070,7 +8070,7 @@ impl ContainerVisual {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn RotationAngle(&self) -> windows_core::Result<f32> {
@@ -8213,7 +8213,7 @@ impl ContainerVisual {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetParentForTransform<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -8337,7 +8337,7 @@ impl CubicBezierEasingFunction {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -8348,7 +8348,7 @@ impl CubicBezierEasingFunction {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -8359,7 +8359,7 @@ impl CubicBezierEasingFunction {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -8422,7 +8422,7 @@ impl CubicBezierEasingFunction {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -8496,7 +8496,7 @@ impl DistantLight {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -8507,7 +8507,7 @@ impl DistantLight {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -8518,7 +8518,7 @@ impl DistantLight {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -8581,7 +8581,7 @@ impl DistantLight {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -8655,7 +8655,7 @@ impl DropShadow {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -8666,7 +8666,7 @@ impl DropShadow {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -8677,7 +8677,7 @@ impl DropShadow {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -8740,7 +8740,7 @@ impl DropShadow {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -8818,7 +8818,7 @@ impl ElasticEasingFunction {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -8829,7 +8829,7 @@ impl ElasticEasingFunction {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -8840,7 +8840,7 @@ impl ElasticEasingFunction {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -8903,7 +8903,7 @@ impl ElasticEasingFunction {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -8981,7 +8981,7 @@ impl ExponentialEasingFunction {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -8992,7 +8992,7 @@ impl ExponentialEasingFunction {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -9003,7 +9003,7 @@ impl ExponentialEasingFunction {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -9066,7 +9066,7 @@ impl ExponentialEasingFunction {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -9339,7 +9339,7 @@ impl ExpressionAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -9350,7 +9350,7 @@ impl ExpressionAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -9361,7 +9361,7 @@ impl ExpressionAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -9424,7 +9424,7 @@ impl ExpressionAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -9733,11 +9733,7 @@ pub trait ICompositionAnimationBase_Impl: windows_core::IUnknownImpl {}
 impl ICompositionAnimationBase_Vtbl {
     pub const fn new<Identity: ICompositionAnimationBase_Impl, const OFFSET: isize>() -> Self {
         Self {
-            base__: windows_core::IInspectable_Vtbl::new::<
-                Identity,
-                ICompositionAnimationBase,
-                OFFSET,
-            >(),
+            base__: windows_core::IInspectable_Vtbl::new::<Identity, OFFSET>(),
         }
     }
     pub fn matches(iid: &windows_core::GUID) -> bool {
@@ -10512,7 +10508,7 @@ pub trait ICompositionSurface_Impl: windows_core::IUnknownImpl {}
 impl ICompositionSurface_Vtbl {
     pub const fn new<Identity: ICompositionSurface_Impl, const OFFSET: isize>() -> Self {
         Self {
-            base__: windows_core::IInspectable_Vtbl::new::<Identity, ICompositionSurface, OFFSET>(),
+            base__: windows_core::IInspectable_Vtbl::new::<Identity, OFFSET>(),
         }
     }
     pub fn matches(iid: &windows_core::GUID) -> bool {
@@ -11121,7 +11117,7 @@ impl<T: windows_core::RuntimeType + 'static> IIterable<T> {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
 }
@@ -11160,7 +11156,7 @@ impl<T: windows_core::RuntimeType + 'static> IIterable_Vtbl<T> {
             }
         }
         Self {
-            base__: windows_core::IInspectable_Vtbl::new::<Identity, IIterable<T>, OFFSET>(),
+            base__: windows_core::IInspectable_Vtbl::new::<Identity, OFFSET>(),
             First: First::<T, Identity, OFFSET>,
             T: core::marker::PhantomData::<T>,
         }
@@ -11384,20 +11380,6 @@ impl<K: windows_core::RuntimeType + 'static, V: windows_core::RuntimeType + 'sta
     const QUERY: bool = true;
 }
 impl<K: windows_core::RuntimeType + 'static, V: windows_core::RuntimeType + 'static> IMap<K, V> {
-    pub(crate) fn Lookup<P0>(&self, key: P0) -> windows_core::Result<V>
-    where
-        P0: windows_core::Param<K>,
-    {
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(self).Lookup)(
-                windows_core::Interface::as_raw(self),
-                key.param().abi(),
-                &mut result__,
-            )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
-        }
-    }
     pub(crate) fn Size(&self) -> windows_core::Result<u32> {
         unsafe {
             let mut result__ = core::mem::zeroed();
@@ -11429,7 +11411,7 @@ impl<K: windows_core::RuntimeType + 'static, V: windows_core::RuntimeType + 'sta
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Insert<P0, P1>(&self, key: P0, value: P1) -> windows_core::Result<bool>
@@ -11480,7 +11462,7 @@ impl<K: windows_core::RuntimeType + 'static, V: windows_core::RuntimeType + 'sta
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
 }
@@ -11675,7 +11657,7 @@ impl<K: windows_core::RuntimeType + 'static, V: windows_core::RuntimeType + 'sta
             }
         }
         Self {
-            base__: windows_core::IInspectable_Vtbl::new::<Identity, IMap<K, V>, OFFSET>(),
+            base__: windows_core::IInspectable_Vtbl::new::<Identity, OFFSET>(),
             Lookup: Lookup::<K, V, Identity, OFFSET>,
             Size: Size::<K, V, Identity, OFFSET>,
             HasKey: HasKey::<K, V, Identity, OFFSET>,
@@ -12269,7 +12251,7 @@ impl ImplicitAnimationCollection {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -12280,7 +12262,7 @@ impl ImplicitAnimationCollection {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -12291,7 +12273,7 @@ impl ImplicitAnimationCollection {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -12354,7 +12336,7 @@ impl ImplicitAnimationCollection {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -12417,7 +12399,7 @@ impl ImplicitAnimationCollection {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Lookup(
@@ -12434,7 +12416,7 @@ impl ImplicitAnimationCollection {
                 core::mem::transmute_copy(key),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Size(&self) -> windows_core::Result<u32> {
@@ -12478,7 +12460,7 @@ impl ImplicitAnimationCollection {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Insert<P1>(
@@ -12733,7 +12715,7 @@ impl InsetClip {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -12744,7 +12726,7 @@ impl InsetClip {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -12755,7 +12737,7 @@ impl InsetClip {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -12818,7 +12800,7 @@ impl InsetClip {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -13167,7 +13149,7 @@ impl KeyFrameAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -13178,7 +13160,7 @@ impl KeyFrameAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -13189,7 +13171,7 @@ impl KeyFrameAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -13252,7 +13234,7 @@ impl KeyFrameAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -13512,7 +13494,7 @@ impl LayerVisual {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -13523,7 +13505,7 @@ impl LayerVisual {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -13534,7 +13516,7 @@ impl LayerVisual {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -13597,7 +13579,7 @@ impl LayerVisual {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -13647,7 +13629,7 @@ impl LayerVisual {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn AnchorPoint(&self) -> windows_core::Result<windows_numerics::Vector2> {
@@ -13751,7 +13733,7 @@ impl LayerVisual {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetClip<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -13883,7 +13865,7 @@ impl LayerVisual {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn RotationAngle(&self) -> windows_core::Result<f32> {
@@ -14026,7 +14008,7 @@ impl LayerVisual {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetParentForTransform<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -14129,7 +14111,7 @@ impl LinearEasingFunction {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -14140,7 +14122,7 @@ impl LinearEasingFunction {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -14151,7 +14133,7 @@ impl LinearEasingFunction {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -14214,7 +14196,7 @@ impl LinearEasingFunction {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -14485,7 +14467,7 @@ impl NaturalMotionAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -14496,7 +14478,7 @@ impl NaturalMotionAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -14507,7 +14489,7 @@ impl NaturalMotionAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -14570,7 +14552,7 @@ impl NaturalMotionAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -14644,7 +14626,7 @@ impl PointLight {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -14655,7 +14637,7 @@ impl PointLight {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -14666,7 +14648,7 @@ impl PointLight {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -14729,7 +14711,7 @@ impl PointLight {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -14807,7 +14789,7 @@ impl PowerEasingFunction {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -14818,7 +14800,7 @@ impl PowerEasingFunction {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -14829,7 +14811,7 @@ impl PowerEasingFunction {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -14892,7 +14874,7 @@ impl PowerEasingFunction {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -15182,7 +15164,7 @@ impl QuaternionKeyFrameAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -15193,7 +15175,7 @@ impl QuaternionKeyFrameAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -15204,7 +15186,7 @@ impl QuaternionKeyFrameAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -15267,7 +15249,7 @@ impl QuaternionKeyFrameAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -15740,7 +15722,7 @@ impl ScalarKeyFrameAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -15751,7 +15733,7 @@ impl ScalarKeyFrameAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -15762,7 +15744,7 @@ impl ScalarKeyFrameAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -15825,7 +15807,7 @@ impl ScalarKeyFrameAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -16329,7 +16311,7 @@ impl ScalarNaturalMotionAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -16340,7 +16322,7 @@ impl ScalarNaturalMotionAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -16351,7 +16333,7 @@ impl ScalarNaturalMotionAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -16414,7 +16396,7 @@ impl ScalarNaturalMotionAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -16492,7 +16474,7 @@ impl SineEasingFunction {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -16503,7 +16485,7 @@ impl SineEasingFunction {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -16514,7 +16496,7 @@ impl SineEasingFunction {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -16577,7 +16559,7 @@ impl SineEasingFunction {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -16651,7 +16633,7 @@ impl SpotLight {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -16662,7 +16644,7 @@ impl SpotLight {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -16673,7 +16655,7 @@ impl SpotLight {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -16736,7 +16718,7 @@ impl SpotLight {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -17009,7 +16991,7 @@ impl SpringScalarNaturalMotionAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -17020,7 +17002,7 @@ impl SpringScalarNaturalMotionAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -17031,7 +17013,7 @@ impl SpringScalarNaturalMotionAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -17094,7 +17076,7 @@ impl SpringScalarNaturalMotionAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -17368,7 +17350,7 @@ impl SpringVector2NaturalMotionAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -17379,7 +17361,7 @@ impl SpringVector2NaturalMotionAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -17390,7 +17372,7 @@ impl SpringVector2NaturalMotionAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -17453,7 +17435,7 @@ impl SpringVector2NaturalMotionAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -17727,7 +17709,7 @@ impl SpringVector3NaturalMotionAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -17738,7 +17720,7 @@ impl SpringVector3NaturalMotionAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -17749,7 +17731,7 @@ impl SpringVector3NaturalMotionAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -17812,7 +17794,7 @@ impl SpringVector3NaturalMotionAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -17893,7 +17875,7 @@ impl SpriteVisual {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -17904,7 +17886,7 @@ impl SpriteVisual {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -17915,7 +17897,7 @@ impl SpriteVisual {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -17978,7 +17960,7 @@ impl SpriteVisual {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -18028,7 +18010,7 @@ impl SpriteVisual {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Brush(&self) -> windows_core::Result<CompositionBrush> {
@@ -18038,7 +18020,7 @@ impl SpriteVisual {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetBrush<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -18154,7 +18136,7 @@ impl SpriteVisual {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetClip<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -18286,7 +18268,7 @@ impl SpriteVisual {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn RotationAngle(&self) -> windows_core::Result<f32> {
@@ -18429,7 +18411,7 @@ impl SpriteVisual {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetParentForTransform<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -18531,7 +18513,7 @@ impl StepEasingFunction {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -18542,7 +18524,7 @@ impl StepEasingFunction {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -18553,7 +18535,7 @@ impl StepEasingFunction {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -18616,7 +18598,7 @@ impl StepEasingFunction {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -19001,7 +18983,7 @@ impl Vector2KeyFrameAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -19012,7 +18994,7 @@ impl Vector2KeyFrameAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -19023,7 +19005,7 @@ impl Vector2KeyFrameAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -19086,7 +19068,7 @@ impl Vector2KeyFrameAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -19590,7 +19572,7 @@ impl Vector2NaturalMotionAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -19601,7 +19583,7 @@ impl Vector2NaturalMotionAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -19612,7 +19594,7 @@ impl Vector2NaturalMotionAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -19675,7 +19657,7 @@ impl Vector2NaturalMotionAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -19950,7 +19932,7 @@ impl Vector3KeyFrameAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -19961,7 +19943,7 @@ impl Vector3KeyFrameAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -19972,7 +19954,7 @@ impl Vector3KeyFrameAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -20035,7 +20017,7 @@ impl Vector3KeyFrameAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -20539,7 +20521,7 @@ impl Vector3NaturalMotionAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -20550,7 +20532,7 @@ impl Vector3NaturalMotionAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -20561,7 +20543,7 @@ impl Vector3NaturalMotionAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -20624,7 +20606,7 @@ impl Vector3NaturalMotionAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -20897,7 +20879,7 @@ impl Vector4KeyFrameAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -20908,7 +20890,7 @@ impl Vector4KeyFrameAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -20919,7 +20901,7 @@ impl Vector4KeyFrameAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -20982,7 +20964,7 @@ impl Vector4KeyFrameAnimation {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -21251,7 +21233,7 @@ impl Visual {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -21262,7 +21244,7 @@ impl Visual {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -21273,7 +21255,7 @@ impl Visual {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -21336,7 +21318,7 @@ impl Visual {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -21470,7 +21452,7 @@ impl Visual {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetClip<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -21590,7 +21572,7 @@ impl Visual {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn RotationAngle(&self) -> windows_core::Result<f32> {
@@ -21721,7 +21703,7 @@ impl Visual {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetParentForTransform<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -21824,7 +21806,7 @@ impl VisualCollection {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Dispatcher(&self) -> windows_core::Result<CoreDispatcher> {
@@ -21835,7 +21817,7 @@ impl VisualCollection {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Properties(&self) -> windows_core::Result<CompositionPropertySet> {
@@ -21846,7 +21828,7 @@ impl VisualCollection {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn StartAnimation<P1>(
@@ -21909,7 +21891,7 @@ impl VisualCollection {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn SetImplicitAnimations<P0>(&self, value: P0) -> windows_core::Result<()>
@@ -21959,7 +21941,7 @@ impl VisualCollection {
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) fn Count(&self) -> windows_core::Result<i32> {

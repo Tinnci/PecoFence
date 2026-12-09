@@ -550,7 +550,8 @@ fn editor_view(
             .font_size(20.0)
             .automation_heading_level(windows_reactor::AutomationHeadingLevel::Level2)
             .into(),
-        TextBox::new(draft.name.clone())
+        TextBox::new()
+            .text(draft.name.clone())
             .header(tr("规则名称"))
             .is_enabled(enabled)
             .on_text_changed(
@@ -805,7 +806,8 @@ fn text_field(
     enabled: bool,
     callback: windows_reactor::Callback<Rc<str>>,
 ) -> View {
-    TextBox::new(value)
+    TextBox::new()
+        .text(value)
         .header(tr(label))
         .is_enabled(enabled)
         .on_text_changed(callback)

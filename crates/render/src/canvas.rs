@@ -45,20 +45,20 @@ fn text_font_family(_role: FontRole) -> &'static str {
 /// bundled warm-paper fonts through the platform's private collection.
 #[cfg(windows)]
 enum CachedFormat {
-    System(windows_canvas::TextFormat),
+    System(windows_text::TextFormat),
     Bundled(pecofence_platform::fonts::PrivateTextFormat),
 }
 
 /// A shaped text layout, from either kind of [`CachedFormat`].
 #[cfg(windows)]
 enum CachedLayout {
-    System(windows_canvas::TextLayout),
+    System(windows_text::TextLayout),
     Bundled(pecofence_platform::fonts::PrivateTextLayout),
 }
 
 #[cfg(windows)]
 impl CachedLayout {
-    fn set_max_size(&self, width: f32, height: f32) {
+    fn set_max_size(&mut self, width: f32, height: f32) {
         match self {
             Self::System(layout) => layout.set_max_size(width, height),
             Self::Bundled(layout) => layout.set_max_size(width, height),
@@ -114,7 +114,7 @@ impl TextFormatCache {
     /// set). Two generations bound memory without an LRU list: a hit in the older one
     /// moves back to the newer, and when the newer fills up the older is dropped, so text
     /// drawn every frame stays shaped while one-off strings age out.
-    fn layout(&mut self, text: &TextSpec, width: f32) -> Result<&CachedLayout> {
+    fn layout(&mut self, text: &TextSpec, width: f32) -> Result<&mut CachedLayout> {
         let key = (
             (text.font, text.size_dip.to_bits(), text.weight, text.align),
             width.to_bits(),
@@ -125,8 +125,7 @@ impl TextFormatCache {
                 Some(layout) => layout,
                 None => match self.get(text)? {
                     CachedFormat::System(format) => CachedLayout::System(
-                        windows_canvas::TextLayout::new(&text.text, format, width, 10_000.0)
-                            .map_err(|error| Error::Backend(error.to_string()))?,
+                        windows_text::TextLayout::new(&text.text, format, width, 10_000.0),
                     ),
                     CachedFormat::Bundled(format) => CachedLayout::Bundled(
                         format
@@ -140,7 +139,7 @@ impl TextFormatCache {
             }
             self.layouts.insert(key.clone(), layout);
         }
-        Ok(&self.layouts[&key])
+        Ok(self.layouts.get_mut(&key).unwrap())
     }
 
     fn get(&mut self, text: &TextSpec) -> Result<&CachedFormat> {
@@ -211,15 +210,11 @@ impl TextFormatCache {
         .ok()
     }
 
-    fn system(text: &TextSpec) -> Result<windows_canvas::TextFormat> {
-        let format = windows_canvas::TextFormat::with_weight(
-            text_font_family(text.font),
-            text.size_dip,
-            windows_canvas::FontWeight(i32::from(text.weight)),
-        )
-        .map_err(|error| Error::Backend(error.to_string()))?;
+    fn system(text: &TextSpec) -> Result<windows_text::TextFormat> {
+        let format = windows_text::TextFormat::new(text_font_family(text.font), text.size_dip)
+            .with_weight(windows_text::FontWeight(text.weight));
         use pecofence_plugin_api::TextAlign;
-        use windows_canvas::{ParagraphAlignment, TextAlignment};
+        use windows_text::{ParagraphAlignment, TextAlignment};
         let format = match text.align {
             TextAlign::TopLeading => format,
             TextAlign::MiddleLeading => format.with_paragraph_alignment(ParagraphAlignment::Center),
@@ -227,10 +222,13 @@ impl TextFormatCache {
                 .with_alignment(TextAlignment::Center)
                 .with_paragraph_alignment(ParagraphAlignment::Center),
         };
-        if text.align != TextAlign::TopLeading {
-            pecofence_platform::fonts::single_line_ellipsis(format.raw())
-                .map_err(|error| Error::Backend(error.to_string()))?;
-        }
+        let format = if text.align != TextAlign::TopLeading {
+            format
+                .with_word_wrapping(windows_text::WordWrapping::NoWrap)
+                .with_trimming(windows_text::Trimming::Character)
+        } else {
+            format
+        };
         Ok(format)
     }
 }
@@ -408,7 +406,11 @@ impl Canvas for Direct2dCanvas<'_> {
             CachedLayout::Bundled(layout) => {
                 use windows_canvas::Paint;
                 layout
-                    .draw(session.raw(), [rect.x, rect.y], brush.as_raw_brush())
+                    .draw(
+                        session.as_interface::<crate::gpu_bindings::ID2D1DeviceContext>(),
+                        [rect.x, rect.y],
+                        brush.as_raw_brush(),
+                    )
                     .map_err(|error| Error::Backend(error.to_string()))?;
             }
         }
@@ -442,7 +444,8 @@ impl Canvas for Direct2dCanvas<'_> {
 
     fn push_clip(&mut self, rect: RectDip) -> Result<()> {
         let guard = pecofence_platform::d2d::push_axis_aligned_clip(
-            self.session.raw(),
+            self.session
+                .as_interface::<crate::gpu_bindings::ID2D1DeviceContext>(),
             rect.x,
             rect.y,
             rect.x + rect.w,
@@ -791,15 +794,12 @@ mod tests {
             align: pecofence_plugin_api::TextAlign::MiddleLeading,
         };
         let format = TextFormatCache::system(&text).unwrap();
-        let metrics = windows_canvas::TextLayout::new(&text.text, &format, 80.0, 200.0)
-            .unwrap()
-            .metrics();
+        let metrics = windows_text::TextLayout::new(&text.text, &format, 80.0, 200.0).metrics();
         assert_eq!(metrics.line_count, 1);
         text.align = pecofence_plugin_api::TextAlign::TopLeading;
         let format = TextFormatCache::system(&text).unwrap();
         assert!(
-            windows_canvas::TextLayout::new(&text.text, &format, 80.0, 200.0)
-                .unwrap()
+            windows_text::TextLayout::new(&text.text, &format, 80.0, 200.0)
                 .metrics()
                 .line_count
                 > 1

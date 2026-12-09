@@ -1,15 +1,14 @@
 //! WinUI MenuFlyout rendering for application-owned menus.
 //! The narrow modal bridge retains existing command scopes; callbacks never borrow App.
 
+use crate::reactor_host::ReactorBridge;
 use pecofence_platform::{tray, window};
 use pecofence_render::ThemeMode;
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::rc::Rc;
 use windows_core::Result;
-use windows_reactor::{
-    AppContext, AppMenuOptions, Callback, Key, Menu, MenuItem, ScreenPoint, WindowTheme,
-};
+use windows_reactor::{AppMenuOptions, Callback, Key, Menu, MenuItem, ScreenPoint, WindowTheme};
 
 fn project(
     entries: &[tray::MenuEntry],
@@ -63,7 +62,7 @@ fn menu_theme(dark: bool, contrast: bool) -> WindowTheme {
 }
 
 fn show(
-    context: &AppContext,
+    context: &ReactorBridge,
     entries: &[tray::MenuEntry],
     x: i32,
     y: i32,
@@ -99,7 +98,7 @@ fn show(
     Ok(chosen.get())
 }
 
-pub(crate) fn install(context: &AppContext, mode: ThemeMode) -> tray::MenuRendererGuard {
+pub(crate) fn install(context: &ReactorBridge, mode: ThemeMode) -> tray::MenuRendererGuard {
     tray::set_menu_dark(mode == ThemeMode::Dark);
     let context = context.clone();
     tray::install_menu_renderer(move |entries, x, y, above| {
@@ -174,41 +173,96 @@ mod tests {
             Arc,
             atomic::{AtomicBool, Ordering},
         };
-        let completed = Arc::new(AtomicBool::new(false));
-        let completion = completed.clone();
-        windows_reactor::App::run_with(move |context| {
-            context.proxy().dispatch(move |context| {
-                let _renderer = install(context, ThemeMode::Dark);
-                for (phase, expected) in [("Dark", 11), ("Light", 22), ("Cancel", 0)] {
-                    tray::set_menu_dark(phase == "Dark");
-                    let menu = tray::PopupMenu::new();
-                    menu.check_item(11, &format!("Peco {phase} toggle"), true, false)
-                        .item(99, "Peco disabled", false, true)
-                        .separator();
-                    let sub = tray::PopupMenu::new();
-                    sub.item(22, "Peco nested command\tCtrl+N", false, false);
-                    menu.submenu("Peco submenu", sub);
-                    eprintln!("Opening Peco {phase}");
-                    let actual = menu.show_context(Default::default(), 500, 350);
-                    if actual != expected {
-                        return Err(windows_core::Error::new(
-                            windows_core::HRESULT(0x80004005u32 as i32),
-                            format!("{phase} menu returned {actual}; expected {expected}"),
-                        ));
-                    }
+        use windows_reactor::{
+            Application, ApplicationContext, ApplicationView, ApplicationViewContext,
+        };
+
+        struct MenuTourApp {
+            completed: Arc<AtomicBool>,
+        }
+        enum TourMsg {
+            Run,
+            Menu {
+                position: ScreenPoint,
+                menu: Menu,
+                options: AppMenuOptions,
+            },
+            Exit,
+        }
+        impl Application for MenuTourApp {
+            type Input = Arc<AtomicBool>;
+            type Message = TourMsg;
+            fn create(input: &Self::Input, context: &ApplicationContext<Self>) -> Self {
+                _ = context.sender().send(TourMsg::Run);
+                Self {
+                    completed: Arc::clone(input),
                 }
-                completion.store(true, Ordering::SeqCst);
-                context.exit()
-            })?;
-            let timeout = context.clone();
-            windows_reactor::subscribe_live_interval(
-                std::time::Duration::from_secs(60),
-                move || {
-                    _ = timeout.exit();
-                },
-            )
-        })
-        .unwrap();
+            }
+            fn update(&mut self, message: Self::Message, context: &ApplicationContext<Self>) {
+                match message {
+                    TourMsg::Run => {
+                        let sender = context.sender();
+                        let _renderer = tray::install_menu_renderer(move |entries, x, y, above| {
+                            let mut commands = HashMap::new();
+                            let items = project(entries, "menu", &mut commands);
+                            let chosen = Rc::new(Cell::new(0));
+                            let closed = Rc::new(Cell::new(false));
+                            let selection = Rc::clone(&chosen);
+                            let completion = Rc::clone(&closed);
+                            let menu = Menu::new(items, move |key| {
+                                if let Some(id) = commands.get(&key) {
+                                    selection.set(*id);
+                                }
+                            });
+                            _ = sender.send(TourMsg::Menu {
+                                position: ScreenPoint { x, y },
+                                menu,
+                                options: AppMenuOptions {
+                                    above_anchor: above,
+                                    theme: menu_theme(tray::menu_dark(), false),
+                                    on_closed: Some(Callback::new(move |()| completion.set(true))),
+                                },
+                            });
+                            if !window::pump_until(&closed) {
+                                return Ok(0);
+                            }
+                            Ok(chosen.get())
+                        });
+                        for (phase, expected) in [("Dark", 11), ("Light", 22), ("Cancel", 0)] {
+                            tray::set_menu_dark(phase == "Dark");
+                            let menu = tray::PopupMenu::new();
+                            menu.check_item(11, &format!("Peco {phase} toggle"), true, false)
+                                .item(99, "Peco disabled", false, true)
+                                .separator();
+                            let sub = tray::PopupMenu::new();
+                            sub.item(22, "Peco nested command\tCtrl+N", false, false);
+                            menu.submenu("Peco submenu", sub);
+                            eprintln!("Opening Peco {phase}");
+                            let actual = menu.show_context(Default::default(), 500, 350);
+                            assert_eq!(actual, expected, "{phase} menu mismatch");
+                        }
+                        self.completed.store(true, Ordering::SeqCst);
+                        _ = context.sender().send(TourMsg::Exit);
+                    }
+                    TourMsg::Menu {
+                        position,
+                        menu,
+                        options,
+                    } => context.show_menu_at_with_options(position, menu, options),
+                    TourMsg::Exit => context.exit(),
+                }
+            }
+            fn view(
+                &self,
+                _input: &Self::Input,
+                _context: &ApplicationViewContext<Self>,
+            ) -> ApplicationView {
+                ApplicationView::new().keep_alive(true)
+            }
+        }
+
+        let completed = Arc::new(AtomicBool::new(false));
+        windows_reactor::App::run_application::<MenuTourApp>(Arc::clone(&completed)).unwrap();
         assert!(
             completed.load(Ordering::SeqCst),
             "menu tour did not complete"

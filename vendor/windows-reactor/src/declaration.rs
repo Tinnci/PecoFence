@@ -1,7 +1,7 @@
 use super::*;
 
 fn validate_uri(value: &str) -> windows_core::Result<()> {
-    native::validate_native_uri(value)
+    validate_native_uri(value)
 }
 
 #[derive(Clone)]
@@ -35,6 +35,14 @@ impl EncodedImage {
         match &self.0 {
             EncodedImageBytes::Shared(bytes) => bytes,
             EncodedImageBytes::Static(bytes) => bytes,
+        }
+    }
+
+    /// A weak reference to shared bytes, or `None` for static bytes, which never drop.
+    pub(crate) fn downgrade(&self) -> Option<SyncWeak<[u8]>> {
+        match &self.0 {
+            EncodedImageBytes::Shared(bytes) => Some(Arc::downgrade(bytes)),
+            EncodedImageBytes::Static(_) => None,
         }
     }
 }
@@ -72,6 +80,7 @@ pub struct ImageSource(ImageSourceValue);
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum ImageSourceValue {
     Encoded(EncodedImage),
+    Svg(EncodedImage),
     Uri(Rc<str>),
 }
 
@@ -88,6 +97,10 @@ impl ImageSource {
 
     pub fn encoded(value: EncodedImage) -> Self {
         Self(ImageSourceValue::Encoded(value))
+    }
+
+    pub fn svg(value: EncodedImage) -> Self {
+        Self(ImageSourceValue::Svg(value))
     }
 
     pub(crate) fn value(&self) -> &ImageSourceValue {
@@ -143,6 +156,10 @@ impl Icon {
 
     pub fn image_data(data: EncodedImage) -> Self {
         Self::image(ImageSource::encoded(data))
+    }
+
+    pub fn image_svg(data: EncodedImage) -> Self {
+        Self::image(ImageSource::svg(data))
     }
 
     pub fn path(data: impl Into<Rc<str>>) -> Self {
@@ -320,21 +337,6 @@ impl ResourceOverrides {
 
     pub(crate) fn values(&self) -> impl Iterator<Item = (&str, &ResourceValue)> {
         self.0.iter().map(|(key, value)| (key.as_str(), value))
-    }
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct ExitTransition {
-    duration: Duration,
-}
-
-impl ExitTransition {
-    pub fn fade(duration: Duration) -> Option<Self> {
-        (!duration.is_zero()).then_some(Self { duration })
-    }
-
-    pub const fn duration(self) -> Duration {
-        self.duration
     }
 }
 
@@ -652,6 +654,9 @@ impl From<f64> for Thickness {
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ThemeTransition {
+    AddDelete,
+    Content,
+    Entrance,
     Reposition,
 }
 
@@ -810,6 +815,10 @@ pub struct Menu {
 }
 
 impl Menu {
+    pub(crate) fn same_content(&self, other: &Self) -> bool {
+        self.items == other.items
+    }
+
     pub fn new(
         items: impl IntoIterator<Item = MenuItem>,
         on_click: impl IntoPayloadCallback<Key>,
@@ -924,6 +933,10 @@ pub struct CommandBarFlyout {
 }
 
 impl CommandBarFlyout {
+    pub(crate) fn same_content(&self, other: &Self) -> bool {
+        self.primary == other.primary && self.secondary == other.secondary
+    }
+
     pub fn new(
         primary: impl IntoIterator<Item = CommandBarCommand>,
         secondary: impl IntoIterator<Item = CommandBarCommand>,
@@ -1090,14 +1103,15 @@ impl From<usize> for Key {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
-pub enum PropertyValue {
+#[derive(Clone, Debug)]
+pub(crate) enum PropertyValue {
     String(Rc<str>),
     Bool(bool),
     Brush(Brush),
     ButtonStyle(ButtonStyle),
     Color(Color),
     CornerRadius(CornerRadius),
+    DateTime(DateTime),
     Duration(Duration),
     DragDropPolicy(Rc<DragDropPolicy>),
     F64(f64),
@@ -1109,20 +1123,70 @@ pub enum PropertyValue {
     KeyAccelerators(KeyAccelerators),
     OptionalF64(Option<f64>),
     OptionalBool(Option<bool>),
+    OptionalDateTime(Option<DateTime>),
     ResourceOverrides(ResourceOverrides),
     RichText(RichText),
     SelectionIndex(Option<usize>),
     StringList(Rc<[Rc<str>]>),
+    SystemBackdrop(SystemBackdrop),
     ThemeTransitions(Rc<[ThemeTransition]>),
     Thickness(Thickness),
+    Vector2([f64; 2]),
     Enum {
         kind: &'static str,
         variant: &'static str,
     },
 }
 
+// Floats compare by bits so that an unchanged NaN, such as a disabled anchor ratio, is not
+// reported as a change and written to the native object on every update.
+impl PartialEq for PropertyValue {
+    fn eq(&self, other: &Self) -> bool {
+        let same = |a: &f64, b: &f64| a.to_bits() == b.to_bits();
+        match self {
+            Self::String(a) => matches!(other, Self::String(b) if a == b),
+            Self::Bool(a) => matches!(other, Self::Bool(b) if a == b),
+            Self::Brush(a) => matches!(other, Self::Brush(b) if a == b),
+            Self::ButtonStyle(a) => matches!(other, Self::ButtonStyle(b) if a == b),
+            Self::Color(a) => matches!(other, Self::Color(b) if a == b),
+            Self::CornerRadius(a) => matches!(other, Self::CornerRadius(b) if a == b),
+            Self::DateTime(a) => matches!(other, Self::DateTime(b) if a == b),
+            Self::Duration(a) => matches!(other, Self::Duration(b) if a == b),
+            Self::DragDropPolicy(a) => matches!(other, Self::DragDropPolicy(b) if a == b),
+            Self::F64(a) => matches!(other, Self::F64(b) if same(a, b)),
+            Self::FontWeight(a) => matches!(other, Self::FontWeight(b) if a == b),
+            Self::GridLengths(a) => matches!(other, Self::GridLengths(b) if a == b),
+            Self::I32(a) => matches!(other, Self::I32(b) if a == b),
+            Self::Icon(a) => matches!(other, Self::Icon(b) if a == b),
+            Self::ImageSource(a) => matches!(other, Self::ImageSource(b) if a == b),
+            Self::KeyAccelerators(a) => matches!(other, Self::KeyAccelerators(b) if a == b),
+            Self::OptionalF64(a) => matches!(
+                other,
+                Self::OptionalF64(b) if a.map(f64::to_bits) == b.map(f64::to_bits)
+            ),
+            Self::OptionalBool(a) => matches!(other, Self::OptionalBool(b) if a == b),
+            Self::OptionalDateTime(a) => matches!(other, Self::OptionalDateTime(b) if a == b),
+            Self::ResourceOverrides(a) => matches!(other, Self::ResourceOverrides(b) if a == b),
+            Self::RichText(a) => matches!(other, Self::RichText(b) if a == b),
+            Self::SelectionIndex(a) => matches!(other, Self::SelectionIndex(b) if a == b),
+            Self::StringList(a) => matches!(other, Self::StringList(b) if a == b),
+            Self::SystemBackdrop(a) => matches!(other, Self::SystemBackdrop(b) if a == b),
+            Self::ThemeTransitions(a) => matches!(other, Self::ThemeTransitions(b) if a == b),
+            Self::Thickness(a) => matches!(other, Self::Thickness(b) if a == b),
+            Self::Vector2([ax, ay]) => {
+                matches!(other, Self::Vector2([bx, by]) if same(ax, bx) && same(ay, by))
+            }
+            Self::Enum { kind, variant } => matches!(
+                other,
+                Self::Enum { kind: other_kind, variant: other_variant }
+                    if kind == other_kind && variant == other_variant
+            ),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
-pub struct Property {
+pub(crate) struct Property {
     pub id: PropertyId,
     pub value: PropertyValue,
 }
@@ -1426,8 +1490,34 @@ pub struct PointerEventInfo {
     pub is_middle_button_pressed: bool,
 }
 
+/// A queued pointer callback or a synchronous routed handler.
+///
+/// Closures and [`Callback`] values retain queued delivery. A [`RoutedCallback`] runs during
+/// native input delivery and returns whether to stop routing. Use it to resolve hit tests against
+/// submitted geometry before queuing component messages, not to run component updates directly.
+///
+/// Replacing a handler, including changing its delivery mode, preserves queued occurrences and
+/// their original callbacks. Removing the handler or its owner cancels pending occurrences.
 #[derive(Clone, Debug, PartialEq)]
-pub enum EventValue {
+pub enum PointerCallback {
+    Queued(Callback<PointerEventInfo>),
+    Routed(RoutedCallback<PointerEventInfo>),
+}
+
+impl<T: IntoPayloadCallback<PointerEventInfo>> From<T> for PointerCallback {
+    fn from(value: T) -> Self {
+        Self::Queued(value.into_payload_callback())
+    }
+}
+
+impl From<RoutedCallback<PointerEventInfo>> for PointerCallback {
+    fn from(value: RoutedCallback<PointerEventInfo>) -> Self {
+        Self::Routed(value)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum EventValue {
     Bool(Callback<bool>),
     Color(Callback<Color>),
     ContentDialogResult(Callback<ContentDialogResult>),
@@ -1442,50 +1532,102 @@ pub enum EventValue {
     OptionalF64(Callback<Option<f64>>),
     OptionalTimeSpan(Callback<Option<TimeSpan>>),
     NavigationViewDisplayMode(Callback<NavigationViewDisplayMode>),
-    PointerEventInfo(Callback<PointerEventInfo>),
+    PointerEventInfo(PointerCallback),
     KeyEventInfo(RoutedCallback<KeyEventInfo>),
     Key(Callback<Key>),
+    Keys(Callback<Vec<Key>>),
     Selection(Callback<Option<Rc<str>>>),
     SelectionIndex(Callback<Option<usize>>),
-    StringList(Callback<Vec<String>>),
     Unit(Callback<()>),
 }
 
+/// A callback paired with the value it receives. `Item` and `Items` carry native children, which
+/// resolve to their keys before dispatch.
 #[derive(Clone, Debug, PartialEq)]
-pub enum EventPayload {
-    Bool(bool),
-    Color(Color),
-    ContentDialogResult(ContentDialogResult),
-    #[cfg(any(test, feature = "test"))]
-    CharacterEventInfo(CharacterEventInfo),
-    String(Rc<str>),
-    F64(f64),
-    FocusEventInfo(FocusEventInfo),
-    DragKind(DragKind),
-    DroppedData(DroppedData),
-    OptionalBool(Option<bool>),
-    OptionalDateTime(Option<DateTime>),
-    OptionalF64(Option<f64>),
-    OptionalTimeSpan(Option<TimeSpan>),
-    NavigationViewDisplayMode(NavigationViewDisplayMode),
-    PointerEventInfo(PointerEventInfo),
-    #[cfg(any(test, feature = "test"))]
-    KeyEventInfo(KeyEventInfo),
-    Key(Key),
-    Selection(SelectionChange),
-    SelectionIndex(Option<usize>),
-    StringList(Vec<String>),
-    Unit,
+pub(crate) enum EventCall {
+    Bool(Callback<bool>, bool),
+    Color(Callback<Color>, Color),
+    ContentDialogResult(Callback<ContentDialogResult>, ContentDialogResult),
+    String(Callback<Rc<str>>, Rc<str>),
+    F64(Callback<f64>, f64),
+    FocusEventInfo(Callback<FocusEventInfo>, FocusEventInfo),
+    DragKind(Callback<DragKind>, DragKind),
+    DroppedData(Callback<DroppedData>, DroppedData),
+    OptionalBool(Callback<Option<bool>>, Option<bool>),
+    OptionalDateTime(Callback<Option<DateTime>>, Option<DateTime>),
+    OptionalF64(Callback<Option<f64>>, Option<f64>),
+    OptionalTimeSpan(Callback<Option<TimeSpan>>, Option<TimeSpan>),
+    NavigationViewDisplayMode(
+        Callback<NavigationViewDisplayMode>,
+        NavigationViewDisplayMode,
+    ),
+    PointerEventInfo(Callback<PointerEventInfo>, PointerEventInfo),
+    /// A menu or command bar item's key, or the key resolved from `Item`.
+    Key(Callback<Key>, Key),
+    /// A native child.
+    Item(Callback<Key>, ObjectId),
+    /// Native children in native order.
+    Items(Callback<Vec<Key>>, Vec<ObjectId>),
+    /// The keys of reordered children, resolved from `Items`.
+    Keys(Callback<Vec<Key>>, Vec<Key>),
+    Selection(Callback<Option<Rc<str>>>, SelectionChange),
+    SelectionIndex(Callback<Option<usize>>, Option<usize>),
+    Unit(Callback<()>),
+}
+
+/// A callback value type and the native value an adapter reports for it.
+pub(crate) trait EventArg: Sized {
+    type Native;
+    fn bind(callback: Callback<Self>, value: Self::Native) -> EventCall;
+}
+
+impl EventArg for () {
+    type Native = ();
+    fn bind(callback: Callback<()>, (): ()) -> EventCall {
+        EventCall::Unit(callback)
+    }
+}
+
+macro_rules! event_args {
+    ($($type:ty => $variant:ident($native:ty),)*) => {
+        $(impl EventArg for $type {
+            type Native = $native;
+            fn bind(callback: Callback<Self>, value: $native) -> EventCall {
+                EventCall::$variant(callback, value)
+            }
+        })*
+    };
+}
+
+event_args! {
+    bool => Bool(bool),
+    Color => Color(Color),
+    ContentDialogResult => ContentDialogResult(ContentDialogResult),
+    DragKind => DragKind(DragKind),
+    DroppedData => DroppedData(DroppedData),
+    f64 => F64(f64),
+    FocusEventInfo => FocusEventInfo(FocusEventInfo),
+    Key => Item(ObjectId),
+    NavigationViewDisplayMode => NavigationViewDisplayMode(NavigationViewDisplayMode),
+    Option<bool> => OptionalBool(Option<bool>),
+    Option<DateTime> => OptionalDateTime(Option<DateTime>),
+    Option<f64> => OptionalF64(Option<f64>),
+    Option<Rc<str>> => Selection(SelectionChange),
+    Option<TimeSpan> => OptionalTimeSpan(Option<TimeSpan>),
+    Option<usize> => SelectionIndex(Option<usize>),
+    PointerEventInfo => PointerEventInfo(PointerEventInfo),
+    Rc<str> => String(Rc<str>),
+    Vec<Key> => Items(Vec<ObjectId>),
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct SelectionChange {
+pub(crate) struct SelectionChange {
     pub item: Option<ObjectId>,
     pub value: Option<Rc<str>>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct Event {
+pub(crate) struct Event {
     pub id: EventId,
     pub value: EventValue,
 }
@@ -1653,7 +1795,7 @@ pub(crate) struct DeclaredCommandBarFlyout {
 
 impl DeclaredFlyout {
     pub(crate) fn declaration(&self) -> Declaration {
-        self.content.as_object().unwrap().clone()
+        self.content.as_object().clone()
     }
 }
 
@@ -1672,19 +1814,34 @@ pub(crate) struct DeclaredAttachments {
     pub content_dialog: Option<DeclaredContentDialog>,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+impl DeclaredAttachments {
+    pub(crate) const EMPTY: Self = Self {
+        tooltip: None,
+        flyout: None,
+        menu: None,
+        command_bar_flyout: None,
+        content_dialog: None,
+    };
+}
+
+#[derive(Debug, PartialEq)]
 pub(crate) struct Declaration {
     pub kind: ObjectType,
     pub key: Option<Key>,
     pub component: Option<ComponentId>,
     pub reference: Option<ElementRef>,
-    pub exit_transition: Option<ExitTransition>,
     pub window_title_bar: Option<WindowTitleBarHeight>,
     pub attachments: Option<Box<DeclaredAttachments>>,
     pub properties: SharedList<Property>,
     pub events: SharedList<Event>,
     pub relations: SharedList<DeclaredRelation>,
     pub virtual_items: Option<Box<DeclaredVirtualItems>>,
+}
+
+impl Clone for Declaration {
+    fn clone(&self) -> Self {
+        self.clone_with_attachments(self.attachments.clone())
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -1909,17 +2066,17 @@ impl DeclaredNode {
         }
     }
 
-    pub(crate) fn object(self) -> Result<Declaration, GraphError> {
+    pub(crate) fn object(self) -> Declaration {
         match self {
-            Self::Object(value) => Ok(value),
-            Self::Component { .. } | Self::Provider(_) => Err(GraphError::UnresolvedComponent),
+            Self::Object(value) => value,
+            Self::Component { .. } | Self::Provider(_) => panic!("unresolved component"),
         }
     }
 
-    pub(crate) fn as_object(&self) -> Result<&Declaration, GraphError> {
+    pub(crate) fn as_object(&self) -> &Declaration {
         match self {
-            Self::Object(value) => Ok(value),
-            Self::Component { .. } | Self::Provider(_) => Err(GraphError::UnresolvedComponent),
+            Self::Object(value) => value,
+            Self::Component { .. } | Self::Provider(_) => panic!("unresolved component"),
         }
     }
 
@@ -1959,13 +2116,31 @@ impl DeclaredNode {
 }
 
 impl Declaration {
+    // Expansion replaces attachments without copying the ones it would immediately discard.
+    pub(crate) fn clone_with_attachments(
+        &self,
+        attachments: Option<Box<DeclaredAttachments>>,
+    ) -> Self {
+        Self {
+            kind: self.kind,
+            key: self.key.clone(),
+            component: self.component,
+            reference: self.reference.clone(),
+            window_title_bar: self.window_title_bar,
+            attachments,
+            properties: self.properties.clone(),
+            events: self.events.clone(),
+            relations: self.relations.clone(),
+            virtual_items: self.virtual_items.clone(),
+        }
+    }
+
     pub(crate) fn new(kind: ObjectType) -> Self {
         Self {
             kind,
             key: None,
             component: None,
             reference: None,
-            exit_transition: None,
             window_title_bar: None,
             attachments: None,
             properties: SharedList::Empty,
@@ -2119,6 +2294,18 @@ impl Declaration {
     }
 }
 
+/// A declaration of a control or component and its children.
+///
+/// # Property ownership
+///
+/// Supplied properties are reconciled on renders. Omitting a previously supplied property resets
+/// it, then leaves it native-owned. Selectors requiring a selection relinquish ownership without
+/// clearing it. Explicit `None` remains a declared value; it does not relinquish ownership.
+///
+/// Controlled change callbacks report departures from declared state, not every native event.
+/// Reactor's own writes and a return to the declared or coerced value are silent. A callback does
+/// not necessarily mean user input. Send a component message to accept, transform, or restore an
+/// edited value through the next render.
 #[derive(Clone, Debug, PartialEq)]
 pub struct View(pub(crate) DeclaredNode);
 
@@ -2145,10 +2332,12 @@ pub trait TooltipExt: Into<View> + Sized {
 impl<T> TooltipExt for T where T: Into<View> {}
 
 pub trait FlyoutExt: Into<View> + Sized {
+    /// Attaches a text flyout to a [`Button`], [`DropDownButton`], or [`SplitButton`].
     fn flyout(self, value: impl AsRef<str>) -> View {
         self.flyout_with(Flyout::text(value))
     }
 
+    /// Attaches a flyout to a [`Button`], [`DropDownButton`], or [`SplitButton`].
     fn flyout_with(self, flyout: Flyout) -> View {
         let mut visual = self.into();
         let flyout = DeclaredFlyout {
@@ -2167,6 +2356,10 @@ pub trait FlyoutExt: Into<View> + Sized {
 impl<T> FlyoutExt for T where T: Into<View> {}
 
 pub trait MenuExt: Into<View> + Sized {
+    /// Attaches a menu to a [`Button`], [`DropDownButton`], or [`MenuBarItem`], or a context menu
+    /// to another visual.
+    ///
+    /// Context menus use the native right-click, touch, and keyboard invocation behavior.
     fn menu(self, menu: Menu) -> View {
         let mut visual = self.into();
         let menu = DeclaredMenu { menu };
@@ -2327,9 +2520,137 @@ impl_into_visuals_tuple!(
     A 0, B 1, C 2, D 3, E 4, F 5, G 6, H 7, I 8, J 9, K 10, L 11, M 12, N 13, O 14, P 15
 );
 
+macro_rules! enabled_methods {
+    () => {
+        pub fn is_enabled(mut self, is_enabled: bool) -> Self {
+            self.0 = self
+                .0
+                .property(PropertyId::IsEnabled, PropertyValue::Bool(is_enabled));
+            self
+        }
+    };
+}
+
+macro_rules! reference_methods {
+    ($type:ty) => {
+        pub fn element_ref<R>(mut self, reference: &R) -> Self
+        where
+            R: CompatibleElementRef<$type>,
+        {
+            self.0.reference = Some(reference.erased_ref());
+            self
+        }
+    };
+}
+
+macro_rules! window_title_bar_methods {
+    () => {
+        pub fn preferred_height(mut self, height: WindowTitleBarHeight) -> Self {
+            self.0.window_title_bar = Some(height);
+            self
+        }
+    };
+}
+
+macro_rules! image_uri_methods {
+    ($name:ident, $optional:ident, $file:ident, $data:ident, $svg:ident, $id:ident) => {
+        pub fn $name(mut self, value: impl Into<Rc<str>>) -> windows_core::Result<Self> {
+            self.0 = self.0.property(
+                PropertyId::$id,
+                PropertyValue::ImageSource(ImageSource::uri(value)?),
+            );
+            Ok(self)
+        }
+        pub fn $optional<T>(mut self, value: Option<T>) -> windows_core::Result<Self>
+        where
+            T: Into<Rc<str>>,
+        {
+            if let Some(value) = value {
+                self.0 = self.0.property(
+                    PropertyId::$id,
+                    PropertyValue::ImageSource(ImageSource::uri(value)?),
+                );
+            }
+            Ok(self)
+        }
+        pub fn $file(mut self, path: impl AsRef<Path>) -> windows_core::Result<Self> {
+            self.0 = self.0.property(
+                PropertyId::$id,
+                PropertyValue::ImageSource(ImageSource::file(path)?),
+            );
+            Ok(self)
+        }
+        pub fn $data(mut self, value: EncodedImage) -> Self {
+            self.0 = self.0.property(
+                PropertyId::$id,
+                PropertyValue::ImageSource(ImageSource::encoded(value)),
+            );
+            self
+        }
+        pub fn $svg(mut self, value: EncodedImage) -> Self {
+            self.0 = self.0.property(
+                PropertyId::$id,
+                PropertyValue::ImageSource(ImageSource::svg(value)),
+            );
+            self
+        }
+    };
+}
+
+macro_rules! uri_methods {
+    ($name:ident, $optional:ident, $id:ident) => {
+        pub fn $name(mut self, value: impl Into<Rc<str>>) -> windows_core::Result<Self> {
+            let value = value.into();
+            validate_uri(&value)?;
+            self.0 = self
+                .0
+                .property(PropertyId::$id, PropertyValue::String(value));
+            Ok(self)
+        }
+        pub fn $optional<T>(mut self, value: Option<T>) -> windows_core::Result<Self>
+        where
+            T: Into<Rc<str>>,
+        {
+            if let Some(value) = value {
+                let value = value.into();
+                validate_uri(&value)?;
+                self.0 = self
+                    .0
+                    .property(PropertyId::$id, PropertyValue::String(value));
+            }
+            Ok(self)
+        }
+    };
+}
+
+// `attached_methods` is generated from the schema's attached properties.
+macro_rules! visual_methods {
+    () => {
+        attached_methods!();
+    };
+}
+
 pub(crate) mod generated_declarations {
     use super::*;
     include!("generated_declarations.rs");
 }
 
 pub use generated_declarations::*;
+
+impl From<&str> for View {
+    fn from(value: &str) -> Self {
+        TextBlock::new().text(value).into()
+    }
+}
+
+impl From<String> for View {
+    fn from(value: String) -> Self {
+        TextBlock::new().text(value).into()
+    }
+}
+
+impl From<Rc<str>> for View {
+    fn from(value: Rc<str>) -> Self {
+        TextBlock::new().text(value).into()
+    }
+}

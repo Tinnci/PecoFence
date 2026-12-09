@@ -335,7 +335,7 @@ impl ID2D1Bitmap1 {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             );
-            windows_core::imp::Type::from_abi(result__)
+            windows_core::imp::from_abi(result__)
         }
     }
     pub(crate) unsafe fn GetOptions(&self) -> D2D1_BITMAP_OPTIONS {
@@ -352,7 +352,7 @@ impl ID2D1Bitmap1 {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn Map(
@@ -628,7 +628,7 @@ impl ID2D1DeviceContext {
                 bitmapproperties,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateBitmapFromWicBitmap<P0>(
@@ -647,7 +647,7 @@ impl ID2D1DeviceContext {
                 bitmapproperties.unwrap_or(core::mem::zeroed()) as _,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateColorContext(
@@ -664,7 +664,7 @@ impl ID2D1DeviceContext {
                 profile.map_or(0, |slice| slice.len().try_into().unwrap()),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateColorContextFromFilename<P0>(
@@ -681,7 +681,7 @@ impl ID2D1DeviceContext {
                 filename.param().abi(),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateColorContextFromWicColorContext<P0>(
@@ -698,7 +698,7 @@ impl ID2D1DeviceContext {
                 wiccolorcontext.param().abi(),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateBitmapFromDxgiSurface<P0>(
@@ -717,7 +717,7 @@ impl ID2D1DeviceContext {
                 bitmapproperties.unwrap_or(core::mem::zeroed()) as _,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateEffect(
@@ -731,7 +731,7 @@ impl ID2D1DeviceContext {
                 effectid,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateGradientStopCollection(
@@ -756,7 +756,7 @@ impl ID2D1DeviceContext {
                 colorinterpolationmode,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateImageBrush<P0>(
@@ -777,7 +777,7 @@ impl ID2D1DeviceContext {
                 brushproperties.unwrap_or(core::mem::zeroed()) as _,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateBitmapBrush<P0>(
@@ -798,7 +798,7 @@ impl ID2D1DeviceContext {
                 brushproperties.unwrap_or(core::mem::zeroed()) as _,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateCommandList(&self) -> windows_core::Result<ID2D1CommandList> {
@@ -808,7 +808,7 @@ impl ID2D1DeviceContext {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn IsDxgiFormatSupported(&self, format: DXGI_FORMAT) -> windows_core::BOOL {
@@ -889,7 +889,7 @@ impl ID2D1DeviceContext {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             );
-            windows_core::imp::Type::from_abi(result__)
+            windows_core::imp::from_abi(result__)
         }
     }
     pub(crate) unsafe fn SetTarget<P0>(&self, image: P0)
@@ -910,7 +910,7 @@ impl ID2D1DeviceContext {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             );
-            windows_core::imp::Type::from_abi(result__)
+            windows_core::imp::from_abi(result__)
         }
     }
     pub(crate) unsafe fn SetRenderingControls(
@@ -1401,7 +1401,7 @@ impl ID2D1Effect {
                 index,
                 &mut result__,
             );
-            windows_core::imp::Type::from_abi(result__)
+            windows_core::imp::from_abi(result__)
         }
     }
     pub(crate) unsafe fn GetInputCount(&self) -> u32 {
@@ -1418,7 +1418,7 @@ impl ID2D1Effect {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             );
-            windows_core::imp::Type::from_abi(result__)
+            windows_core::imp::from_abi(result__)
         }
     }
 }
@@ -1714,7 +1714,7 @@ impl ID2D1ImageBrush {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             );
-            windows_core::imp::Type::from_abi(result__)
+            windows_core::imp::from_abi(result__)
         }
     }
     pub(crate) unsafe fn GetExtendModeX(&self) -> D2D1_EXTEND_MODE {
@@ -1973,7 +1973,7 @@ impl ID2D1Properties {
                 index,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
 }
@@ -2342,7 +2342,7 @@ impl ID2D1RenderTarget {
                 bitmapproperties,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateBitmapFromWicBitmap<P0>(
@@ -2361,7 +2361,7 @@ impl ID2D1RenderTarget {
                 bitmapproperties.unwrap_or(core::mem::zeroed()) as _,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateSharedBitmap(
@@ -2399,7 +2399,7 @@ impl ID2D1RenderTarget {
                 brushproperties.unwrap_or(core::mem::zeroed()) as _,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateSolidColorBrush(
@@ -2415,7 +2415,7 @@ impl ID2D1RenderTarget {
                 brushproperties.unwrap_or(core::mem::zeroed()) as _,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateGradientStopCollection(
@@ -2434,7 +2434,7 @@ impl ID2D1RenderTarget {
                 extendmode,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateLinearGradientBrush<P2>(
@@ -2455,7 +2455,7 @@ impl ID2D1RenderTarget {
                 gradientstopcollection.param().abi(),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateRadialGradientBrush<P2>(
@@ -2476,7 +2476,7 @@ impl ID2D1RenderTarget {
                 gradientstopcollection.param().abi(),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateCompatibleRenderTarget(
@@ -2496,7 +2496,7 @@ impl ID2D1RenderTarget {
                 options,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateLayer(
@@ -2510,7 +2510,7 @@ impl ID2D1RenderTarget {
                 size.unwrap_or(core::mem::zeroed()) as _,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateMesh(&self) -> windows_core::Result<ID2D1Mesh> {
@@ -2520,7 +2520,7 @@ impl ID2D1RenderTarget {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn DrawLine<P2, P4>(
@@ -2866,7 +2866,7 @@ impl ID2D1RenderTarget {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             );
-            windows_core::imp::Type::from_abi(result__)
+            windows_core::imp::from_abi(result__)
         }
     }
     pub(crate) unsafe fn SetTags(&self, tag1: D2D1_TAG, tag2: D2D1_TAG) {

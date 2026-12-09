@@ -16,6 +16,7 @@ mod modern_menu;
 mod peek;
 mod persistence;
 mod portal_runtime;
+mod reactor_host;
 mod rename;
 mod settings_host;
 mod settings_ui;
@@ -27,26 +28,9 @@ mod update_check;
 #[cfg(debug_assertions)]
 mod workspace_spike;
 
-use pecofence_platform::com::OleGuard;
 use pecofence_platform::window;
 use pecofence_shell_contract::{ShellAction, ShellCommand};
 use windows_core::Result;
-
-/// WinUI owns the one STA pump, while this resource owns the existing native
-/// desktop application. Native COM/windows must retire before OLE is uninitialized.
-struct NativeLifetime {
-    cell: app::AppCell,
-    _ole: OleGuard,
-}
-
-impl Drop for NativeLifetime {
-    fn drop(&mut self) {
-        let application = self.cell.borrow_mut().take();
-        if let Some(mut application) = application {
-            application.shutdown();
-        }
-    }
-}
 
 fn parse_args() -> app::Args {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -206,13 +190,19 @@ fn main() -> Result<()> {
         .unwrap_or_else(|| state::config_dir(args.portable));
     lifecycle::start(&config_dir, &anchor::icon_marker_path());
 
-    // Unlike run_component, run_with retains this lifetime with zero Settings
-    // windows. WinUI pumps the native HWNDs, timers and posted command queue too.
-    let result = windows_reactor::App::run_with(move |context| {
-        let ole = OleGuard::init()?;
-        let cell = app::App::create(args, context.clone())?;
-        Ok(NativeLifetime { cell, _ole: ole })
-    });
+    // WinUI's Application root owns the STA pump while keeping the app alive with zero
+    // Settings windows (`keep_alive(true)`); native HWNDs, timers and commands run on it too.
+    let startup_error = std::rc::Rc::new(std::cell::RefCell::new(None));
+    let run_result = windows_reactor::App::run_application::<reactor_host::PecoApplication>(
+        reactor_host::PecoApplicationInput {
+            args: std::cell::RefCell::new(Some(args)),
+            startup_error: std::rc::Rc::clone(&startup_error),
+        },
+    );
+    let result = match startup_error.borrow_mut().take() {
+        Some(error) => Err(error),
+        None => run_result,
+    };
     if let Err(error) = &result {
         tracing::error!(%error, "PecoFence ended with an error");
     }

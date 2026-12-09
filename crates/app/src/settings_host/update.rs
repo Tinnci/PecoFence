@@ -81,10 +81,6 @@ impl SettingsComponent {
             Message::Close => {
                 _ = context.close_window();
             }
-            #[cfg(test)]
-            Message::Navigate(page) => {
-                self.navigate(page);
-            }
             Message::SelectPage(tag) => {
                 if let Some(page) = tag.as_deref().and_then(Page::from_tag) {
                     self.navigate(page);
@@ -142,8 +138,6 @@ impl SettingsComponent {
                 }
             }
             Message::NavigationModeChanged(mode) => {
-                #[cfg(test)]
-                self.shared.navigation_mode.set(mode);
                 // Choose adaptive defaults until the first hamburger interaction. After
                 // that, display-mode notifications must not override the user's request
                 // or write IsPaneOpen in the middle of WinUI's own transition.
@@ -408,8 +402,6 @@ impl SettingsComponent {
             }
             Message::AskAction(action) => self.ask_confirmation(SettingsCommand::Action { action }),
             Message::DialogClosed(token, result) => self.finish_confirmation(token, result),
-            #[cfg(test)]
-            Message::CancelAction => self.confirm_action = None,
             Message::RunAction(action) => self.submit_action(action),
         }
     }

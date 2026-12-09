@@ -60,18 +60,17 @@ pub(super) fn content(
         row(
             "内容名称",
             buttons(vec![
-                TextBox::new(
-                    title_draft.map_or_else(|| item.title.clone(), |draft| draft.value.clone()),
-                )
-                .width(200.0)
-                .automation_name(tr("内容名称"))
-                .is_enabled(view.writable)
-                .on_text_changed(
-                    context.callback(|value: std::rc::Rc<str>| {
+                TextBox::new()
+                    .text(
+                        title_draft.map_or_else(|| item.title.clone(), |draft| draft.value.clone()),
+                    )
+                    .width(200.0)
+                    .automation_name(tr("内容名称"))
+                    .is_enabled(view.writable)
+                    .on_text_changed(context.callback(|value: std::rc::Rc<str>| {
                         Message::ContentText(value.to_string())
-                    }),
-                )
-                .into(),
+                    }))
+                    .into(),
                 Button::new()
                     .content(tr("应用名称"))
                     .is_enabled(view.writable)
@@ -300,7 +299,8 @@ pub(super) fn content(
         row(
             "自定义标题颜色（RRGGBB）",
             buttons(vec![
-                TextBox::new(custom_rgb.clone())
+                TextBox::new()
+                    .text(custom_rgb.clone())
                     .width(120.0)
                     .placeholder_text("RRGGBB")
                     .automation_name(tr("自定义标题颜色（RRGGBB）"))

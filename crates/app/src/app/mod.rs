@@ -120,7 +120,7 @@ const TIMER_PERSISTENCE: usize = 53;
 /// Opt-in timed exit enters the same save/close gate as the tray's Quit action.
 const TIMER_EXIT: usize = 54;
 /// A modal/native handler still owns AppCell; defer WinUI exit until it unwinds.
-const TIMER_REACTOR_EXIT: usize = 55;
+pub(crate) const TIMER_REACTOR_EXIT: usize = 55;
 /// WinUI enqueue/Exit success does not prove its message pump ended.
 const TIMER_EXIT_WATCHDOG: usize = 58;
 const EXIT_WATCHDOG_MS: u32 = 3000;
@@ -207,10 +207,8 @@ pub struct App {
     settings_session: pecofence_core::settings_protocol::SettingsSession,
     /// Coalesce projections until a typed command's decision has been delivered.
     settings_dispatching: Rc<Cell<bool>>,
-    reactor_context: windows_reactor::AppContext,
+    reactor_context: crate::reactor_host::ReactorBridge,
     _menu_renderer: tray::MenuRendererGuard,
-    /// Queued invocation checks AppCell again, including inside nested modal pumps.
-    exit_ui: windows_reactor::AppCallback,
     theme_mode: ThemeMode,
     /// The user's accent palette at the last visual refresh (None = built-in default look).
     accent: Option<systheme::AccentPalette>,
@@ -281,35 +279,12 @@ fn command_name(cmd: &Command) -> String {
 
 impl App {
     /// Creates everything and returns the shared cell the control window drives.
-    pub fn create(args: Args, reactor_context: windows_reactor::AppContext) -> Result<AppCell> {
+    pub fn create(
+        args: Args,
+        reactor_context: crate::reactor_host::ReactorBridge,
+        exit_target: Rc<Cell<Option<HWND>>>,
+    ) -> Result<AppCell> {
         let cell: AppCell = Rc::new(RefCell::new(None));
-        let exit_target = Rc::new(Cell::new(None));
-        let exit_ui = reactor_context.callback({
-            let context = reactor_context.clone();
-            let cell = Rc::downgrade(&cell);
-            let exit_target = exit_target.clone();
-            move || {
-                let Some(cell) = cell.upgrade() else {
-                    return Ok(());
-                };
-                let Ok(guard) = cell.try_borrow_mut() else {
-                    // Dispatcher callbacks can run in a nested file-dialog pump.
-                    // Do not exit synchronously under an outer native App borrow.
-                    if let Some(hwnd) = exit_target.get() {
-                        window::set_timer(hwnd, TIMER_REACTOR_EXIT, 16);
-                    }
-                    return Ok(());
-                };
-                let running = guard.is_some();
-                drop(guard);
-                if running {
-                    tracing::info!("exit.dispatch_callback");
-                    context.exit()?;
-                    tracing::info!("exit.dispatch_accepted");
-                }
-                Ok(())
-            }
-        });
 
         let stack = Rc::new(RenderStack::new()?);
         tracing::info!(
@@ -353,8 +328,8 @@ impl App {
             ClassOptions::default(),
         )?;
         let control_handler = control_window::build_control_handler(cell.clone(), queue.clone(), {
-            let exit_ui = exit_ui.clone();
-            move || exit_ui.invoke()
+            let reactor = reactor_context.clone();
+            move || reactor.exit()
         });
         let control_title = pecofence_shell_contract::control_title(
             pecofence_core::brand::var("PECOFENCE_INSTANCE")
@@ -495,7 +470,7 @@ impl App {
                 (
                     f.family.as_str(),
                     f.size_dip,
-                    pecofence_render::FontWeight(f.weight),
+                    pecofence_render::FontWeight(f.weight.clamp(1, 1000) as u16),
                 )
             }),
         )?);
@@ -637,7 +612,6 @@ impl App {
             settings_dispatching: Rc::new(Cell::new(false)),
             reactor_context,
             _menu_renderer: menu_renderer,
-            exit_ui,
             theme_mode,
             accent,
             wallpaper_override: args.wallpaper_override.clone(),
@@ -846,7 +820,7 @@ impl App {
             return;
         }
         tracing::info!("exit.dispatch_queued");
-        if let Err(error) = self.exit_ui.invoke() {
+        if let Err(error) = self.reactor_context.exit() {
             tracing::error!(%error, "WinUI dispatcher exit could not be queued");
             // Fault fallback only. Normal exit runs through the queued WinUI
             // callback after this AppCell borrow is released.

@@ -83,7 +83,7 @@ where
             &T::IID,
             &mut result__,
         )
-        .and_then(|| windows_core::imp::Type::from_abi(result__))
+        .and_then(|| windows_core::imp::from_abi(result__))
     }
 }
 #[inline]
@@ -157,7 +157,7 @@ pub unsafe fn CreateDispatcherQueueController(
     unsafe {
         let mut result__ = core::mem::zeroed();
         CreateDispatcherQueueController(options, &mut result__)
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
     }
 }
 #[inline]
@@ -393,7 +393,7 @@ where
     let mut result__ = core::ptr::null_mut();
     unsafe {
         DWriteCreateFactory(factorytype, &T::IID, &mut result__)
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
     }
 }
 #[inline]
@@ -1192,7 +1192,7 @@ pub unsafe fn OleGetClipboard() -> windows_core::Result<IDataObject> {
     windows_core::link!("ole32.dll" "system" fn OleGetClipboard(ppdataobj : *mut *mut core::ffi::c_void) -> windows_core::HRESULT);
     unsafe {
         let mut result__ = core::mem::zeroed();
-        OleGetClipboard(&mut result__).and_then(|| windows_core::imp::Type::from_abi(result__))
+        OleGetClipboard(&mut result__).and_then(|| windows_core::imp::from_abi(result__))
     }
 }
 #[inline]
@@ -1574,7 +1574,7 @@ where
     let mut result__ = core::ptr::null_mut();
     unsafe {
         SHBindToParent(pidl, &T::IID, &mut result__, ppidllast as _)
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
     }
 }
 #[inline]
@@ -1625,7 +1625,7 @@ where
     let mut result__ = core::ptr::null_mut();
     unsafe {
         SHCreateDefaultContextMenu(pdcm, &T::IID, &mut result__)
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
     }
 }
 #[inline]
@@ -1647,7 +1647,7 @@ where
             &T::IID,
             &mut result__,
         )
-        .and_then(|| windows_core::imp::Type::from_abi(result__))
+        .and_then(|| windows_core::imp::from_abi(result__))
     }
 }
 #[inline]
@@ -1662,7 +1662,7 @@ pub unsafe fn SHCreateShellItemArrayFromIDLists(
             rgpidl.as_ptr(),
             &mut result__,
         )
-        .and_then(|| windows_core::imp::Type::from_abi(result__))
+        .and_then(|| windows_core::imp::from_abi(result__))
     }
 }
 #[inline]
@@ -1675,7 +1675,7 @@ where
     let mut result__ = core::ptr::null_mut();
     unsafe {
         SHCreateShellItemArrayFromShellItem(psi.param().abi(), &T::IID, &mut result__)
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
     }
 }
 #[inline]
@@ -1731,7 +1731,7 @@ pub unsafe fn SHGetDesktopFolder() -> windows_core::Result<IShellFolder> {
     windows_core::link!("shell32.dll" "system" fn SHGetDesktopFolder(ppshf : *mut *mut core::ffi::c_void) -> windows_core::HRESULT);
     unsafe {
         let mut result__ = core::mem::zeroed();
-        SHGetDesktopFolder(&mut result__).and_then(|| windows_core::imp::Type::from_abi(result__))
+        SHGetDesktopFolder(&mut result__).and_then(|| windows_core::imp::from_abi(result__))
     }
 }
 #[inline]
@@ -4376,7 +4376,7 @@ impl ID2D1RenderTarget {
                 bitmapproperties,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateBitmapFromWicBitmap<P0>(
@@ -4395,7 +4395,7 @@ impl ID2D1RenderTarget {
                 bitmapproperties.unwrap_or(core::mem::zeroed()) as _,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateSharedBitmap(
@@ -4433,7 +4433,7 @@ impl ID2D1RenderTarget {
                 brushproperties.unwrap_or(core::mem::zeroed()) as _,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateSolidColorBrush(
@@ -4449,7 +4449,7 @@ impl ID2D1RenderTarget {
                 brushproperties.unwrap_or(core::mem::zeroed()) as _,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateGradientStopCollection(
@@ -4468,7 +4468,7 @@ impl ID2D1RenderTarget {
                 extendmode,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateLinearGradientBrush<P2>(
@@ -4489,7 +4489,7 @@ impl ID2D1RenderTarget {
                 gradientstopcollection.param().abi(),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateRadialGradientBrush<P2>(
@@ -4510,7 +4510,7 @@ impl ID2D1RenderTarget {
                 gradientstopcollection.param().abi(),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateCompatibleRenderTarget(
@@ -4530,7 +4530,7 @@ impl ID2D1RenderTarget {
                 options,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateLayer(
@@ -4544,7 +4544,7 @@ impl ID2D1RenderTarget {
                 size.unwrap_or(core::mem::zeroed()) as _,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateMesh(&self) -> windows_core::Result<ID2D1Mesh> {
@@ -4554,7 +4554,7 @@ impl ID2D1RenderTarget {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn DrawLine<P2, P4>(
@@ -4900,7 +4900,7 @@ impl ID2D1RenderTarget {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             );
-            windows_core::imp::Type::from_abi(result__)
+            windows_core::imp::from_abi(result__)
         }
     }
     pub(crate) unsafe fn SetTags(&self, tag1: D2D1_TAG, tag2: D2D1_TAG) {
@@ -5429,7 +5429,7 @@ impl IDWriteFactory {
                 collectionkeysize,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn RegisterFontCollectionLoader<P0>(
@@ -5476,7 +5476,7 @@ impl IDWriteFactory {
                 lastwritetime.unwrap_or(core::mem::zeroed()) as _,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateCustomFontFileReference<P2>(
@@ -5497,7 +5497,7 @@ impl IDWriteFactory {
                 fontfileloader.param().abi(),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateFontFace(
@@ -5518,7 +5518,7 @@ impl IDWriteFactory {
                 fontfacesimulationflags,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateRenderingParams(
@@ -5530,7 +5530,7 @@ impl IDWriteFactory {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateMonitorRenderingParams(
@@ -5544,7 +5544,7 @@ impl IDWriteFactory {
                 monitor,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateCustomRenderingParams(
@@ -5566,7 +5566,7 @@ impl IDWriteFactory {
                 renderingmode,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn RegisterFontFileLoader<P0>(
@@ -5625,7 +5625,7 @@ impl IDWriteFactory {
                 localename.param().abi(),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateTypography(&self) -> windows_core::Result<IDWriteTypography> {
@@ -5635,7 +5635,7 @@ impl IDWriteFactory {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn GetGdiInterop(&self) -> windows_core::Result<IDWriteGdiInterop> {
@@ -5645,7 +5645,7 @@ impl IDWriteFactory {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateTextLayout<P2>(
@@ -5669,7 +5669,7 @@ impl IDWriteFactory {
                 maxheight,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateGdiCompatibleTextLayout<P2>(
@@ -5699,7 +5699,7 @@ impl IDWriteFactory {
                 usegdinatural.into(),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateEllipsisTrimmingSign<P0>(
@@ -5716,7 +5716,7 @@ impl IDWriteFactory {
                 textformat.param().abi(),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateTextAnalyzer(&self) -> windows_core::Result<IDWriteTextAnalyzer> {
@@ -5726,7 +5726,7 @@ impl IDWriteFactory {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateNumberSubstitution<P1>(
@@ -5747,7 +5747,7 @@ impl IDWriteFactory {
                 ignoreuseroverride.into(),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateGlyphRunAnalysis(
@@ -5773,7 +5773,7 @@ impl IDWriteFactory {
                 baselineoriginy,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
 }
@@ -6666,7 +6666,7 @@ impl IDWriteFactory3 {
                 baselineoriginy,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateCustomRenderingParams(
@@ -6692,7 +6692,7 @@ impl IDWriteFactory3 {
                 gridfitmode,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateFontFaceReference<P0>(
@@ -6713,7 +6713,7 @@ impl IDWriteFactory3 {
                 fontsimulations,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateFontFaceReference2<P0>(
@@ -6736,7 +6736,7 @@ impl IDWriteFactory3 {
                 fontsimulations,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn GetSystemFontSet(&self) -> windows_core::Result<IDWriteFontSet> {
@@ -6746,7 +6746,7 @@ impl IDWriteFactory3 {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateFontSetBuilder(
@@ -6758,7 +6758,7 @@ impl IDWriteFactory3 {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateFontCollectionFromFontSet<P0>(
@@ -6775,7 +6775,7 @@ impl IDWriteFactory3 {
                 fontset.param().abi(),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn GetSystemFontCollection(
@@ -6802,7 +6802,7 @@ impl IDWriteFactory3 {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
 }
@@ -6929,7 +6929,7 @@ impl IDWriteFactory5 {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateInMemoryFontFileLoader(
@@ -6941,7 +6941,7 @@ impl IDWriteFactory5 {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateHttpFontFileLoader<P0, P1>(
@@ -6961,7 +6961,7 @@ impl IDWriteFactory5 {
                 extraheaders.param().abi(),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn AnalyzeContainerType(
@@ -6992,7 +6992,7 @@ impl IDWriteFactory5 {
                 filedatasize,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
 }
@@ -7074,7 +7074,7 @@ impl IDWriteFontCollection {
                 index,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn FindFamilyName<P0>(
@@ -7109,7 +7109,7 @@ impl IDWriteFontCollection {
                 fontface.param().abi(),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
 }
@@ -7266,7 +7266,7 @@ impl IDWriteFontCollection1 {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn GetFontFamily(
@@ -7280,7 +7280,7 @@ impl IDWriteFontCollection1 {
                 index,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
 }
@@ -7509,7 +7509,7 @@ impl IDWriteFontFile {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn Analyze(
@@ -7700,7 +7700,7 @@ impl IDWriteFontSet {
                 listindex,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn FindFontFaceReference<P0>(
@@ -7750,7 +7750,7 @@ impl IDWriteFontSet {
                 propertyid,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn GetPropertyValues2<P1>(
@@ -7769,7 +7769,7 @@ impl IDWriteFontSet {
                 preferredlocalenames.param().abi(),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn GetPropertyValues3(
@@ -7823,7 +7823,7 @@ impl IDWriteFontSet {
                 fontstyle,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn GetMatchingFonts2(
@@ -7838,7 +7838,7 @@ impl IDWriteFontSet {
                 properties.len().try_into().unwrap(),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
 }
@@ -8254,7 +8254,7 @@ impl IDWriteFontSetBuilder {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
 }
@@ -8893,7 +8893,7 @@ impl IDWriteTextFormat {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn GetFontFamilyNameLength(&self) -> u32 {
@@ -11444,7 +11444,7 @@ impl IDataObject {
                 dwdirection,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn DAdvise<P2>(
@@ -11483,7 +11483,7 @@ impl IDataObject {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
 }
@@ -11866,7 +11866,7 @@ impl IDesktopWallpaper {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn SetSlideshowOptions(
@@ -12835,7 +12835,7 @@ impl IEnumFORMATETC {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
 }
@@ -13107,7 +13107,7 @@ impl IFileDialog {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn GetCurrentSelection(&self) -> windows_core::Result<IShellItem> {
@@ -13117,7 +13117,7 @@ impl IFileDialog {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn SetFileName<P0>(&self, pszname: P0) -> windows_core::HRESULT
@@ -13181,7 +13181,7 @@ impl IFileDialog {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn AddPlace<P0>(&self, psi: P0, fdap: FDAP) -> windows_core::HRESULT
@@ -13757,7 +13757,7 @@ impl IFileOpenDialog {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn GetSelectedItems(&self) -> windows_core::Result<IShellItemArray> {
@@ -13767,7 +13767,7 @@ impl IFileOpenDialog {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
 }
@@ -14748,7 +14748,7 @@ impl IFileSaveDialog {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn ApplyProperties<P0, P1, P3>(
@@ -15220,7 +15220,7 @@ impl IShellFolder {
                 grfflags,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn BindToObject<P1, T>(
@@ -15241,7 +15241,7 @@ impl IShellFolder {
                 &T::IID,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn BindToStorage<P1, T>(
@@ -15262,7 +15262,7 @@ impl IShellFolder {
                 &T::IID,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CompareIDs(
@@ -15292,7 +15292,7 @@ impl IShellFolder {
                 &T::IID,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn GetAttributesOf(
@@ -15331,7 +15331,7 @@ impl IShellFolder {
                 rgfreserved.unwrap_or(core::mem::zeroed()) as _,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn GetDisplayNameOf(
@@ -15785,7 +15785,7 @@ impl IShellItem {
                 &T::IID,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn GetParent(&self) -> windows_core::Result<Self> {
@@ -15795,7 +15795,7 @@ impl IShellItem {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn GetDisplayName(
@@ -16020,7 +16020,7 @@ impl IShellItemArray {
                 &T::IID,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn GetPropertyStore<T>(
@@ -16038,7 +16038,7 @@ impl IShellItemArray {
                 &T::IID,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn GetPropertyDescriptionList<T>(
@@ -16056,7 +16056,7 @@ impl IShellItemArray {
                 &T::IID,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn GetAttributes(
@@ -16093,7 +16093,7 @@ impl IShellItemArray {
                 dwindex,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn EnumItems(&self) -> windows_core::Result<IEnumShellItems> {
@@ -16103,7 +16103,7 @@ impl IShellItemArray {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
 }
@@ -17243,7 +17243,7 @@ impl IWICBitmapDecoder {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CopyPalette<P0>(&self, pipalette: P0) -> windows_core::HRESULT
@@ -17266,7 +17266,7 @@ impl IWICBitmapDecoder {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn GetPreview(&self) -> windows_core::Result<IWICBitmapSource> {
@@ -17276,7 +17276,7 @@ impl IWICBitmapDecoder {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn GetColorContexts(
@@ -17301,7 +17301,7 @@ impl IWICBitmapDecoder {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn GetFrameCount(&self) -> windows_core::Result<u32> {
@@ -17325,7 +17325,7 @@ impl IWICBitmapDecoder {
                 index,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
 }
@@ -17729,7 +17729,7 @@ impl IWICBitmapFrameDecode {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn GetColorContexts(
@@ -17754,7 +17754,7 @@ impl IWICBitmapFrameDecode {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
 }
@@ -18433,7 +18433,7 @@ impl IWICImagingFactory {
                 metadataoptions,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateDecoderFromStream<P0>(
@@ -18454,7 +18454,7 @@ impl IWICImagingFactory {
                 metadataoptions,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateDecoderFromFileHandle(
@@ -18472,7 +18472,7 @@ impl IWICImagingFactory {
                 metadataoptions,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateComponentInfo(
@@ -18486,7 +18486,7 @@ impl IWICImagingFactory {
                 clsidcomponent,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateDecoder(
@@ -18502,7 +18502,7 @@ impl IWICImagingFactory {
                 pguidvendor,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateEncoder(
@@ -18518,7 +18518,7 @@ impl IWICImagingFactory {
                 pguidvendor,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreatePalette(&self) -> windows_core::Result<IWICPalette> {
@@ -18528,7 +18528,7 @@ impl IWICImagingFactory {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateFormatConverter(&self) -> windows_core::Result<IWICFormatConverter> {
@@ -18538,7 +18538,7 @@ impl IWICImagingFactory {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateBitmapScaler(&self) -> windows_core::Result<IWICBitmapScaler> {
@@ -18548,7 +18548,7 @@ impl IWICImagingFactory {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateBitmapClipper(&self) -> windows_core::Result<IWICBitmapClipper> {
@@ -18558,7 +18558,7 @@ impl IWICImagingFactory {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateBitmapFlipRotator(
@@ -18570,7 +18570,7 @@ impl IWICImagingFactory {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateStream(&self) -> windows_core::Result<IWICStream> {
@@ -18580,7 +18580,7 @@ impl IWICImagingFactory {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateColorContext(&self) -> windows_core::Result<IWICColorContext> {
@@ -18590,7 +18590,7 @@ impl IWICImagingFactory {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateColorTransformer(&self) -> windows_core::Result<IWICColorTransform> {
@@ -18600,7 +18600,7 @@ impl IWICImagingFactory {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateBitmap(
@@ -18620,7 +18620,7 @@ impl IWICImagingFactory {
                 option,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateBitmapFromSource<P0>(
@@ -18639,7 +18639,7 @@ impl IWICImagingFactory {
                 option,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateBitmapFromSourceRect<P0>(
@@ -18664,7 +18664,7 @@ impl IWICImagingFactory {
                 height,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateBitmapFromMemory(
@@ -18688,7 +18688,7 @@ impl IWICImagingFactory {
                 pbbuffer,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateBitmapFromHBITMAP(
@@ -18706,7 +18706,7 @@ impl IWICImagingFactory {
                 options,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateBitmapFromHICON(
@@ -18720,7 +18720,7 @@ impl IWICImagingFactory {
                 hicon,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateComponentEnumerator(
@@ -18736,7 +18736,7 @@ impl IWICImagingFactory {
                 options,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateFastMetadataEncoderFromDecoder<P0>(
@@ -18753,7 +18753,7 @@ impl IWICImagingFactory {
                 pidecoder.param().abi(),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateFastMetadataEncoderFromFrameDecode<P0>(
@@ -18770,7 +18770,7 @@ impl IWICImagingFactory {
                 piframedecoder.param().abi(),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateQueryWriter(
@@ -18786,7 +18786,7 @@ impl IWICImagingFactory {
                 pguidvendor,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn CreateQueryWriterFromReader<P0>(
@@ -18805,7 +18805,7 @@ impl IWICImagingFactory {
                 pguidvendor,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
 }

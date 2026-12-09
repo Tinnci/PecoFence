@@ -83,7 +83,7 @@ impl IBindCtx {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn RegisterObjectParam<P0, P1>(
@@ -117,7 +117,7 @@ impl IBindCtx {
                 pszkey.param().abi(),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn EnumObjectParam(&self) -> windows_core::Result<IEnumString> {
@@ -127,7 +127,7 @@ impl IBindCtx {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn RevokeObjectParam<P0>(&self, pszkey: P0) -> windows_core::HRESULT
@@ -392,7 +392,7 @@ impl IClassFactory {
                 &T::IID,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn LockServer(&self, flock: bool) -> windows_core::HRESULT {
@@ -513,7 +513,7 @@ impl IEnumExplorerCommand {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
 }
@@ -765,7 +765,7 @@ impl IExplorerCommand {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
 }
@@ -1069,7 +1069,7 @@ impl IShellItemArray {
                 &T::IID,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn GetPropertyStore<T>(
@@ -1087,7 +1087,7 @@ impl IShellItemArray {
                 &T::IID,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn GetPropertyDescriptionList<T>(
@@ -1105,7 +1105,7 @@ impl IShellItemArray {
                 &T::IID,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn GetAttributes(
@@ -1142,7 +1142,7 @@ impl IShellItemArray {
                 dwindex,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub(crate) unsafe fn EnumItems(&self) -> windows_core::Result<IEnumShellItems> {
@@ -1152,7 +1152,7 @@ impl IShellItemArray {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
 }

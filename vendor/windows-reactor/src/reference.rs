@@ -76,8 +76,17 @@ impl<T> ElementRef<T> {
         }
     }
 
-    pub(crate) fn clear(&self, object: ObjectId) {
-        if self.object() == Some(object) {
+    /// Clears the binding if `endpoint` published it for `object`; a binding from another runtime
+    /// may share the same object id.
+    pub(crate) fn clear(&self, endpoint: &ReferenceEndpoint, object: ObjectId) {
+        let owned = {
+            let target = self.target.borrow();
+            match &target.binding {
+                Some(binding) => binding.object == object && binding.endpoint.same(endpoint),
+                None => target.direct == Some(object),
+            }
+        };
+        if owned {
             self.retire_current_binding();
             let mut target = self.target.borrow_mut();
             target.binding = None;
@@ -138,6 +147,32 @@ impl<T> ElementRef<T> {
     ) -> bool {
         self.enqueue(move |object, binding, target| ImperativeRequest::Focus {
             object,
+            completion: current_completion(target, binding, completion),
+        })
+    }
+
+    /// Enqueues a UI Automation notification raised from the currently published element.
+    ///
+    /// Screen readers announce the text without moving focus. Use it to report the result of an
+    /// action, such as "Marked done" after focus has moved to the next row.
+    #[must_use]
+    pub fn request_notification(&self, notification: AutomationNotification) -> bool {
+        self.request_notification_result(notification, |_| {})
+    }
+
+    /// Enqueues a UI Automation notification and reports the native result asynchronously.
+    ///
+    /// Elements without an automation peer, such as `Grid`, report
+    /// [`IntegrationError::Native`].
+    #[must_use]
+    pub fn request_notification_result(
+        &self,
+        notification: AutomationNotification,
+        completion: impl Fn(Result<(), IntegrationError>) + 'static,
+    ) -> bool {
+        self.enqueue(move |object, binding, target| ImperativeRequest::Notify {
+            object,
+            notification,
             completion: current_completion(target, binding, completion),
         })
     }
@@ -260,13 +295,27 @@ impl ElementRef<SwapChainPanel> {
     }
 
     #[must_use]
+    /// Observes surface metrics and composition rendering events.
     pub fn observe_surface(
         &self,
         callback: impl Fn(SwapChainPanelEvent) + 'static,
     ) -> ElementObservation {
-        self.observe(ReferenceObservation::SwapChainPanel(Callback::new(
-            callback,
-        )))
+        self.observe(ReferenceObservation::SwapChainPanel {
+            callback: Callback::new(callback),
+            rendering: true,
+        })
+    }
+
+    #[must_use]
+    /// Observes size and scale changes without subscribing to composition rendering events.
+    pub fn observe_surface_metrics(
+        &self,
+        callback: impl Fn(SwapChainPanelEvent) + 'static,
+    ) -> ElementObservation {
+        self.observe(ReferenceObservation::SwapChainPanel {
+            callback: Callback::new(callback),
+            rendering: false,
+        })
     }
 
     fn request_swap_chain(
@@ -307,6 +356,63 @@ impl ElementRef<Image> {
     ) -> ElementObservation {
         self.observe(ReferenceObservation::ImageScale(Callback::new(callback)))
     }
+}
+
+impl ElementRef<ScrollView> {
+    /// Observes the scroll offsets, viewport, and extent.
+    ///
+    /// The callback runs once the view is bound and again whenever any of these values change,
+    /// including during user and animated scrolling.
+    #[must_use]
+    pub fn observe_view(
+        &self,
+        callback: impl Fn(ScrollViewMetrics) + 'static,
+    ) -> ElementObservation {
+        self.observe(ReferenceObservation::ScrollView(Callback::new(callback)))
+    }
+
+    /// Scrolls to the given offsets, which WinUI clamps to the scrollable range.
+    ///
+    /// With `animate`, the scroll animates unless system animations are turned off. The
+    /// completion reports the view when the scroll ends, which is earlier than the target if
+    /// another scroll or user input interrupts it. It reports [`IntegrationError::Unavailable`]
+    /// if the view is removed first or WinUI does not start the scroll, such as when the view
+    /// has no content.
+    ///
+    /// # Panics
+    ///
+    /// Panics if either offset is not finite.
+    #[must_use]
+    pub fn request_scroll_to(
+        &self,
+        horizontal_offset: f64,
+        vertical_offset: f64,
+        animate: bool,
+        completion: impl Fn(Result<ScrollViewMetrics, IntegrationError>) + 'static,
+    ) -> bool {
+        assert!(
+            horizontal_offset.is_finite() && vertical_offset.is_finite(),
+            "scroll offsets must be finite"
+        );
+        self.enqueue(move |object, binding, target| ImperativeRequest::ScrollTo {
+            object,
+            horizontal_offset,
+            vertical_offset,
+            animate,
+            completion: current_completion(target, binding, completion),
+        })
+    }
+}
+
+/// The scroll position and sizes of a [`ScrollView`], in view pixels.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct ScrollViewMetrics {
+    pub horizontal_offset: f64,
+    pub vertical_offset: f64,
+    pub viewport_width: f64,
+    pub viewport_height: f64,
+    pub extent_width: f64,
+    pub extent_height: f64,
 }
 
 impl ElementRef<Grid> {
@@ -355,6 +461,72 @@ pub enum CompositionHostEvent {
 pub enum IntegrationError {
     Native(i32),
     Unavailable,
+}
+
+/// The kind of change an [`AutomationNotification`] reports.
+#[non_exhaustive]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum AutomationNotificationKind {
+    ItemAdded,
+    ItemRemoved,
+    ActionCompleted,
+    ActionAborted,
+    #[default]
+    Other,
+}
+
+/// How a screen reader queues an [`AutomationNotification`] against other announcements.
+///
+/// The `Important` variants may interrupt current speech. The `MostRecent` variants discard
+/// pending notifications with the same activity ID.
+#[non_exhaustive]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum AutomationNotificationProcessing {
+    ImportantAll,
+    ImportantMostRecent,
+    All,
+    #[default]
+    MostRecent,
+    CurrentThenMostRecent,
+}
+
+/// Text announced by screen readers through [`ElementRef::request_notification`].
+///
+/// The kind defaults to [`AutomationNotificationKind::Other`], processing to
+/// [`AutomationNotificationProcessing::MostRecent`], and the activity ID to an empty string.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AutomationNotification {
+    pub(crate) text: Rc<str>,
+    pub(crate) kind: AutomationNotificationKind,
+    pub(crate) processing: AutomationNotificationProcessing,
+    pub(crate) activity_id: Rc<str>,
+}
+
+impl AutomationNotification {
+    pub fn new(text: impl AsRef<str>) -> Self {
+        Self {
+            text: Rc::from(text.as_ref()),
+            kind: AutomationNotificationKind::default(),
+            processing: AutomationNotificationProcessing::default(),
+            activity_id: Rc::from(""),
+        }
+    }
+
+    pub fn kind(mut self, kind: AutomationNotificationKind) -> Self {
+        self.kind = kind;
+        self
+    }
+
+    pub fn processing(mut self, processing: AutomationNotificationProcessing) -> Self {
+        self.processing = processing;
+        self
+    }
+
+    /// Groups related notifications so `MostRecent` processing can replace earlier ones.
+    pub fn activity_id(mut self, activity_id: impl AsRef<str>) -> Self {
+        self.activity_id = Rc::from(activity_id.as_ref());
+        self
+    }
 }
 
 /// Identifies one binding of an [`ElementRef<SwapChainPanel>`] to a panel.
@@ -432,9 +604,13 @@ struct ObservationRegistration {
 }
 
 enum ReferenceObservation {
-    SwapChainPanel(Callback<SwapChainPanelEvent>),
+    SwapChainPanel {
+        callback: Callback<SwapChainPanelEvent>,
+        rendering: bool,
+    },
     ImageScale(Callback<f64>),
     CompositionHost(Callback<CompositionHostEvent>),
+    ScrollView(Callback<ScrollViewMetrics>),
 }
 
 impl ObservationRegistration {
@@ -444,19 +620,21 @@ impl ObservationRegistration {
         binding: &ReferenceBinding,
     ) -> ImperativeRequest {
         match &self.kind {
-            ReferenceObservation::SwapChainPanel(callback) => {
-                ImperativeRequest::ObserveSwapChainPanel {
-                    object: binding.object,
-                    observation: self.id,
-                    binding: binding.id,
-                    callback: current_observation(
-                        Rc::downgrade(target),
-                        binding.id,
-                        self.id,
-                        callback.clone(),
-                    ),
-                }
-            }
+            ReferenceObservation::SwapChainPanel {
+                callback,
+                rendering,
+            } => ImperativeRequest::ObserveSwapChainPanel {
+                object: binding.object,
+                observation: self.id,
+                binding: binding.id,
+                rendering: *rendering,
+                callback: current_observation(
+                    Rc::downgrade(target),
+                    binding.id,
+                    self.id,
+                    callback.clone(),
+                ),
+            },
             ReferenceObservation::ImageScale(callback) => ImperativeRequest::ObserveImageScale {
                 object: binding.object,
                 observation: self.id,
@@ -479,6 +657,16 @@ impl ObservationRegistration {
                     ),
                 }
             }
+            ReferenceObservation::ScrollView(callback) => ImperativeRequest::ObserveScrollView {
+                object: binding.object,
+                observation: self.id,
+                callback: current_observation(
+                    Rc::downgrade(target),
+                    binding.id,
+                    self.id,
+                    callback.clone(),
+                ),
+            },
         }
     }
 }
@@ -533,7 +721,7 @@ fn current_observation<T: 'static>(
 pub(crate) struct ReferenceEndpoint {
     queue: Rc<RefCell<VecDeque<QueuedImperative>>>,
     routine_pending: Rc<Cell<usize>>,
-    waker: Rc<RefCell<Option<Rc<dyn Fn()>>>>,
+    drain: Rc<RefCell<Option<UiCallback>>>,
 }
 
 impl ReferenceEndpoint {
@@ -541,8 +729,12 @@ impl ReferenceEndpoint {
         Self {
             queue: Rc::new(RefCell::new(VecDeque::new())),
             routine_pending: Rc::new(Cell::new(0)),
-            waker: Rc::new(RefCell::new(None)),
+            drain: Rc::new(RefCell::new(None)),
         }
+    }
+
+    fn same(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.queue, &other.queue)
     }
 
     fn enqueue(&self, request: QueuedImperative) -> bool {
@@ -564,9 +756,7 @@ impl ReferenceEndpoint {
         }
         queue.push_back(request);
         drop(queue);
-        if let Some(waker) = self.waker.borrow().as_ref() {
-            waker();
-        }
+        self.wake();
         true
     }
 
@@ -580,18 +770,17 @@ impl ReferenceEndpoint {
         Some(request)
     }
 
-    pub(crate) fn set_waker(&self, waker: impl Fn() + 'static) {
-        let waker: Rc<dyn Fn()> = Rc::new(waker);
-        *self.waker.borrow_mut() = Some(Rc::clone(&waker));
+    pub(crate) fn set_drain(&self, drain: UiCallback) {
+        *self.drain.borrow_mut() = Some(drain);
         if !self.queue.borrow().is_empty() {
-            waker();
+            self.wake();
         }
     }
 
     pub(crate) fn wake(&self) {
-        let waker = self.waker.borrow().clone();
-        if let Some(waker) = waker {
-            waker();
+        let drain = self.drain.borrow().clone();
+        if let Some(drain) = drain {
+            drain.wake();
         }
     }
 
@@ -601,7 +790,7 @@ impl ReferenceEndpoint {
         for request in requests {
             request.request.complete_unavailable();
         }
-        self.waker.borrow_mut().take();
+        self.drain.borrow_mut().take();
     }
 }
 
@@ -625,10 +814,15 @@ impl QueuedImperative {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub enum ImperativeRequest {
+pub(crate) enum ImperativeRequest {
     Focus {
         object: ObjectId,
         completion: Callback<Result<bool, FocusError>>,
+    },
+    Notify {
+        object: ObjectId,
+        notification: AutomationNotification,
+        completion: Callback<Result<(), IntegrationError>>,
     },
     InitializeWebView2 {
         object: ObjectId,
@@ -638,6 +832,7 @@ pub enum ImperativeRequest {
         object: ObjectId,
         observation: u64,
         binding: u64,
+        rendering: bool,
         callback: Callback<SwapChainPanelEvent>,
     },
     RequestSwapChainPanelFrame {
@@ -664,6 +859,11 @@ pub enum ImperativeRequest {
         observation: u64,
         callback: Callback<CompositionHostEvent>,
     },
+    ObserveScrollView {
+        object: ObjectId,
+        observation: u64,
+        callback: Callback<ScrollViewMetrics>,
+    },
     RevokeObservation {
         object: ObjectId,
         observation: u64,
@@ -672,6 +872,13 @@ pub enum ImperativeRequest {
         object: ObjectId,
         visual: Option<windows_core::IUnknown>,
         completion: Callback<Result<(), IntegrationError>>,
+    },
+    ScrollTo {
+        object: ObjectId,
+        horizontal_offset: f64,
+        vertical_offset: f64,
+        animate: bool,
+        completion: Callback<Result<ScrollViewMetrics, IntegrationError>>,
     },
 }
 
@@ -689,6 +896,11 @@ impl ImperativeRequest {
                 ..
             }
             | Self::ObserveCompositionHost {
+                object,
+                observation,
+                ..
+            }
+            | Self::ObserveScrollView {
                 object,
                 observation,
                 ..
@@ -711,9 +923,13 @@ impl ImperativeRequest {
             }
 
             Self::RequestSwapChainPanelFrame { completion, .. }
+            | Self::Notify { completion, .. }
             | Self::SetSwapChain { completion, .. }
             | Self::SetNativeImageSource { completion, .. }
             | Self::SetCompositionChildVisual { completion, .. } => {
+                completion.call(Err(IntegrationError::Unavailable));
+            }
+            Self::ScrollTo { completion, .. } => {
                 completion.call(Err(IntegrationError::Unavailable));
             }
             _ => {}
@@ -744,7 +960,3 @@ impl<T: ReferenceElement> CompatibleElementRef<T> for ElementRef<AnyElement> {
         self.clone()
     }
 }
-
-#[cfg(any(test, feature = "test"))]
-#[path = "test_support/reference.rs"]
-mod test_support;

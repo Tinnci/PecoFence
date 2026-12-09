@@ -74,10 +74,13 @@ pub use stack::RenderStack;
 pub use theme::{Theme, ThemeMode};
 #[cfg(windows)]
 pub use windows_canvas::{
-    Bitmap, ColorF, DrawingSession, FontWeight, Matrix3x2, ParagraphAlignment, Rect, RenderTarget,
-    RoundedRect, TextAlignment, TextFormat, TextLayout, Vector2, WordWrapping,
+    Bitmap, ColorF, DrawingSession, Matrix3x2, Rect, RenderTarget, RoundedRect, Vector2,
 };
 #[cfg(windows)]
 pub use windows_composition::{ContainerVisual, DesktopWindowTarget, SpriteVisual, Visual};
 #[cfg(windows)]
 pub use windows_core::Result;
+#[cfg(windows)]
+pub use windows_text::{
+    FontWeight, ParagraphAlignment, TextAlignment, TextFormat, TextLayout, WordWrapping,
+};

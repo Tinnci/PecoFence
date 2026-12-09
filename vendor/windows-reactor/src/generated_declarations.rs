@@ -61,6 +61,61 @@ impl AutomationHeadingLevel {
 }
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum AutomationLiveSetting {
+    Off,
+    Polite,
+    Assertive,
+}
+impl AutomationLiveSetting {
+    pub(crate) fn property_value(self) -> PropertyValue {
+        match self {
+            Self::Off => PropertyValue::Enum {
+                kind: "AutomationLiveSetting",
+                variant: "Off",
+            },
+            Self::Polite => PropertyValue::Enum {
+                kind: "AutomationLiveSetting",
+                variant: "Polite",
+            },
+            Self::Assertive => PropertyValue::Enum {
+                kind: "AutomationLiveSetting",
+                variant: "Assertive",
+            },
+        }
+    }
+}
+#[non_exhaustive]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ContentDialogButton {
+    None,
+    Primary,
+    Secondary,
+    Close,
+}
+impl ContentDialogButton {
+    pub(crate) fn property_value(self) -> PropertyValue {
+        match self {
+            Self::None => PropertyValue::Enum {
+                kind: "ContentDialogButton",
+                variant: "None",
+            },
+            Self::Primary => PropertyValue::Enum {
+                kind: "ContentDialogButton",
+                variant: "Primary",
+            },
+            Self::Secondary => PropertyValue::Enum {
+                kind: "ContentDialogButton",
+                variant: "Secondary",
+            },
+            Self::Close => PropertyValue::Enum {
+                kind: "ContentDialogButton",
+                variant: "Close",
+            },
+        }
+    }
+}
+#[non_exhaustive]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum HorizontalAlignment {
     Left,
     Center,
@@ -115,6 +170,96 @@ impl InfoBarSeverity {
             Self::Error => PropertyValue::Enum {
                 kind: "InfoBarSeverity",
                 variant: "Error",
+            },
+        }
+    }
+}
+#[non_exhaustive]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum InputSystemCursorShape {
+    Arrow,
+    Cross,
+    Hand,
+    Help,
+    IBeam,
+    SizeAll,
+    SizeNortheastSouthwest,
+    SizeNorthSouth,
+    SizeNorthwestSoutheast,
+    SizeWestEast,
+    UniversalNo,
+    UpArrow,
+    Wait,
+    Pin,
+    Person,
+    AppStarting,
+}
+impl InputSystemCursorShape {
+    pub(crate) fn property_value(self) -> PropertyValue {
+        match self {
+            Self::Arrow => PropertyValue::Enum {
+                kind: "InputSystemCursorShape",
+                variant: "Arrow",
+            },
+            Self::Cross => PropertyValue::Enum {
+                kind: "InputSystemCursorShape",
+                variant: "Cross",
+            },
+            Self::Hand => PropertyValue::Enum {
+                kind: "InputSystemCursorShape",
+                variant: "Hand",
+            },
+            Self::Help => PropertyValue::Enum {
+                kind: "InputSystemCursorShape",
+                variant: "Help",
+            },
+            Self::IBeam => PropertyValue::Enum {
+                kind: "InputSystemCursorShape",
+                variant: "IBeam",
+            },
+            Self::SizeAll => PropertyValue::Enum {
+                kind: "InputSystemCursorShape",
+                variant: "SizeAll",
+            },
+            Self::SizeNortheastSouthwest => PropertyValue::Enum {
+                kind: "InputSystemCursorShape",
+                variant: "SizeNortheastSouthwest",
+            },
+            Self::SizeNorthSouth => PropertyValue::Enum {
+                kind: "InputSystemCursorShape",
+                variant: "SizeNorthSouth",
+            },
+            Self::SizeNorthwestSoutheast => PropertyValue::Enum {
+                kind: "InputSystemCursorShape",
+                variant: "SizeNorthwestSoutheast",
+            },
+            Self::SizeWestEast => PropertyValue::Enum {
+                kind: "InputSystemCursorShape",
+                variant: "SizeWestEast",
+            },
+            Self::UniversalNo => PropertyValue::Enum {
+                kind: "InputSystemCursorShape",
+                variant: "UniversalNo",
+            },
+            Self::UpArrow => PropertyValue::Enum {
+                kind: "InputSystemCursorShape",
+                variant: "UpArrow",
+            },
+            Self::Wait => PropertyValue::Enum {
+                kind: "InputSystemCursorShape",
+                variant: "Wait",
+            },
+            Self::Pin => PropertyValue::Enum {
+                kind: "InputSystemCursorShape",
+                variant: "Pin",
+            },
+            Self::Person => PropertyValue::Enum {
+                kind: "InputSystemCursorShape",
+                variant: "Person",
+            },
+            Self::AppStarting => PropertyValue::Enum {
+                kind: "InputSystemCursorShape",
+                variant: "AppStarting",
             },
         }
     }
@@ -211,6 +356,31 @@ impl NavigationViewPaneDisplayMode {
 }
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum NumberBoxSpinButtonPlacementMode {
+    Hidden,
+    Compact,
+    Inline,
+}
+impl NumberBoxSpinButtonPlacementMode {
+    pub(crate) fn property_value(self) -> PropertyValue {
+        match self {
+            Self::Hidden => PropertyValue::Enum {
+                kind: "NumberBoxSpinButtonPlacementMode",
+                variant: "Hidden",
+            },
+            Self::Compact => PropertyValue::Enum {
+                kind: "NumberBoxSpinButtonPlacementMode",
+                variant: "Compact",
+            },
+            Self::Inline => PropertyValue::Enum {
+                kind: "NumberBoxSpinButtonPlacementMode",
+                variant: "Inline",
+            },
+        }
+    }
+}
+#[non_exhaustive]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Orientation {
     Vertical,
     Horizontal,
@@ -280,6 +450,36 @@ impl ScrollBarVisibility {
             Self::Visible => PropertyValue::Enum {
                 kind: "ScrollBarVisibility",
                 variant: "Visible",
+            },
+        }
+    }
+}
+#[non_exhaustive]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ScrollingContentOrientation {
+    Vertical,
+    Horizontal,
+    None,
+    Both,
+}
+impl ScrollingContentOrientation {
+    pub(crate) fn property_value(self) -> PropertyValue {
+        match self {
+            Self::Vertical => PropertyValue::Enum {
+                kind: "ScrollingContentOrientation",
+                variant: "Vertical",
+            },
+            Self::Horizontal => PropertyValue::Enum {
+                kind: "ScrollingContentOrientation",
+                variant: "Horizontal",
+            },
+            Self::None => PropertyValue::Enum {
+                kind: "ScrollingContentOrientation",
+                variant: "None",
+            },
+            Self::Both => PropertyValue::Enum {
+                kind: "ScrollingContentOrientation",
+                variant: "Both",
             },
         }
     }
@@ -1446,6 +1646,51 @@ impl TeachingTipPlacementMode {
 }
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TextAlignment {
+    Center,
+    Left,
+    Start,
+    Right,
+    End,
+    Justify,
+    DetectFromContent,
+}
+impl TextAlignment {
+    pub(crate) fn property_value(self) -> PropertyValue {
+        match self {
+            Self::Center => PropertyValue::Enum {
+                kind: "TextAlignment",
+                variant: "Center",
+            },
+            Self::Left => PropertyValue::Enum {
+                kind: "TextAlignment",
+                variant: "Left",
+            },
+            Self::Start => PropertyValue::Enum {
+                kind: "TextAlignment",
+                variant: "Start",
+            },
+            Self::Right => PropertyValue::Enum {
+                kind: "TextAlignment",
+                variant: "Right",
+            },
+            Self::End => PropertyValue::Enum {
+                kind: "TextAlignment",
+                variant: "End",
+            },
+            Self::Justify => PropertyValue::Enum {
+                kind: "TextAlignment",
+                variant: "Justify",
+            },
+            Self::DetectFromContent => PropertyValue::Enum {
+                kind: "TextAlignment",
+                variant: "DetectFromContent",
+            },
+        }
+    }
+}
+#[non_exhaustive]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TextTrimming {
     None,
     CharacterEllipsis,
@@ -1554,55 +1799,8 @@ impl VerticalAlignment {
         }
     }
 }
-macro_rules! enabled_methods {
+macro_rules! attached_methods {
     () => {
-        pub fn is_enabled(mut self, is_enabled: bool) -> Self {
-            self.0 = self
-                .0
-                .property(PropertyId::IsEnabled, PropertyValue::Bool(is_enabled));
-            self
-        }
-    };
-}
-macro_rules! focus_methods {
-    ($type:ty) => {
-        pub fn element_ref<R>(mut self, reference: &R) -> Self
-        where
-            R: CompatibleElementRef<$type>,
-        {
-            self.0.reference = Some(reference.erased_ref());
-            self
-        }
-    };
-}
-macro_rules! reference_methods {
-    ($type:ty) => {
-        pub fn element_ref<R>(mut self, reference: &R) -> Self
-        where
-            R: CompatibleElementRef<$type>,
-        {
-            self.0.reference = Some(reference.erased_ref());
-            self
-        }
-    };
-}
-macro_rules! window_title_bar_methods {
-    () => {
-        pub fn preferred_height(mut self, height: WindowTitleBarHeight) -> Self {
-            self.0.window_title_bar = Some(height);
-            self
-        }
-    };
-}
-macro_rules! visual_methods {
-    () => {
-        pub fn exit_transition(mut self, transition: Option<ExitTransition>) -> Self {
-            self.0.exit_transition = transition;
-            self
-        }
-        pub fn exit_fade(self, duration: std::time::Duration) -> Self {
-            self.exit_transition(ExitTransition::fade(duration))
-        }
         pub fn canvas_left(mut self, canvas_left: f64) -> Self {
             self.0 = self
                 .0
@@ -1706,6 +1904,33 @@ macro_rules! visual_methods {
             );
             self
         }
+        pub fn automation_help_text(mut self, automation_help_text: impl AsRef<str>) -> Self {
+            self.0 = self.0.property(
+                PropertyId::AutomationHelpText,
+                PropertyValue::String(Rc::from(automation_help_text.as_ref())),
+            );
+            self
+        }
+        pub fn automation_full_description(
+            mut self,
+            automation_full_description: impl AsRef<str>,
+        ) -> Self {
+            self.0 = self.0.property(
+                PropertyId::AutomationFullDescription,
+                PropertyValue::String(Rc::from(automation_full_description.as_ref())),
+            );
+            self
+        }
+        pub fn automation_live_setting(
+            mut self,
+            automation_live_setting: AutomationLiveSetting,
+        ) -> Self {
+            self.0 = self.0.property(
+                PropertyId::AutomationLiveSetting,
+                automation_live_setting.property_value(),
+            );
+            self
+        }
         pub fn width(mut self, width: f64) -> Self {
             self.0 = self
                 .0
@@ -1769,6 +1994,13 @@ macro_rules! visual_methods {
                 .property(PropertyId::Opacity, PropertyValue::F64(opacity));
             self
         }
+        pub fn is_hit_test_visible(mut self, is_hit_test_visible: bool) -> Self {
+            self.0 = self.0.property(
+                PropertyId::IsHitTestVisible,
+                PropertyValue::Bool(is_hit_test_visible),
+            );
+            self
+        }
         pub fn transitions<T>(self, transitions: T) -> Self
         where
             T: IntoIterator<Item = ThemeTransition>,
@@ -1820,6 +2052,30 @@ impl TextBlock {
         );
         self
     }
+    pub fn font_family(mut self, font_family: impl AsRef<str>) -> Self {
+        self.0 = self.0.property(
+            PropertyId::FontFamily,
+            PropertyValue::String(Rc::from(font_family.as_ref())),
+        );
+        self
+    }
+    pub fn character_spacing(mut self, character_spacing: i32) -> Self {
+        self.0 = self.0.property(
+            PropertyId::CharacterSpacing,
+            PropertyValue::I32(character_spacing),
+        );
+        self
+    }
+    pub fn line_height(mut self, line_height: f64) -> Self {
+        assert!(
+            line_height.is_finite() && line_height >= 0.0,
+            "TextBlock.LineHeight requires finite_non_negative"
+        );
+        self.0 = self
+            .0
+            .property(PropertyId::LineHeight, PropertyValue::F64(line_height));
+        self
+    }
     pub fn foreground(mut self, foreground: impl Into<Brush>) -> Self {
         self.0 = self.0.property(
             PropertyId::Foreground,
@@ -1864,6 +2120,12 @@ impl TextBlock {
             .property(PropertyId::MaxLines, PropertyValue::I32(max_lines));
         self
     }
+    pub fn text_alignment(mut self, text_alignment: TextAlignment) -> Self {
+        self.0 = self
+            .0
+            .property(PropertyId::TextAlignment, text_alignment.property_value());
+        self
+    }
     visual_methods!();
 }
 impl Default for TextBlock {
@@ -1881,12 +2143,8 @@ pub struct TextBox(Declaration);
 impl Sealed for TextBox {}
 impl ReferenceElement for TextBox {}
 impl TextBox {
-    pub fn new(text: impl AsRef<str>) -> Self {
+    pub fn new() -> Self {
         let declaration = Declaration::new(ObjectType::TextBox);
-        let declaration = declaration.property(
-            PropertyId::Text,
-            PropertyValue::String(Rc::from(text.as_ref())),
-        );
         Self(declaration)
     }
     pub fn placeholder_text(mut self, placeholder_text: impl AsRef<str>) -> Self {
@@ -1901,6 +2159,25 @@ impl TextBox {
             PropertyId::AcceptsReturn,
             PropertyValue::Bool(accepts_return),
         );
+        self
+    }
+    pub fn text(mut self, text: impl AsRef<str>) -> Self {
+        self.0 = self.0.property(
+            PropertyId::Text,
+            PropertyValue::String(Rc::from(text.as_ref())),
+        );
+        self
+    }
+    pub fn is_read_only(mut self, is_read_only: bool) -> Self {
+        self.0 = self
+            .0
+            .property(PropertyId::IsReadOnly, PropertyValue::Bool(is_read_only));
+        self
+    }
+    pub fn text_alignment(mut self, text_alignment: TextAlignment) -> Self {
+        self.0 = self
+            .0
+            .property(PropertyId::TextAlignment, text_alignment.property_value());
         self
     }
     pub fn text_wrapping(mut self, text_wrapping: TextWrapping) -> Self {
@@ -1935,14 +2212,37 @@ impl TextBox {
         );
         self
     }
+    pub fn padding(mut self, padding: impl Into<Thickness>) -> Self {
+        let padding = padding.into();
+        assert!(
+            padding.is_finite_non_negative(),
+            "TextBox.Padding requires finite_non_negative"
+        );
+        self.0 = self
+            .0
+            .property(PropertyId::Padding, PropertyValue::Thickness(padding));
+        self
+    }
+    pub fn corner_radius(mut self, corner_radius: impl Into<CornerRadius>) -> Self {
+        let corner_radius = corner_radius.into();
+        assert!(
+            corner_radius.is_finite_non_negative(),
+            "TextBox.CornerRadius requires finite_non_negative"
+        );
+        self.0 = self.0.property(
+            PropertyId::CornerRadius,
+            PropertyValue::CornerRadius(corner_radius),
+        );
+        self
+    }
     enabled_methods!();
-    focus_methods!(TextBox);
+    reference_methods!(TextBox);
     visual_methods!();
     /// Rejects values outside this relation's generated type contract.
     ///
     /// ```compile_fail
     /// use windows_reactor::*;
-    /// let _ = TextBox::new("Text").header(TreeNode::new("node", "Node"));
+    /// let _ = TextBox::new().header(TreeNode::new("node", "Node"));
     /// ```
     pub fn header(mut self, content: impl Into<View>) -> Self {
         self.0 = self.0.relation(
@@ -1959,6 +2259,11 @@ impl TextBox {
         self
     }
 }
+impl Default for TextBox {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 impl From<TextBox> for View {
     fn from(value: TextBox) -> Self {
         Self(DeclaredNode::Object(value.0))
@@ -1973,17 +2278,22 @@ impl Button {
         let declaration = Declaration::new(ObjectType::Button);
         Self(declaration)
     }
+    pub fn padding(mut self, padding: impl Into<Thickness>) -> Self {
+        let padding = padding.into();
+        assert!(
+            padding.is_finite_non_negative(),
+            "Button.Padding requires finite_non_negative"
+        );
+        self.0 = self
+            .0
+            .property(PropertyId::Padding, PropertyValue::Thickness(padding));
+        self
+    }
     pub fn background(mut self, background: impl Into<Brush>) -> Self {
         self.0 = self.0.property(
             PropertyId::Background,
             PropertyValue::Brush(background.into()),
         );
-        self
-    }
-    pub fn is_enabled(mut self, is_enabled: bool) -> Self {
-        self.0 = self
-            .0
-            .property(PropertyId::IsEnabled, PropertyValue::Bool(is_enabled));
         self
     }
     pub fn horizontal_content_alignment(
@@ -2026,7 +2336,8 @@ impl Button {
         );
         self
     }
-    focus_methods!(Button);
+    enabled_methods!();
+    reference_methods!(Button);
     visual_methods!();
     /// Rejects values outside this relation's generated type contract.
     ///
@@ -2075,13 +2386,8 @@ impl CheckBox {
         );
         self
     }
-    pub fn is_enabled(mut self, is_enabled: bool) -> Self {
-        self.0 = self
-            .0
-            .property(PropertyId::IsEnabled, PropertyValue::Bool(is_enabled));
-        self
-    }
-    focus_methods!(CheckBox);
+    enabled_methods!();
+    reference_methods!(CheckBox);
     visual_methods!();
     /// Rejects values outside this relation's generated type contract.
     ///
@@ -2132,6 +2438,16 @@ impl Border {
     pub fn new() -> Self {
         let declaration = Declaration::new(ObjectType::Border);
         Self(declaration)
+    }
+    pub fn child_transitions(
+        mut self,
+        child_transitions: impl IntoIterator<Item = ThemeTransition>,
+    ) -> Self {
+        self.0 = self.0.property(
+            PropertyId::ChildTransitions,
+            PropertyValue::ThemeTransitions(child_transitions.into_iter().collect()),
+        );
+        self
     }
     pub fn background(mut self, background: impl Into<Brush>) -> Self {
         self.0 = self.0.property(
@@ -2202,14 +2518,24 @@ impl Border {
         );
         self
     }
-    pub fn scale(mut self, scale: f64) -> Self {
+    /// Scales rendering independently on each axis around the element's center.
+    /// The center follows layout changes; scaling does not change layout size.
+    /// Factors must be non-negative and finite when converted to `f32`.
+    /// Use [`Self::scale_transition`] to animate changes.
+    ///
+    /// WinUI can hide the element immediately when a factor becomes zero,
+    /// even during a transition.
+    pub fn scale(mut self, x: f64, y: f64) -> Self {
+        let scale = [x, y];
         assert!(
-            scale.is_finite() && scale >= 0.0,
+            scale
+                .iter()
+                .all(|value| (*value as f32).is_finite() && *value >= 0.0),
             "Border.Scale requires finite_non_negative"
         );
         self.0 = self
             .0
-            .property(PropertyId::Scale, PropertyValue::F64(scale));
+            .property(PropertyId::Scale, PropertyValue::Vector2(scale));
         self
     }
     pub fn scale_transition(mut self, scale_transition: Duration) -> Self {
@@ -2219,11 +2545,35 @@ impl Border {
         );
         self
     }
+    pub fn translation(mut self, x: f64, y: f64) -> Self {
+        let translation = [x, y];
+        assert!(
+            translation.iter().all(|value| (*value as f32).is_finite()),
+            "Border.Translation requires finite"
+        );
+        self.0 = self
+            .0
+            .property(PropertyId::Translation, PropertyValue::Vector2(translation));
+        self
+    }
+    pub fn translation_transition(mut self, translation_transition: Duration) -> Self {
+        self.0 = self.0.property(
+            PropertyId::TranslationTransition,
+            PropertyValue::Duration(translation_transition),
+        );
+        self
+    }
     pub fn capture_pointer_on_press(mut self, capture_pointer_on_press: bool) -> Self {
         self.0 = self.0.property(
             PropertyId::CapturePointerOnPress,
             PropertyValue::Bool(capture_pointer_on_press),
         );
+        self
+    }
+    pub fn pointer_cursor(mut self, pointer_cursor: InputSystemCursorShape) -> Self {
+        self.0 = self
+            .0
+            .property(PropertyId::PointerCursor, pointer_cursor.property_value());
         self
     }
     pub fn focus_on_pointer_release(mut self, focus_on_pointer_release: bool) -> Self {
@@ -2240,7 +2590,7 @@ impl Border {
         );
         self
     }
-    focus_methods!(Border);
+    reference_methods!(Border);
     visual_methods!();
     /// Rejects values outside this relation's generated type contract.
     ///
@@ -2255,53 +2605,38 @@ impl Border {
         );
         self
     }
-    pub fn on_pointer_pressed(
-        mut self,
-        callback: impl IntoPayloadCallback<PointerEventInfo>,
-    ) -> Self {
+    pub fn on_pointer_pressed(mut self, callback: impl Into<PointerCallback>) -> Self {
         self.0 = self.0.event(
             EventId::PointerPressed,
-            EventValue::PointerEventInfo(callback.into_payload_callback()),
+            EventValue::PointerEventInfo(callback.into()),
         );
         self
     }
-    pub fn on_pointer_moved(
-        mut self,
-        callback: impl IntoPayloadCallback<PointerEventInfo>,
-    ) -> Self {
+    pub fn on_pointer_moved(mut self, callback: impl Into<PointerCallback>) -> Self {
         self.0 = self.0.event(
             EventId::PointerMoved,
-            EventValue::PointerEventInfo(callback.into_payload_callback()),
+            EventValue::PointerEventInfo(callback.into()),
         );
         self
     }
-    pub fn on_pointer_entered(
-        mut self,
-        callback: impl IntoPayloadCallback<PointerEventInfo>,
-    ) -> Self {
+    pub fn on_pointer_entered(mut self, callback: impl Into<PointerCallback>) -> Self {
         self.0 = self.0.event(
             EventId::PointerEntered,
-            EventValue::PointerEventInfo(callback.into_payload_callback()),
+            EventValue::PointerEventInfo(callback.into()),
         );
         self
     }
-    pub fn on_pointer_exited(
-        mut self,
-        callback: impl IntoPayloadCallback<PointerEventInfo>,
-    ) -> Self {
+    pub fn on_pointer_exited(mut self, callback: impl Into<PointerCallback>) -> Self {
         self.0 = self.0.event(
             EventId::PointerExited,
-            EventValue::PointerEventInfo(callback.into_payload_callback()),
+            EventValue::PointerEventInfo(callback.into()),
         );
         self
     }
-    pub fn on_pointer_released(
-        mut self,
-        callback: impl IntoPayloadCallback<PointerEventInfo>,
-    ) -> Self {
+    pub fn on_pointer_released(mut self, callback: impl Into<PointerCallback>) -> Self {
         self.0 = self.0.event(
             EventId::PointerReleased,
-            EventValue::PointerEventInfo(callback.into_payload_callback()),
+            EventValue::PointerEventInfo(callback.into()),
         );
         self
     }
@@ -2315,6 +2650,13 @@ impl Border {
     pub fn on_pointer_canceled(mut self, callback: impl IntoUnitCallback) -> Self {
         self.0 = self.0.event(
             EventId::PointerCanceled,
+            EventValue::Unit(callback.into_unit_callback()),
+        );
+        self
+    }
+    pub fn on_double_tapped(mut self, callback: impl IntoUnitCallback) -> Self {
+        self.0 = self.0.event(
+            EventId::DoubleTapped,
             EventValue::Unit(callback.into_unit_callback()),
         );
         self
@@ -2399,6 +2741,16 @@ impl Grid {
     pub fn new() -> Self {
         let declaration = Declaration::new(ObjectType::Grid);
         Self(declaration)
+    }
+    pub fn children_transitions(
+        mut self,
+        children_transitions: impl IntoIterator<Item = ThemeTransition>,
+    ) -> Self {
+        self.0 = self.0.property(
+            PropertyId::ChildrenTransitions,
+            PropertyValue::ThemeTransitions(children_transitions.into_iter().collect()),
+        );
+        self
     }
     pub fn rows(mut self, values: impl IntoIterator<Item = GridLength>) -> Self {
         self.0 = self.0.property(
@@ -2490,6 +2842,16 @@ impl StackPanel {
         let declaration = Declaration::new(ObjectType::StackPanel);
         Self(declaration)
     }
+    pub fn children_transitions(
+        mut self,
+        children_transitions: impl IntoIterator<Item = ThemeTransition>,
+    ) -> Self {
+        self.0 = self.0.property(
+            PropertyId::ChildrenTransitions,
+            PropertyValue::ThemeTransitions(children_transitions.into_iter().collect()),
+        );
+        self
+    }
     pub fn spacing(mut self, spacing: f64) -> Self {
         self.0 = self
             .0
@@ -2549,6 +2911,16 @@ impl Canvas {
     pub fn new() -> Self {
         let declaration = Declaration::new(ObjectType::Canvas);
         Self(declaration)
+    }
+    pub fn children_transitions(
+        mut self,
+        children_transitions: impl IntoIterator<Item = ThemeTransition>,
+    ) -> Self {
+        self.0 = self.0.property(
+            PropertyId::ChildrenTransitions,
+            PropertyValue::ThemeTransitions(children_transitions.into_iter().collect()),
+        );
+        self
     }
     visual_methods!();
     /// Rejects values outside this relation's generated type contract.
@@ -2813,12 +3185,6 @@ impl Slider {
             .property(PropertyId::Value, PropertyValue::F64(value));
         self
     }
-    pub fn is_enabled(mut self, is_enabled: bool) -> Self {
-        self.0 = self
-            .0
-            .property(PropertyId::IsEnabled, PropertyValue::Bool(is_enabled));
-        self
-    }
     pub fn orientation(mut self, orientation: Orientation) -> Self {
         self.0 = self
             .0
@@ -2836,7 +3202,8 @@ impl Slider {
         );
         self
     }
-    focus_methods!(Slider);
+    enabled_methods!();
+    reference_methods!(Slider);
     visual_methods!();
     /// Rejects values outside this relation's generated type contract.
     ///
@@ -3040,10 +3407,10 @@ impl ListView {
         );
         self
     }
-    pub fn on_reordered(mut self, callback: impl IntoPayloadCallback<Vec<String>>) -> Self {
+    pub fn on_reordered(mut self, callback: impl IntoPayloadCallback<Vec<Key>>) -> Self {
         self.0 = self.0.event(
             EventId::DragItemsCompleted,
-            EventValue::StringList(callback.into_payload_callback()),
+            EventValue::Keys(callback.into_payload_callback()),
         );
         self
     }
@@ -3093,34 +3460,9 @@ impl HyperlinkButton {
         let declaration = Declaration::new(ObjectType::HyperlinkButton);
         Self(declaration)
     }
-    pub fn navigate_uri(mut self, value: impl Into<Rc<str>>) -> windows_core::Result<Self> {
-        let value = value.into();
-        validate_uri(&value)?;
-        self.0 = self
-            .0
-            .property(PropertyId::NavigateUri, PropertyValue::String(value));
-        Ok(self)
-    }
-    pub fn navigate_uri_optional<T>(mut self, value: Option<T>) -> windows_core::Result<Self>
-    where
-        T: Into<Rc<str>>,
-    {
-        if let Some(value) = value {
-            let value = value.into();
-            validate_uri(&value)?;
-            self.0 = self
-                .0
-                .property(PropertyId::NavigateUri, PropertyValue::String(value));
-        }
-        Ok(self)
-    }
-    pub fn is_enabled(mut self, is_enabled: bool) -> Self {
-        self.0 = self
-            .0
-            .property(PropertyId::IsEnabled, PropertyValue::Bool(is_enabled));
-        self
-    }
-    focus_methods!(HyperlinkButton);
+    uri_methods!(navigate_uri, navigate_uri_optional, NavigateUri);
+    enabled_methods!();
+    reference_methods!(HyperlinkButton);
     visual_methods!();
     /// Rejects values outside this relation's generated type contract.
     ///
@@ -3160,12 +3502,6 @@ impl RepeatButton {
         let declaration = Declaration::new(ObjectType::RepeatButton);
         Self(declaration)
     }
-    pub fn is_enabled(mut self, is_enabled: bool) -> Self {
-        self.0 = self
-            .0
-            .property(PropertyId::IsEnabled, PropertyValue::Bool(is_enabled));
-        self
-    }
     pub fn delay(mut self, delay: i32) -> Self {
         self.0 = self
             .0
@@ -3178,6 +3514,7 @@ impl RepeatButton {
             .property(PropertyId::Interval, PropertyValue::I32(interval));
         self
     }
+    enabled_methods!();
     visual_methods!();
     /// Rejects values outside this relation's generated type contract.
     ///
@@ -3252,6 +3589,16 @@ impl VariableSizedWrapGrid {
     pub fn new() -> Self {
         let declaration = Declaration::new(ObjectType::VariableSizedWrapGrid);
         Self(declaration)
+    }
+    pub fn children_transitions(
+        mut self,
+        children_transitions: impl IntoIterator<Item = ThemeTransition>,
+    ) -> Self {
+        self.0 = self.0.property(
+            PropertyId::ChildrenTransitions,
+            PropertyValue::ThemeTransitions(children_transitions.into_iter().collect()),
+        );
+        self
     }
     pub fn orientation(mut self, orientation: Orientation) -> Self {
         self.0 = self
@@ -3336,12 +3683,6 @@ impl AutoSuggestBox {
         );
         self
     }
-    pub fn is_enabled(mut self, is_enabled: bool) -> Self {
-        self.0 = self
-            .0
-            .property(PropertyId::IsEnabled, PropertyValue::Bool(is_enabled));
-        self
-    }
     pub fn items_source(
         mut self,
         items_source: impl IntoIterator<Item = impl Into<Rc<str>>>,
@@ -3366,7 +3707,8 @@ impl AutoSuggestBox {
         );
         self
     }
-    focus_methods!(AutoSuggestBox);
+    enabled_methods!();
+    reference_methods!(AutoSuggestBox);
     visual_methods!();
     /// Rejects values outside this relation's generated type contract.
     ///
@@ -3429,12 +3771,6 @@ impl PasswordBox {
         );
         self
     }
-    pub fn is_enabled(mut self, is_enabled: bool) -> Self {
-        self.0 = self
-            .0
-            .property(PropertyId::IsEnabled, PropertyValue::Bool(is_enabled));
-        self
-    }
     pub fn password(mut self, password: impl AsRef<str>) -> Self {
         self.0 = self.0.property(
             PropertyId::Password,
@@ -3442,7 +3778,8 @@ impl PasswordBox {
         );
         self
     }
-    focus_methods!(PasswordBox);
+    enabled_methods!();
+    reference_methods!(PasswordBox);
     visual_methods!();
     /// Rejects values outside this relation's generated type contract.
     ///
@@ -3484,12 +3821,6 @@ impl NumberBox {
         let declaration = Declaration::new(ObjectType::NumberBox);
         Self(declaration)
     }
-    pub fn is_enabled(mut self, is_enabled: bool) -> Self {
-        self.0 = self
-            .0
-            .property(PropertyId::IsEnabled, PropertyValue::Bool(is_enabled));
-        self
-    }
     pub fn minimum(mut self, minimum: f64) -> Self {
         self.0 = self
             .0
@@ -3508,7 +3839,28 @@ impl NumberBox {
             .property(PropertyId::Value, PropertyValue::OptionalF64(value.into()));
         self
     }
-    focus_methods!(NumberBox);
+    pub fn small_change(mut self, small_change: f64) -> Self {
+        assert!(
+            small_change.is_finite(),
+            "NumberBox.SmallChange requires finite"
+        );
+        self.0 = self
+            .0
+            .property(PropertyId::SmallChange, PropertyValue::F64(small_change));
+        self
+    }
+    pub fn spin_button_placement_mode(
+        mut self,
+        spin_button_placement_mode: NumberBoxSpinButtonPlacementMode,
+    ) -> Self {
+        self.0 = self.0.property(
+            PropertyId::SpinButtonPlacementMode,
+            spin_button_placement_mode.property_value(),
+        );
+        self
+    }
+    enabled_methods!();
+    reference_methods!(NumberBox);
     visual_methods!();
     /// Rejects values outside this relation's generated type contract.
     ///
@@ -3547,12 +3899,6 @@ impl NavigationView {
     pub fn new() -> Self {
         let declaration = Declaration::new(ObjectType::NavigationView);
         Self(declaration)
-    }
-    pub fn is_enabled(mut self, is_enabled: bool) -> Self {
-        self.0 = self
-            .0
-            .property(PropertyId::IsEnabled, PropertyValue::Bool(is_enabled));
-        self
     }
     pub fn pane_display_mode(mut self, pane_display_mode: NavigationViewPaneDisplayMode) -> Self {
         self.0 = self.0.property(
@@ -3630,6 +3976,7 @@ impl NavigationView {
             .property(PropertyId::IsPaneOpen, PropertyValue::Bool(is_pane_open));
         self
     }
+    enabled_methods!();
     visual_methods!();
     /// Rejects values outside this relation's generated type contract.
     ///
@@ -4010,12 +4357,7 @@ impl ProgressBar {
             .property(PropertyId::ShowPaused, PropertyValue::Bool(show_paused));
         self
     }
-    pub fn is_enabled(mut self, is_enabled: bool) -> Self {
-        self.0 = self
-            .0
-            .property(PropertyId::IsEnabled, PropertyValue::Bool(is_enabled));
-        self
-    }
+    enabled_methods!();
     visual_methods!();
 }
 impl Default for ProgressBar {
@@ -4037,19 +4379,14 @@ impl ToggleSwitch {
         let declaration = Declaration::new(ObjectType::ToggleSwitch);
         Self(declaration)
     }
-    pub fn is_enabled(mut self, is_enabled: bool) -> Self {
-        self.0 = self
-            .0
-            .property(PropertyId::IsEnabled, PropertyValue::Bool(is_enabled));
-        self
-    }
     pub fn is_on(mut self, is_on: bool) -> Self {
         self.0 = self
             .0
             .property(PropertyId::IsOn, PropertyValue::Bool(is_on));
         self
     }
-    focus_methods!(ToggleSwitch);
+    enabled_methods!();
+    reference_methods!(ToggleSwitch);
     visual_methods!();
     /// Rejects values outside this relation's generated type contract.
     ///
@@ -4117,12 +4454,6 @@ impl ToggleButton {
         let declaration = Declaration::new(ObjectType::ToggleButton);
         Self(declaration)
     }
-    pub fn is_enabled(mut self, is_enabled: bool) -> Self {
-        self.0 = self
-            .0
-            .property(PropertyId::IsEnabled, PropertyValue::Bool(is_enabled));
-        self
-    }
     pub fn is_checked(mut self, is_checked: impl Into<Option<bool>>) -> Self {
         self.0 = self.0.property(
             PropertyId::IsChecked,
@@ -4130,7 +4461,8 @@ impl ToggleButton {
         );
         self
     }
-    focus_methods!(ToggleButton);
+    enabled_methods!();
+    reference_methods!(ToggleButton);
     visual_methods!();
     /// Rejects values outside this relation's generated type contract.
     ///
@@ -4182,12 +4514,6 @@ impl RadioButton {
         );
         self
     }
-    pub fn is_enabled(mut self, is_enabled: bool) -> Self {
-        self.0 = self
-            .0
-            .property(PropertyId::IsEnabled, PropertyValue::Bool(is_enabled));
-        self
-    }
     pub fn is_checked(mut self, is_checked: impl Into<Option<bool>>) -> Self {
         self.0 = self.0.property(
             PropertyId::IsChecked,
@@ -4195,7 +4521,8 @@ impl RadioButton {
         );
         self
     }
-    focus_methods!(RadioButton);
+    enabled_methods!();
+    reference_methods!(RadioButton);
     visual_methods!();
     /// Rejects values outside this relation's generated type contract.
     ///
@@ -4258,6 +4585,7 @@ impl RadioButtons {
         );
         self
     }
+    enabled_methods!();
     visual_methods!();
     /// Rejects values outside this relation's generated type contract.
     ///
@@ -4446,10 +4774,41 @@ impl From<PersonPicture> for View {
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct ScrollView(Declaration);
+impl Sealed for ScrollView {}
+impl ReferenceElement for ScrollView {}
 impl ScrollView {
     pub fn new() -> Self {
         let declaration = Declaration::new(ObjectType::ScrollView);
         Self(declaration)
+    }
+    pub fn content_orientation(mut self, content_orientation: ScrollingContentOrientation) -> Self {
+        self.0 = self.0.property(
+            PropertyId::ContentOrientation,
+            content_orientation.property_value(),
+        );
+        self
+    }
+    pub fn horizontal_anchor_ratio(mut self, horizontal_anchor_ratio: f64) -> Self {
+        assert!(
+            horizontal_anchor_ratio.is_nan() || (0.0..=1.0).contains(&horizontal_anchor_ratio),
+            "ScrollView.HorizontalAnchorRatio requires NaN or between 0 and 1"
+        );
+        self.0 = self.0.property(
+            PropertyId::HorizontalAnchorRatio,
+            PropertyValue::F64(horizontal_anchor_ratio),
+        );
+        self
+    }
+    pub fn vertical_anchor_ratio(mut self, vertical_anchor_ratio: f64) -> Self {
+        assert!(
+            vertical_anchor_ratio.is_nan() || (0.0..=1.0).contains(&vertical_anchor_ratio),
+            "ScrollView.VerticalAnchorRatio requires NaN or between 0 and 1"
+        );
+        self.0 = self.0.property(
+            PropertyId::VerticalAnchorRatio,
+            PropertyValue::F64(vertical_anchor_ratio),
+        );
+        self
     }
     pub fn horizontal_scroll_bar_visibility(
         mut self,
@@ -4471,6 +4830,7 @@ impl ScrollView {
         );
         self
     }
+    reference_methods!(ScrollView);
     visual_methods!();
     /// Rejects values outside this relation's generated type contract.
     ///
@@ -4505,39 +4865,14 @@ impl Image {
         let declaration = Declaration::new(ObjectType::Image);
         Self(declaration)
     }
-    pub fn source(mut self, value: impl Into<Rc<str>>) -> windows_core::Result<Self> {
-        self.0 = self.0.property(
-            PropertyId::Source,
-            PropertyValue::ImageSource(ImageSource::uri(value)?),
-        );
-        Ok(self)
-    }
-    pub fn source_optional<T>(mut self, value: Option<T>) -> windows_core::Result<Self>
-    where
-        T: Into<Rc<str>>,
-    {
-        if let Some(value) = value {
-            self.0 = self.0.property(
-                PropertyId::Source,
-                PropertyValue::ImageSource(ImageSource::uri(value)?),
-            );
-        }
-        Ok(self)
-    }
-    pub fn source_file(mut self, path: impl AsRef<Path>) -> windows_core::Result<Self> {
-        self.0 = self.0.property(
-            PropertyId::Source,
-            PropertyValue::ImageSource(ImageSource::file(path)?),
-        );
-        Ok(self)
-    }
-    pub fn source_data(mut self, value: EncodedImage) -> Self {
-        self.0 = self.0.property(
-            PropertyId::Source,
-            PropertyValue::ImageSource(ImageSource::encoded(value)),
-        );
-        self
-    }
+    image_uri_methods!(
+        source,
+        source_optional,
+        source_file,
+        source_data,
+        source_svg,
+        Source
+    );
     pub fn stretch(mut self, stretch: Stretch) -> Self {
         self.0 = self
             .0
@@ -4609,12 +4944,7 @@ impl ProgressRing {
             .property(PropertyId::IsActive, PropertyValue::Bool(is_active));
         self
     }
-    pub fn is_enabled(mut self, is_enabled: bool) -> Self {
-        self.0 = self
-            .0
-            .property(PropertyId::IsEnabled, PropertyValue::Bool(is_enabled));
-        self
-    }
+    enabled_methods!();
     visual_methods!();
 }
 impl Default for ProgressRing {
@@ -4634,12 +4964,7 @@ impl ListBox {
         let declaration = Declaration::new(ObjectType::ListBox);
         Self(declaration)
     }
-    pub fn is_enabled(mut self, is_enabled: bool) -> Self {
-        self.0 = self
-            .0
-            .property(PropertyId::IsEnabled, PropertyValue::Bool(is_enabled));
-        self
-    }
+    enabled_methods!();
     visual_methods!();
     /// Rejects values outside this relation's generated type contract.
     ///
@@ -4881,39 +5206,14 @@ impl ImageIcon {
         let declaration = Declaration::new(ObjectType::ImageIcon);
         Self(declaration)
     }
-    pub fn source(mut self, value: impl Into<Rc<str>>) -> windows_core::Result<Self> {
-        self.0 = self.0.property(
-            PropertyId::Source,
-            PropertyValue::ImageSource(ImageSource::uri(value)?),
-        );
-        Ok(self)
-    }
-    pub fn source_optional<T>(mut self, value: Option<T>) -> windows_core::Result<Self>
-    where
-        T: Into<Rc<str>>,
-    {
-        if let Some(value) = value {
-            self.0 = self.0.property(
-                PropertyId::Source,
-                PropertyValue::ImageSource(ImageSource::uri(value)?),
-            );
-        }
-        Ok(self)
-    }
-    pub fn source_file(mut self, path: impl AsRef<Path>) -> windows_core::Result<Self> {
-        self.0 = self.0.property(
-            PropertyId::Source,
-            PropertyValue::ImageSource(ImageSource::file(path)?),
-        );
-        Ok(self)
-    }
-    pub fn source_data(mut self, value: EncodedImage) -> Self {
-        self.0 = self.0.property(
-            PropertyId::Source,
-            PropertyValue::ImageSource(ImageSource::encoded(value)),
-        );
-        self
-    }
+    image_uri_methods!(
+        source,
+        source_optional,
+        source_file,
+        source_data,
+        source_svg,
+        Source
+    );
     visual_methods!();
 }
 impl Default for ImageIcon {
@@ -4937,6 +5237,23 @@ impl FontIcon {
         self.0 = self.0.property(
             PropertyId::Glyph,
             PropertyValue::String(Rc::from(glyph.as_ref())),
+        );
+        self
+    }
+    pub fn font_size(mut self, font_size: f64) -> Self {
+        assert!(
+            font_size.is_finite() && font_size > 0.0,
+            "FontIcon.FontSize requires finite_positive"
+        );
+        self.0 = self
+            .0
+            .property(PropertyId::FontSize, PropertyValue::F64(font_size));
+        self
+    }
+    pub fn foreground(mut self, foreground: impl Into<Brush>) -> Self {
+        self.0 = self.0.property(
+            PropertyId::Foreground,
+            PropertyValue::Brush(foreground.into()),
         );
         self
     }
@@ -4966,27 +5283,7 @@ impl BitmapIcon {
         );
         self
     }
-    pub fn uri_source(mut self, value: impl Into<Rc<str>>) -> windows_core::Result<Self> {
-        let value = value.into();
-        validate_uri(&value)?;
-        self.0 = self
-            .0
-            .property(PropertyId::UriSource, PropertyValue::String(value));
-        Ok(self)
-    }
-    pub fn uri_source_optional<T>(mut self, value: Option<T>) -> windows_core::Result<Self>
-    where
-        T: Into<Rc<str>>,
-    {
-        if let Some(value) = value {
-            let value = value.into();
-            validate_uri(&value)?;
-            self.0 = self
-                .0
-                .property(PropertyId::UriSource, PropertyValue::String(value));
-        }
-        Ok(self)
-    }
+    uri_methods!(uri_source, uri_source_optional, UriSource);
     visual_methods!();
 }
 impl Default for BitmapIcon {
@@ -5104,7 +5401,7 @@ impl RatingControl {
             .property(PropertyId::Value, PropertyValue::OptionalF64(value.into()));
         self
     }
-    focus_methods!(RatingControl);
+    reference_methods!(RatingControl);
     visual_methods!();
     pub fn on_value_changed(mut self, callback: impl IntoPayloadCallback<Option<f64>>) -> Self {
         self.0 = self.0.event(
@@ -5221,12 +5518,6 @@ impl ComboBox {
             .property(PropertyId::IsEditable, PropertyValue::Bool(is_editable));
         self
     }
-    pub fn is_enabled(mut self, is_enabled: bool) -> Self {
-        self.0 = self
-            .0
-            .property(PropertyId::IsEnabled, PropertyValue::Bool(is_enabled));
-        self
-    }
     pub fn items_source(
         mut self,
         items_source: impl IntoIterator<Item = impl Into<Rc<str>>>,
@@ -5244,7 +5535,8 @@ impl ComboBox {
         );
         self
     }
-    focus_methods!(ComboBox);
+    enabled_methods!();
+    reference_methods!(ComboBox);
     visual_methods!();
     /// Rejects values outside this relation's generated type contract.
     ///
@@ -5616,17 +5908,17 @@ impl TabView {
         );
         self
     }
-    pub fn on_close_requested(mut self, callback: impl IntoPayloadCallback<Rc<str>>) -> Self {
+    pub fn on_close_requested(mut self, callback: impl IntoPayloadCallback<Key>) -> Self {
         self.0 = self.0.event(
             EventId::TabCloseRequested,
-            EventValue::String(callback.into_payload_callback()),
+            EventValue::Key(callback.into_payload_callback()),
         );
         self
     }
-    pub fn on_reordered(mut self, callback: impl IntoPayloadCallback<Vec<String>>) -> Self {
+    pub fn on_reordered(mut self, callback: impl IntoPayloadCallback<Vec<Key>>) -> Self {
         self.0 = self.0.event(
             EventId::TabItemsChanged,
-            EventValue::StringList(callback.into_payload_callback()),
+            EventValue::Keys(callback.into_payload_callback()),
         );
         self
     }
@@ -5781,12 +6073,7 @@ impl DropDownButton {
         let declaration = Declaration::new(ObjectType::DropDownButton);
         Self(declaration)
     }
-    pub fn is_enabled(mut self, is_enabled: bool) -> Self {
-        self.0 = self
-            .0
-            .property(PropertyId::IsEnabled, PropertyValue::Bool(is_enabled));
-        self
-    }
+    enabled_methods!();
     visual_methods!();
     /// Rejects values outside this relation's generated type contract.
     ///
@@ -5913,18 +6200,13 @@ impl AppBarButton {
         );
         self
     }
-    pub fn is_enabled(mut self, is_enabled: bool) -> Self {
-        self.0 = self
-            .0
-            .property(PropertyId::IsEnabled, PropertyValue::Bool(is_enabled));
-        self
-    }
     pub fn icon(mut self, icon: impl Into<Icon>) -> Self {
         self.0 = self
             .0
             .property(PropertyId::Icon, PropertyValue::Icon(icon.into()));
         self
     }
+    enabled_methods!();
     visual_methods!();
     pub fn on_click(mut self, callback: impl IntoUnitCallback) -> Self {
         self.0 = self.0.event(
@@ -6034,12 +6316,7 @@ impl SplitButton {
         let declaration = Declaration::new(ObjectType::SplitButton);
         Self(declaration)
     }
-    pub fn is_enabled(mut self, is_enabled: bool) -> Self {
-        self.0 = self
-            .0
-            .property(PropertyId::IsEnabled, PropertyValue::Bool(is_enabled));
-        self
-    }
+    enabled_methods!();
     visual_methods!();
     /// Rejects values outside this relation's generated type contract.
     ///
@@ -6116,12 +6393,7 @@ impl ColorPicker {
         );
         self
     }
-    pub fn is_enabled(mut self, is_enabled: bool) -> Self {
-        self.0 = self
-            .0
-            .property(PropertyId::IsEnabled, PropertyValue::Bool(is_enabled));
-        self
-    }
+    enabled_methods!();
     visual_methods!();
     pub fn on_color_changed(mut self, callback: impl IntoPayloadCallback<Color>) -> Self {
         self.0 = self.0.event(
@@ -6166,12 +6438,7 @@ impl DatePicker {
             .property(PropertyId::YearVisible, PropertyValue::Bool(year_visible));
         self
     }
-    pub fn is_enabled(mut self, is_enabled: bool) -> Self {
-        self.0 = self
-            .0
-            .property(PropertyId::IsEnabled, PropertyValue::Bool(is_enabled));
-        self
-    }
+    enabled_methods!();
     visual_methods!();
     /// Rejects values outside this relation's generated type contract.
     ///
@@ -6211,12 +6478,6 @@ impl TimePicker {
         let declaration = Declaration::new(ObjectType::TimePicker);
         Self(declaration)
     }
-    pub fn is_enabled(mut self, is_enabled: bool) -> Self {
-        self.0 = self
-            .0
-            .property(PropertyId::IsEnabled, PropertyValue::Bool(is_enabled));
-        self
-    }
     pub fn minute_increment(mut self, minute_increment: i32) -> Self {
         assert!(
             (0..=59).contains(&minute_increment),
@@ -6235,6 +6496,7 @@ impl TimePicker {
         );
         self
     }
+    enabled_methods!();
     visual_methods!();
     /// Rejects values outside this relation's generated type contract.
     ///
@@ -6274,6 +6536,25 @@ impl CalendarDatePicker {
         let declaration = Declaration::new(ObjectType::CalendarDatePicker);
         Self(declaration)
     }
+    pub fn min_date(mut self, min_date: DateTime) -> Self {
+        self.0 = self
+            .0
+            .property(PropertyId::MinDate, PropertyValue::DateTime(min_date));
+        self
+    }
+    pub fn max_date(mut self, max_date: DateTime) -> Self {
+        self.0 = self
+            .0
+            .property(PropertyId::MaxDate, PropertyValue::DateTime(max_date));
+        self
+    }
+    pub fn date(mut self, date: impl Into<Option<DateTime>>) -> Self {
+        self.0 = self.0.property(
+            PropertyId::Date,
+            PropertyValue::OptionalDateTime(date.into()),
+        );
+        self
+    }
     pub fn placeholder_text(mut self, placeholder_text: impl AsRef<str>) -> Self {
         self.0 = self.0.property(
             PropertyId::PlaceholderText,
@@ -6295,12 +6576,7 @@ impl CalendarDatePicker {
         );
         self
     }
-    pub fn is_enabled(mut self, is_enabled: bool) -> Self {
-        self.0 = self
-            .0
-            .property(PropertyId::IsEnabled, PropertyValue::Bool(is_enabled));
-        self
-    }
+    enabled_methods!();
     visual_methods!();
     /// Rejects values outside this relation's generated type contract.
     ///
@@ -6386,6 +6662,12 @@ impl ContentDialog {
         );
         self
     }
+    pub fn default_button(mut self, default_button: ContentDialogButton) -> Self {
+        self.0 = self
+            .0
+            .property(PropertyId::DefaultButton, default_button.property_value());
+        self
+    }
     /// Rejects values outside this relation's generated type contract.
     ///
     /// ```compile_fail
@@ -6433,12 +6715,7 @@ impl CalendarView {
         );
         self
     }
-    pub fn is_enabled(mut self, is_enabled: bool) -> Self {
-        self.0 = self
-            .0
-            .property(PropertyId::IsEnabled, PropertyValue::Bool(is_enabled));
-        self
-    }
+    enabled_methods!();
     visual_methods!();
     pub fn on_selected_dates_changed(mut self, callback: impl IntoUnitCallback) -> Self {
         self.0 = self.0.event(
@@ -6573,10 +6850,10 @@ impl GridView {
         );
         self
     }
-    pub fn on_reordered(mut self, callback: impl IntoPayloadCallback<Vec<String>>) -> Self {
+    pub fn on_reordered(mut self, callback: impl IntoPayloadCallback<Vec<Key>>) -> Self {
         self.0 = self.0.event(
             EventId::DragItemsCompleted,
-            EventValue::StringList(callback.into_payload_callback()),
+            EventValue::Keys(callback.into_payload_callback()),
         );
         self
     }
@@ -6638,6 +6915,16 @@ impl RelativePanel {
         let declaration = Declaration::new(ObjectType::RelativePanel);
         Self(declaration)
     }
+    pub fn children_transitions(
+        mut self,
+        children_transitions: impl IntoIterator<Item = ThemeTransition>,
+    ) -> Self {
+        self.0 = self.0.property(
+            PropertyId::ChildrenTransitions,
+            PropertyValue::ThemeTransitions(children_transitions.into_iter().collect()),
+        );
+        self
+    }
     visual_methods!();
     /// Rejects values outside this relation's generated type contract.
     ///
@@ -6698,13 +6985,8 @@ impl RichEditBox {
             .property(PropertyId::IsReadOnly, PropertyValue::Bool(is_read_only));
         self
     }
-    pub fn is_enabled(mut self, is_enabled: bool) -> Self {
-        self.0 = self
-            .0
-            .property(PropertyId::IsEnabled, PropertyValue::Bool(is_enabled));
-        self
-    }
-    focus_methods!(RichEditBox);
+    enabled_methods!();
+    reference_methods!(RichEditBox);
     visual_methods!();
     /// Rejects values outside this relation's generated type contract.
     ///
@@ -6829,18 +7111,41 @@ impl From<SwapChainPanel> for View {
         Self(DeclaredNode::Object(value.0))
     }
 }
-impl From<&str> for View {
-    fn from(value: &str) -> Self {
-        TextBlock::new().text(value).into()
+#[derive(Clone, Debug, PartialEq)]
+pub struct SystemBackdropElement(Declaration);
+impl SystemBackdropElement {
+    pub fn new() -> Self {
+        let declaration = Declaration::new(ObjectType::SystemBackdropElement);
+        Self(declaration)
+    }
+    pub fn system_backdrop(mut self, system_backdrop: SystemBackdrop) -> Self {
+        self.0 = self.0.property(
+            PropertyId::SystemBackdrop,
+            PropertyValue::SystemBackdrop(system_backdrop),
+        );
+        self
+    }
+    pub fn corner_radius(mut self, corner_radius: impl Into<CornerRadius>) -> Self {
+        let corner_radius = corner_radius.into();
+        assert!(
+            corner_radius.is_finite_non_negative(),
+            "SystemBackdropElement.CornerRadius requires finite_non_negative"
+        );
+        self.0 = self.0.property(
+            PropertyId::CornerRadius,
+            PropertyValue::CornerRadius(corner_radius),
+        );
+        self
+    }
+    visual_methods!();
+}
+impl Default for SystemBackdropElement {
+    fn default() -> Self {
+        Self::new()
     }
 }
-impl From<String> for View {
-    fn from(value: String) -> Self {
-        TextBlock::new().text(value).into()
-    }
-}
-impl From<Rc<str>> for View {
-    fn from(value: Rc<str>) -> Self {
-        TextBlock::new().text(value).into()
+impl From<SystemBackdropElement> for View {
+    fn from(value: SystemBackdropElement) -> Self {
+        Self(DeclaredNode::Object(value.0))
     }
 }

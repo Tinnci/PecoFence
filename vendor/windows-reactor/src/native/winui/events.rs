@@ -1,399 +1,54 @@
+use super::*;
+
 impl WinUiAdapter {
-    fn dispatch_text_changed(
-        event: &Rc<RefCell<NativeTextEvent>>,
-        observed_text: &Rc<RefCell<Rc<str>>>,
-        event_queue: &Rc<NativeEventQueue>,
-        object: ObjectId,
-        text: Rc<str>,
-    ) {
-        {
-            let mut observed = observed_text.borrow_mut();
-            if *observed == text {
-                return;
-            }
-            *observed = Rc::clone(&text);
-        }
-        let observation = Observation::SetProperty {
-            object,
-            property: Property {
-                id: PropertyId::Text,
-                value: PropertyValue::String(Rc::clone(&text)),
-            },
-        };
-        if !event_queue.observe(object, EventId::TextChanged, observation.clone()) {
-            return;
-        }
-        let event = event.borrow();
-        event_queue.queue(
-            Some(observation),
-            event.callback.is_some().then(|| QueuedEvent {
-                object,
-                event: EventId::TextChanged,
-                revision: event.revision,
-                payload: EventPayload::String(text),
-            }),
-        );
-        Self::schedule_event_wake(event_queue);
-    }
-
-    fn dispatch_unit(
-        event: &Rc<RefCell<NativeUnitEvent>>,
-        event_queue: &Rc<NativeEventQueue>,
-        object: ObjectId,
-        event_id: EventId,
-        observation: Option<Observation>,
-    ) {
-        let event = event.borrow();
-        let queued = event.callback.is_some().then(|| QueuedEvent {
-            object,
-            event: event_id,
-            revision: event.revision,
-            payload: EventPayload::Unit,
-        });
-        if observation.is_some() || queued.is_some() {
-            event_queue.queue(observation, queued);
-            Self::schedule_event_wake(event_queue);
-        }
-    }
-
-    fn dispatch_bool(
-        event: &Rc<RefCell<NativeBoolEvent>>,
-        event_queue: &Rc<NativeEventQueue>,
-        object: ObjectId,
-        event_id: EventId,
-        observation: Option<Observation>,
-        value: bool,
-    ) {
-        let event = event.borrow();
-        let queued = event.callback.is_some().then(|| QueuedEvent {
-            object,
-            event: event_id,
-            revision: event.revision,
-            payload: EventPayload::Bool(value),
-        });
-        if observation.is_some() || queued.is_some() {
-            event_queue.queue(observation, queued);
-            Self::schedule_event_wake(event_queue);
-        }
-    }
-
-    fn dispatch_content_dialog_result(
-        event: &Rc<RefCell<NativeContentDialogResultEvent>>,
-        event_queue: &Rc<NativeEventQueue>,
-        object: ObjectId,
-        event_id: EventId,
-        observation: Option<Observation>,
-        value: ContentDialogResult,
-    ) {
-        let event = event.borrow();
-        let queued = event.callback.is_some().then(|| QueuedEvent {
-            object,
-            event: event_id,
-            revision: event.revision,
-            payload: EventPayload::ContentDialogResult(value),
-        });
-        if observation.is_some() || queued.is_some() {
-            event_queue.queue(observation, queued);
-            Self::schedule_event_wake(event_queue);
-        }
-    }
-
-    fn dispatch_f64(
-        event: &Rc<RefCell<NativeF64Event>>,
-        event_queue: &Rc<NativeEventQueue>,
-        object: ObjectId,
-        event_id: EventId,
-        observation: Option<Observation>,
-        value: f64,
-    ) {
-        let event = event.borrow();
-        let queued = event.callback.is_some().then(|| QueuedEvent {
-            object,
-            event: event_id,
-            revision: event.revision,
-            payload: EventPayload::F64(value),
-        });
-        if observation.is_some() || queued.is_some() {
-            event_queue.queue(observation, queued);
-            Self::schedule_event_wake(event_queue);
-        }
-    }
-
-    fn dispatch_color(
-        event: &Rc<RefCell<NativeColorEvent>>,
-        event_queue: &Rc<NativeEventQueue>,
-        object: ObjectId,
-        event_id: EventId,
-        observation: Option<Observation>,
-        value: Color,
-    ) {
-        let event = event.borrow();
-        let queued = event.callback.is_some().then(|| QueuedEvent {
-            object,
-            event: event_id,
-            revision: event.revision,
-            payload: EventPayload::Color(value),
-        });
-        if observation.is_some() || queued.is_some() {
-            event_queue.queue(observation, queued);
-            Self::schedule_event_wake(event_queue);
-        }
-    }
-
-    fn dispatch_optional_bool(
-        event: &Rc<RefCell<NativeOptionalBoolEvent>>,
-        event_queue: &Rc<NativeEventQueue>,
-        object: ObjectId,
-        event_id: EventId,
-        observation: Option<Observation>,
-        value: Option<bool>,
-    ) {
-        let event = event.borrow();
-        let queued = event.callback.is_some().then(|| QueuedEvent {
-            object,
-            event: event_id,
-            revision: event.revision,
-            payload: EventPayload::OptionalBool(value),
-        });
-        if observation.is_some() || queued.is_some() {
-            event_queue.queue(observation, queued);
-            Self::schedule_event_wake(event_queue);
-        }
-    }
-
-    fn dispatch_optional_f64(
-        event: &Rc<RefCell<NativeOptionalF64Event>>,
-        event_queue: &Rc<NativeEventQueue>,
-        object: ObjectId,
-        event_id: EventId,
-        observation: Option<Observation>,
-        value: Option<f64>,
-    ) {
-        let event = event.borrow();
-        let queued = event.callback.is_some().then(|| QueuedEvent {
-            object,
-            event: event_id,
-            revision: event.revision,
-            payload: EventPayload::OptionalF64(value),
-        });
-        if observation.is_some() || queued.is_some() {
-            event_queue.queue(observation, queued);
-            Self::schedule_event_wake(event_queue);
-        }
-    }
-
-    fn dispatch_optional_date_time(
-        event: &Rc<RefCell<NativeOptionalDateTimeEvent>>,
-        event_queue: &Rc<NativeEventQueue>,
-        object: ObjectId,
-        event_id: EventId,
-        observation: Option<Observation>,
-        value: Option<DateTime>,
-    ) {
-        let event = event.borrow();
-        let queued = event.callback.is_some().then(|| QueuedEvent {
-            object,
-            event: event_id,
-            revision: event.revision,
-            payload: EventPayload::OptionalDateTime(value),
-        });
-        if observation.is_some() || queued.is_some() {
-            event_queue.queue(observation, queued);
-            Self::schedule_event_wake(event_queue);
-        }
-    }
-
-    fn dispatch_optional_time_span(
-        event: &Rc<RefCell<NativeOptionalTimeSpanEvent>>,
-        event_queue: &Rc<NativeEventQueue>,
-        object: ObjectId,
-        event_id: EventId,
-        observation: Option<Observation>,
-        value: Option<TimeSpan>,
-    ) {
-        let event = event.borrow();
-        let queued = event.callback.is_some().then(|| QueuedEvent {
-            object,
-            event: event_id,
-            revision: event.revision,
-            payload: EventPayload::OptionalTimeSpan(value),
-        });
-        if observation.is_some() || queued.is_some() {
-            event_queue.queue(observation, queued);
-            Self::schedule_event_wake(event_queue);
-        }
-    }
-
-    fn dispatch_navigation_view_display_mode(
-        event: &Rc<RefCell<NativeNavigationViewDisplayModeEvent>>,
-        event_queue: &Rc<NativeEventQueue>,
-        object: ObjectId,
-        event_id: EventId,
-        observation: Option<Observation>,
-        value: NavigationViewDisplayMode,
-    ) {
-        let event = event.borrow();
-        let queued = event.callback.is_some().then(|| QueuedEvent {
-            object,
-            event: event_id,
-            revision: event.revision,
-            payload: EventPayload::NavigationViewDisplayMode(value),
-        });
-        if observation.is_some() || queued.is_some() {
-            event_queue.queue(observation, queued);
-            Self::schedule_event_wake(event_queue);
-        }
-    }
-
-    fn dispatch_selection_index(
-        event: &Rc<RefCell<NativeSelectionIndexEvent>>,
-        event_queue: &Rc<NativeEventQueue>,
-        object: ObjectId,
-        event_id: EventId,
-        observation: Option<Observation>,
-        value: Option<usize>,
-    ) {
-        let event = event.borrow();
-        let queued = event.callback.is_some().then(|| QueuedEvent {
-            object,
-            event: event_id,
-            revision: event.revision,
-            payload: EventPayload::SelectionIndex(value),
-        });
-        if observation.is_some() || queued.is_some() {
-            event_queue.queue(observation, queued);
-            Self::schedule_event_wake(event_queue);
-        }
-    }
-
-    fn dispatch_string(
-        event: &Rc<RefCell<NativeTextEvent>>,
-        event_queue: &Rc<NativeEventQueue>,
-        object: ObjectId,
-        event_id: EventId,
-        observation: Option<Observation>,
-        value: Rc<str>,
-    ) {
-        let event = event.borrow();
-        let queued = event.callback.is_some().then(|| QueuedEvent {
-            object,
-            event: event_id,
-            revision: event.revision,
-            payload: EventPayload::String(value),
-        });
-        if observation.is_some() || queued.is_some() {
-            event_queue.queue(observation, queued);
-            Self::schedule_event_wake(event_queue);
-        }
-    }
-
-    fn dispatch_string_list(
-        event: &Rc<RefCell<NativeStringListEvent>>,
-        event_queue: &Rc<NativeEventQueue>,
-        object: ObjectId,
-        event_id: EventId,
-        observation: Option<Observation>,
-        value: Vec<String>,
-    ) {
-        let event = event.borrow();
-        let queued = event.callback.is_some().then(|| QueuedEvent {
-            object,
-            event: event_id,
-            revision: event.revision,
-            payload: EventPayload::StringList(value),
-        });
-        if observation.is_some() || queued.is_some() {
-            event_queue.queue(observation, queued);
-            Self::schedule_event_wake(event_queue);
-        }
-    }
-
-    fn item_tags(source: &native::IItemsControl) -> Result<Vec<String>, WinUiError> {
-        let items = source.Items()?;
-        let mut tags = Vec::with_capacity(items.Size()? as usize);
-        for index in 0..items.Size()? {
-            let tag = items
-                .GetAt(index)?
-                .cast::<native::IFrameworkElement>()?
-                .Tag()?
-                .cast::<windows_reference::IReference<HSTRING>>()?
-                .Value()?;
-            tags.push(tag.to_string_lossy());
-        }
-        Ok(tags)
-    }
-
-    fn tab_item_tags(source: &native::ITabView) -> Result<Vec<String>, WinUiError> {
-        let items = source.TabItems()?;
-        let mut tags = Vec::with_capacity(items.Size()? as usize);
-        for index in 0..items.Size()? {
-            let tag = items
-                .GetAt(index)?
-                .cast::<native::IFrameworkElement>()?
-                .Tag()?
-                .cast::<windows_reference::IReference<HSTRING>>()?
-                .Value()?;
-            tags.push(tag.to_string_lossy());
-        }
-        Ok(tags)
-    }
-
-    fn dispatch_pointer_event_info(
+    pub(super) fn dispatch_pointer(
         event: &Rc<RefCell<NativePointerEventInfoEvent>>,
         event_queue: &Rc<NativeEventQueue>,
         object: ObjectId,
         event_id: EventId,
-        observation: Option<Observation>,
         value: PointerEventInfo,
-    ) {
-        if Self::queue_pointer_event_info(event, event_queue, object, event_id, observation, value)
-        {
-            Self::schedule_event_wake(event_queue);
+    ) -> bool {
+        let subscription = event.borrow().subscription.clone();
+        match subscription {
+            Some(NativeSubscription {
+                callback: PointerCallback::Routed(callback),
+                ..
+            }) => callback.call(value),
+            Some(NativeSubscription {
+                callback: PointerCallback::Queued(callback),
+                live,
+            }) => {
+                event_queue.queue(
+                    None,
+                    Some(QueuedEvent {
+                        object,
+                        event: event_id,
+                        handler: NativeSubscription { callback, live }.handler(value),
+                    }),
+                );
+                false
+            }
+            None => false,
         }
     }
 
-    fn dispatch_drag_kind(
-        event: &Rc<RefCell<NativeDragKindEvent>>,
+    pub(super) fn dispatch<T: EventArg>(
+        event: &Rc<RefCell<NativeValueEvent<T>>>,
         event_queue: &Rc<NativeEventQueue>,
         object: ObjectId,
         event_id: EventId,
         observation: Option<Observation>,
-        value: DragKind,
+        value: T::Native,
     ) {
-        let event = event.borrow();
-        let queued = event.callback.is_some().then(|| QueuedEvent {
+        let queued = event.borrow().handler(value).map(|handler| QueuedEvent {
             object,
             event: event_id,
-            revision: event.revision,
-            payload: EventPayload::DragKind(value),
+            handler,
         });
-        if observation.is_some() || queued.is_some() {
-            event_queue.queue(observation, queued);
-            Self::schedule_event_wake(event_queue);
-        }
+        event_queue.queue(observation, queued);
     }
 
-    fn queue_dropped_data(
-        event: &Rc<RefCell<NativeDroppedDataEvent>>,
-        event_queue: &Rc<NativeEventQueue>,
-        object: ObjectId,
-        event_id: EventId,
-        observation: Option<Observation>,
-        value: DroppedData,
-    ) {
-        let event = event.borrow();
-        let queued = event.callback.is_some().then(|| QueuedEvent {
-            object,
-            event: event_id,
-            revision: event.revision,
-            payload: EventPayload::DroppedData(value),
-        });
-        if observation.is_some() || queued.is_some() {
-            event_queue.queue(observation, queued);
-        }
-    }
-
-    fn drag_kind(
+    pub(super) fn drag_kind(
         args: Ref<native::DragEventArgs>,
         policy: &Rc<RefCell<Option<Rc<DragDropPolicy>>>>,
     ) -> Result<DragKind, WinUiError> {
@@ -421,7 +76,7 @@ impl WinUiAdapter {
         Ok(action.map_or(DragKind::Unsupported, |_| kind))
     }
 
-    fn dispatch_dropped_data(
+    pub(super) fn dispatch_dropped_data(
         event: &Rc<RefCell<NativeDroppedDataEvent>>,
         event_queue: &Rc<NativeEventQueue>,
         object: ObjectId,
@@ -448,7 +103,7 @@ impl WinUiAdapter {
         let Some(action) = action else {
             args.SetAcceptedOperation(native::DataPackageOperation::None)?;
             deferral.Complete()?;
-            Self::queue_dropped_data(
+            Self::dispatch(
                 event,
                 event_queue,
                 object,
@@ -456,38 +111,33 @@ impl WinUiAdapter {
                 observation,
                 DroppedData::Unsupported,
             );
-            Self::schedule_event_wake(event_queue);
             return Ok(());
         };
         args.SetAcceptedOperation(Self::native_drag_operation(action.operation))?;
-        let revision = event.borrow().revision;
-        let subscribed = event.borrow().callback.is_some();
-        let result = Arc::new(Mutex::new(None));
+        let subscription = event.borrow().subscription.clone();
+        let result = Arc::new(Mutex::new(None::<windows_core::Result<DroppedData>>));
         let result_for_handler = Arc::clone(&result);
         let event_queue = Rc::clone(event_queue);
         let deferral_for_handler = deferral.clone();
-        let callback = AppContext::ui_callback_once(move || {
-            let result = result_for_handler.lock().unwrap().take().unwrap();
-            match result {
-                Ok(value) if subscribed => {
-                    event_queue.queue(
-                        observation,
-                        Some(QueuedEvent {
-                            object,
-                            event: event_id,
-                            revision,
-                            payload: EventPayload::DroppedData(value),
-                        }),
-                    );
-                    Self::schedule_event_wake(&event_queue);
-                }
-                Ok(_) => {}
-                Err(error) => report_error(error),
+        let callback = UiCallback::once(move || {
+            // The drag source owns the data and can fail or disconnect before it is read.
+            let value = result_for_handler
+                .lock()
+                .unwrap()
+                .take()
+                .unwrap()
+                .unwrap_or(DroppedData::Unsupported);
+            if let Some(subscription) = subscription {
+                event_queue.queue(
+                    observation,
+                    Some(QueuedEvent {
+                        object,
+                        event: event_id,
+                        handler: subscription.handler(value),
+                    }),
+                );
             }
-            if let Err(error) = deferral_for_handler.Complete() {
-                report_error(error);
-            }
-            Ok(())
+            _ = deferral_for_handler.Complete();
         })?;
         match kind {
             DragKind::StorageItems => {
@@ -507,7 +157,7 @@ impl WinUiAdapter {
                         Ok(DroppedData::StorageItems(dropped))
                     });
                     *result.lock().unwrap() = Some(value);
-                    if completion.invoke().is_err() {
+                    if !matches!(completion.try_wake(), Ok(true)) {
                         _ = completion_deferral.Complete();
                     }
                 }) {
@@ -523,7 +173,7 @@ impl WinUiAdapter {
                 if let Err(error) = operation.when(move |value| {
                     *result.lock().unwrap() =
                         Some(value.map(|value| DroppedData::Text(value.to_string_lossy())));
-                    if completion.invoke().is_err() {
+                    if !matches!(completion.try_wake(), Ok(true)) {
                         _ = completion_deferral.Complete();
                     }
                 }) {
@@ -545,29 +195,7 @@ impl WinUiAdapter {
         }
     }
 
-    fn queue_pointer_event_info(
-        event: &Rc<RefCell<NativePointerEventInfoEvent>>,
-        event_queue: &Rc<NativeEventQueue>,
-        object: ObjectId,
-        event_id: EventId,
-        observation: Option<Observation>,
-        value: PointerEventInfo,
-    ) -> bool {
-        let event = event.borrow();
-        let queued = event.callback.is_some().then(|| QueuedEvent {
-            object,
-            event: event_id,
-            revision: event.revision,
-            payload: EventPayload::PointerEventInfo(value),
-        });
-        let dispatch = observation.is_some() || queued.is_some();
-        if dispatch {
-            event_queue.queue(observation, queued);
-        }
-        dispatch
-    }
-
-    fn handle_selection_changed(
+    pub(super) fn handle_selection_changed(
         event: &Rc<RefCell<NativeSelectionEvent>>,
         event_queue: &Rc<NativeEventQueue>,
         object: ObjectId,
@@ -578,65 +206,48 @@ impl WinUiAdapter {
         let selected = match selected {
             Ok(selected) => Some(selected),
             Err(error) if error.code().is_ok() => None,
-            Err(error) => {
-                report_error(error);
-                return;
-            }
+            Err(error) => panic!("{error:?}"),
         };
-        let selected_object = selected.as_ref().and_then(|selected| {
-            event_queue
-                .selection_items
-                .borrow()
-                .iter()
-                .find_map(|item| {
-                    (item.owner == object && item.value == *selected).then_some(item.object)
-                })
-        });
+        let selected_object = selected
+            .as_ref()
+            .and_then(|selected| event_queue.item_object(object, selected));
         let observation = Observation::SetSelection {
             object,
-            selected: selected_object,
+            selected: match (&selected, selected_object) {
+                (_, Some(item)) => ObservedSelection::Item(item),
+                (Some(_), None) => ObservedSelection::Untracked,
+                (None, None) => ObservedSelection::Cleared,
+            },
         };
-        if !event_queue.observe(object, event_id, observation.clone()) {
+        if !event_queue.reports(object, event_id) {
             return;
         }
-        let value = match selected.as_ref() {
-            Some(selected) => {
-                match GeneratedHandle::selection_payload(payload_property, selected) {
-                    Ok(value) => value,
-                    Err(error) => {
-                        report_error(error.into());
-                        return;
-                    }
-                }
-            }
-            None => None,
-        };
-        let event = event.borrow();
+        let value = selected.as_ref().and_then(|selected| {
+            GeneratedHandle::selection_payload(payload_property, selected).unwrap()
+        });
+        let handler = event.borrow().handler(SelectionChange {
+            item: selected_object,
+            value,
+        });
         event_queue.queue(
             Some(observation),
-            event.callback.is_some().then(|| QueuedEvent {
+            handler.map(|handler| QueuedEvent {
                 object,
                 event: event_id,
-                revision: event.revision,
-                payload: EventPayload::Selection(SelectionChange {
-                    item: selected_object,
-                    value,
-                }),
+                handler,
             }),
         );
-        Self::schedule_event_wake(event_queue);
     }
 
-    fn pointer_event_info(
+    pub(super) fn pointer_event_info(
         object: ObjectId,
         element: &native::UIElement,
-        args: Ref<native::PointerRoutedEventArgs>,
+        args: &native::PointerRoutedEventArgs,
         capture_on_press: Option<bool>,
         release_capture: bool,
         focus_on_release: bool,
         pending_focus_states: &Rc<RefCell<HashMap<ObjectId, ElementFocusState>>>,
     ) -> Result<PointerEventInfo, WinUiError> {
-        let args = args.unwrap();
         let local = args.GetCurrentPoint(element)?;
         let local_position = local.Position()?;
         let window = args.GetCurrentPoint(None::<&native::UIElement>)?;
@@ -661,54 +272,30 @@ impl WinUiAdapter {
         if focus_on_release {
             let element = element.clone();
             let pending_focus_states = Rc::clone(pending_focus_states);
-            let handler = native::DispatcherQueueHandler::new(move || {
+            let handler = native::DispatcherQueueHandler::new(local::task(move || {
                 pending_focus_states
                     .borrow_mut()
                     .insert(object, ElementFocusState::Pointer);
-                match element.Focus(native::FocusState::Pointer) {
-                    Ok(true) => {
-                        let cleanup_states = Rc::clone(&pending_focus_states);
-                        let cleanup = native::DispatcherQueueHandler::new(move || {
-                            cleanup_states.borrow_mut().remove(&object);
-                        });
-                        match native::DispatcherQueue::GetForCurrentThread().and_then(|queue| {
-                            queue.TryEnqueueWithPriority(
-                                native::DispatcherQueuePriority::Low,
-                                &cleanup,
-                            )
-                        }) {
-                            Ok(true) => {}
-                            Ok(false) => {
-                                pending_focus_states.borrow_mut().remove(&object);
-                                report_error(windows_core::Error::new(
-                                    native::E_FAIL,
-                                    "dispatcher rejected pointer focus cleanup",
-                                ));
-                            }
-                            Err(error) => {
-                                pending_focus_states.borrow_mut().remove(&object);
-                                report_error(error);
-                            }
-                        }
-                    }
-                    Ok(false) => {
-                        pending_focus_states.borrow_mut().remove(&object);
-                    }
-                    Err(error) => {
-                        pending_focus_states.borrow_mut().remove(&object);
-                        report_error(error);
-                    }
+                if !element.Focus(native::FocusState::Pointer).unwrap() {
+                    pending_focus_states.borrow_mut().remove(&object);
+                    return;
                 }
-            });
-            let accepted = native::DispatcherQueue::GetForCurrentThread()?
+                let cleanup_states = Rc::clone(&pending_focus_states);
+                let cleanup = native::DispatcherQueueHandler::new(local::task(move || {
+                    cleanup_states.borrow_mut().remove(&object);
+                }));
+                // The dispatcher rejects work only once it is shutting down.
+                if !native::DispatcherQueue::GetForCurrentThread()
+                    .unwrap()
+                    .TryEnqueueWithPriority(native::DispatcherQueuePriority::Low, &cleanup)
+                    .unwrap()
+                {
+                    pending_focus_states.borrow_mut().remove(&object);
+                }
+            }));
+            // The focus request is dropped if the dispatcher is shutting down.
+            native::DispatcherQueue::GetForCurrentThread()?
                 .TryEnqueueWithPriority(native::DispatcherQueuePriority::Normal, &handler)?;
-            if !accepted {
-                return Err(windows_core::Error::new(
-                    native::E_FAIL,
-                    "dispatcher rejected pointer focus",
-                )
-                .into());
-            }
         }
         Ok(PointerEventInfo {
             x: f64::from(local_position.x),
@@ -757,7 +344,7 @@ impl WinUiAdapter {
         }
     }
 
-    fn input_modifiers_from_virtual_keys(
+    pub(super) fn input_modifiers_from_virtual_keys(
         value: native::VirtualKeyModifiers,
     ) -> InputModifiers {
         let mut modifiers = InputModifiers::NONE;
@@ -776,7 +363,7 @@ impl WinUiAdapter {
         modifiers
     }
 
-    fn key_event_info(
+    pub(super) fn key_event_info(
         args: &native::KeyRoutedEventArgs,
     ) -> Result<KeyEventInfo, WinUiError> {
         Ok(KeyEventInfo {
@@ -787,7 +374,7 @@ impl WinUiAdapter {
         })
     }
 
-    fn character_event_info(
+    pub(super) fn character_event_info(
         args: &native::CharacterReceivedRoutedEventArgs,
     ) -> Result<CharacterEventInfo, WinUiError> {
         Ok(CharacterEventInfo {
@@ -797,7 +384,7 @@ impl WinUiAdapter {
         })
     }
 
-    fn focus_event_info(
+    pub(super) fn focus_event_info(
         object: ObjectId,
         element: &native::UIElement,
         args: Ref<native::RoutedEventArgs>,
@@ -824,138 +411,40 @@ impl WinUiAdapter {
         Ok(FocusEventInfo { state, is_direct })
     }
 
-    fn dispatch_focus_event_info(
-        event: &Rc<RefCell<NativeFocusEventInfoEvent>>,
-        event_queue: &Rc<NativeEventQueue>,
-        object: ObjectId,
-        event_id: EventId,
-        observation: Option<Observation>,
-        value: FocusEventInfo,
-    ) {
-        let event = event.borrow();
-        let queued = event.callback.is_some().then(|| QueuedEvent {
-            object,
-            event: event_id,
-            revision: event.revision,
-            payload: EventPayload::FocusEventInfo(value),
-        });
-        if observation.is_some() || queued.is_some() {
-            event_queue.queue(observation, queued);
-            Self::schedule_event_wake(event_queue);
-        }
+    /// Records a native change Reactor caused through its own write, without a callback.
+    pub(super) fn record(event_queue: &Rc<NativeEventQueue>, observation: Observation) {
+        event_queue.push(NativeEvent::Record(observation));
     }
 
-    fn schedule_event_wake(event_queue: &Rc<NativeEventQueue>) {
-        if event_queue.waker.borrow().is_none() {
-            return;
-        }
-        if event_queue.wake_pending.replace(true) {
-            return;
-        }
-        let event_queue = Rc::clone(event_queue);
-        let queue = match native::DispatcherQueue::GetForCurrentThread() {
-            Ok(queue) => queue,
-            Err(error) => {
-                event_queue.wake_pending.set(false);
-                report_error(error);
-                return;
-            }
-        };
-        let event_queue_for_handler = Rc::clone(&event_queue);
-        let handler = native::DispatcherQueueHandler::new(move || {
-            event_queue_for_handler.wake_pending.set(false);
-            let waker = event_queue_for_handler.waker.borrow().clone();
-            if let Some(waker) = waker {
-                waker();
-            }
-        });
-        match queue.TryEnqueueWithPriority(native::DispatcherQueuePriority::Normal, &handler) {
-            Ok(true) => {}
-            Ok(false) => {
-                event_queue.wake_pending.set(false);
-                report_error(windows_core::Error::new(
-                    native::E_FAIL,
-                    "DispatcherQueue rejected the Reactor event wake",
-                ));
-            }
-            Err(error) => {
-                event_queue.wake_pending.set(false);
-                report_error(error);
-            }
-        }
-    }
-
-    fn set_events(
+    pub(super) fn set_events(
         &mut self,
         object: ObjectId,
         set: &[Event],
         clear: &[EventId],
     ) -> Result<(), WinUiError> {
-        match self.handle(object)? {
+        let context = EventContext {
+            event_queue: &self.event_queue,
+            pending_focus_states: &self.pending_focus_states,
+        };
+        match self
+            .handles
+            .get_mut(&object)
+            .ok_or(WinUiError::MissingObject(object))?
+        {
             Handle::Generated(value) => {
                 return value
-                    .set_events(object, set, clear)
+                    .set_events(object, set, clear, context)
                     .unwrap_or(Err(WinUiError::InvalidObject(object)));
-            }
-            Handle::TextBox(value) => {
-                let mut native_event = value.event.borrow_mut();
-                if clear.contains(&EventId::TextChanged) {
-                    native_event.revision = native_event.revision.wrapping_add(1);
-                    native_event.callback = None;
-                }
-                for event in set {
-                    match (event.id, &event.value) {
-                        (EventId::TextChanged, EventValue::String(callback)) => {
-                            native_event.revision = native_event.revision.wrapping_add(1);
-                            native_event.callback = Some(callback.clone());
-                        }
-                        _ => return Err(WinUiError::InvalidObject(object)),
-                    }
-                }
             }
             Handle::TreeView(value) => {
                 let mut native_event = value.item_invoked.borrow_mut();
                 if clear.contains(&EventId::ItemInvoked) {
-                    native_event.revision = native_event.revision.wrapping_add(1);
-                    native_event.callback = None;
+                    native_event.set(None);
                 }
                 for event in set {
                     match (event.id, &event.value) {
                         (EventId::ItemInvoked, EventValue::String(callback)) => {
-                            native_event.revision = native_event.revision.wrapping_add(1);
-                            native_event.callback = Some(callback.clone());
-                        }
-                        _ => return Err(WinUiError::InvalidEvent(object, event.id)),
-                    }
-                }
-            }
-            Handle::ListView(value) => {
-                for event in clear {
-                    match event {
-                        EventId::SelectionChanged => {
-                            let mut native_event = value.selection_changed.borrow_mut();
-                            native_event.revision = native_event.revision.wrapping_add(1);
-                            native_event.callback = None;
-                        }
-                        EventId::DragItemsCompleted => {
-                            let mut native_event = value.drag_items_completed.borrow_mut();
-                            native_event.revision = native_event.revision.wrapping_add(1);
-                            native_event.callback = None;
-                        }
-                        _ => return Err(WinUiError::InvalidEvent(object, *event)),
-                    }
-                }
-                for event in set {
-                    match (event.id, &event.value) {
-                        (EventId::SelectionChanged, EventValue::SelectionIndex(callback)) => {
-                            let mut native_event = value.selection_changed.borrow_mut();
-                            native_event.revision = native_event.revision.wrapping_add(1);
-                            native_event.callback = Some(callback.clone());
-                        }
-                        (EventId::DragItemsCompleted, EventValue::StringList(callback)) => {
-                            let mut native_event = value.drag_items_completed.borrow_mut();
-                            native_event.revision = native_event.revision.wrapping_add(1);
-                            native_event.callback = Some(callback.clone());
+                            native_event.set(Some(callback.clone()));
                         }
                         _ => return Err(WinUiError::InvalidEvent(object, event.id)),
                     }
@@ -963,23 +452,6 @@ impl WinUiAdapter {
             }
             _ => return Err(WinUiError::InvalidObject(object)),
         }
-        Ok(())
-    }
-
-    fn set_text_box_text(value: &NativeTextBox, text: &str) -> Result<(), WinUiError> {
-        if value.value.Text()? == text {
-            return Ok(());
-        }
-        let selection_start = value.value.SelectionStart()?;
-        let selection_length = value.value.SelectionLength()?;
-        value.value.SetText(text)?;
-        *value.observed_text.borrow_mut() = Rc::from(text);
-        value.set_count.set(value.set_count.get() + 1);
-        let text_length = i32::try_from(text.encode_utf16().count()).unwrap_or(i32::MAX);
-        let selection_start = selection_start.clamp(0, text_length);
-        let selection_length = selection_length.clamp(0, text_length - selection_start);
-        value.value.SetSelectionStart(selection_start)?;
-        value.value.SetSelectionLength(selection_length)?;
         Ok(())
     }
 }

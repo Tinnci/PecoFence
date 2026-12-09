@@ -8,28 +8,53 @@ use windows_core::{
     implement_decl,
 };
 
-#[allow(
-    clippy::missing_transmute_annotations,
+#[expect(
     clippy::upper_case_acronyms,
     non_camel_case_types,
     non_snake_case,
     non_upper_case_globals
 )]
-#[cfg_attr(not(any(test, feature = "test")), allow(dead_code))]
 mod bindings;
 
 mod app;
 mod app_shim;
 mod bootstrap;
+mod local;
 #[allow(
+    clippy::upper_case_acronyms,
     dead_code,
-    non_snake_case,
     non_camel_case_types,
+    non_snake_case,
     non_upper_case_globals
 )]
 mod menu_bindings;
+mod notifyicon;
 mod transient_menu;
 mod winui;
 
 pub use app::*;
 pub use winui::*;
+
+struct PhysicalCoordinates(bindings::DPI_AWARENESS_CONTEXT);
+
+impl PhysicalCoordinates {
+    fn enter() -> windows_core::Result<Self> {
+        let previous = unsafe {
+            bindings::SetThreadDpiAwarenessContext(
+                bindings::DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
+            )
+        };
+        if previous.is_null() {
+            return Err(windows_core::Error::from_thread());
+        }
+        Ok(Self(previous))
+    }
+}
+
+impl Drop for PhysicalCoordinates {
+    fn drop(&mut self) {
+        unsafe {
+            _ = bindings::SetThreadDpiAwarenessContext(self.0);
+        }
+    }
+}

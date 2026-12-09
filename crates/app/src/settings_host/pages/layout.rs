@@ -18,7 +18,8 @@ pub(super) fn layout(
         row(
             "快照名称（可选）",
             buttons(vec![
-                TextBox::new(component.snapshot_name.clone())
+                TextBox::new()
+                    .text(component.snapshot_name.clone())
                     .width(200.0)
                     .placeholder_text(tr("快照名称（可选）"))
                     .automation_name(tr("快照名称（可选）"))

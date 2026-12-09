@@ -14,24 +14,38 @@ pub(super) struct TransientMenuHandle {
 }
 
 struct TransientMenuState {
-    anchor: FrameworkElement,
+    theme: Rc<MenuThemeState>,
     dispatcher: DispatcherQueue,
-    host: Window,
-    host_app_window: AppWindow,
-    host_hwnd: HWND,
+    _source: DesktopWindowXamlSource, // Keep this member above `host` to ensure proper drop order
+    host: windows_window::Window,
     loaded: bool,
     menu: Option<ActiveMenu>,
     pending: Option<(Menu, AppMenuOptions)>,
+    generation: u64,
+}
+
+struct MenuThemeState {
+    anchor: FrameworkElement,
+    applied: Cell<ElementTheme>,
+    refresh_pending: Cell<bool>,
 }
 
 struct ActiveMenu {
     flyout: IFlyoutBase,
     _revokers: Vec<windows_core::EventRevoker>,
+    callback: Rc<RefCell<Callback<Key>>>,
+    live: Rc<Cell<bool>>,
+}
+
+impl Drop for ActiveMenu {
+    fn drop(&mut self) {
+        self.live.set(false);
+    }
 }
 
 impl TransientMenuHost {
     pub(super) fn new(dispatcher: DispatcherQueue) -> windows_core::Result<Self> {
-        let host = Window::new()?;
+        let _coordinates = PhysicalCoordinates::enter()?;
         let root = Grid::new()?;
         let anchor = Grid::new()?;
         let anchor_element = anchor.cast::<IFrameworkElement>()?;
@@ -40,58 +54,62 @@ impl TransientMenuHost {
         anchor_element.SetHorizontalAlignment(HorizontalAlignment::Left)?;
         anchor_element.SetVerticalAlignment(VerticalAlignment::Top)?;
         root.cast::<IPanel>()?.Children()?.Append(&anchor)?;
-        host.SetContent(&root)?;
+        let theme = Rc::new(MenuThemeState {
+            anchor: anchor.cast()?,
+            applied: Cell::new(ElementTheme::Default),
+            refresh_pending: Cell::new(false),
+        });
+        let message_theme = Rc::downgrade(&theme);
+        let message_dispatcher = dispatcher.clone();
+        let host = windows_window::Window::new("TransientMenuHost")
+            .style(WS_POPUP)
+            .ex_style(WS_EX_LAYERED as u32 | WS_EX_TOOLWINDOW as u32 | WS_EX_TOPMOST as u32)
+            .size(HOST_SIZE, HOST_SIZE)
+            .visible(true)
+            .quit_on_close(false)
+            .on_message(move |_, message, _, _| {
+                if matches!(message as i32, WM_SETTINGCHANGE | WM_THEMECHANGED)
+                    && let Some(theme) = message_theme.upgrade()
+                {
+                    theme.schedule(&message_dispatcher).unwrap();
+                }
+                None
+            })
+            .create()?;
 
-        let host_app_window = host.cast::<IWindow2>()?.AppWindow()?;
-        host_app_window.SetIsShownInSwitchers(false)?;
-        let presenter = host_app_window
-            .Presenter()?
-            .cast::<IOverlappedPresenter>()?;
-        presenter.SetBorderAndTitleBar(false, false)?;
-        presenter.SetIsAlwaysOnTop(true)?;
-
-        let mut raw_hwnd = std::ptr::null_mut();
-        let host_hwnd;
+        let hwnd = host.hwnd();
         unsafe {
-            host.cast::<IWindowNative>()?
-                .WindowHandle(&mut raw_hwnd)
-                .ok()?;
-            host_hwnd = raw_hwnd.cast();
-            SetLastError(0);
-            let style = GetWindowLongW(host_hwnd, GWL_EXSTYLE);
-            let error = GetLastError();
-            if style == 0 && error != 0 {
-                return Err(HRESULT::from(windows_core::WIN32_ERROR(error)).into());
-            }
-            SetLastError(0);
-            let previous = SetWindowLongW(host_hwnd, GWL_EXSTYLE, style | WS_EX_LAYERED);
-            let error = GetLastError();
-            if previous == 0 && error != 0 {
-                return Err(HRESULT::from(windows_core::WIN32_ERROR(error)).into());
-            }
-            SetLayeredWindowAttributes(host_hwnd, 0, 0, LWA_ALPHA as u32).ok()?;
+            SetLayeredWindowAttributes(hwnd.cast(), 0, 0, LWA_ALPHA as u32).ok()?;
         }
 
+        let source = DesktopWindowXamlSource::new()?;
+        source.Initialize(WindowId { value: hwnd as u64 })?;
+        source
+            .cast::<IDesktopWindowXamlSource2>()?
+            .SetShouldConstrainPopupsToWorkArea(false)?;
+        source.SetContent(&root)?;
+        source
+            .SiteBridge()?
+            .SetResizePolicy(ContentSizePolicy::ResizeContentToParentWindow)?;
+
         let state = Rc::new(RefCell::new(TransientMenuState {
-            anchor: anchor.cast()?,
+            theme,
             dispatcher,
+            _source: source,
             host,
-            host_app_window,
-            host_hwnd,
             loaded: false,
             menu: None,
             pending: None,
+            generation: 0,
         }));
         let loaded_state = Rc::downgrade(&state);
-        let loaded = anchor_element.Loaded(move |_, _| {
+        let loaded = anchor_element.Loaded(local::handler(move |_, _| {
             let Some(state) = loaded_state.upgrade() else {
                 return;
             };
             state.borrow_mut().loaded = true;
-            if let Err(error) = show_pending(&state) {
-                report_error(error);
-            }
-        })?;
+            show_pending(&state).unwrap();
+        }))?;
 
         Ok(Self {
             state,
@@ -106,19 +124,118 @@ impl TransientMenuHost {
     }
 }
 
+fn system_theme() -> windows_core::Result<ElementTheme> {
+    let mut value = 0u32;
+    let mut size = size_of::<u32>() as u32;
+    let status = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            windows_core::w!("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"),
+            windows_core::w!("SystemUsesLightTheme"),
+            RRF_RT_REG_DWORD as u32,
+            std::ptr::null_mut(),
+            (&mut value as *mut u32).cast(),
+            &mut size,
+        )
+    };
+    theme_preference(status, value)
+}
+
+fn theme_preference(status: i32, value: u32) -> windows_core::Result<ElementTheme> {
+    match status {
+        0 => Ok(if value == 0 {
+            ElementTheme::Dark
+        } else {
+            ElementTheme::Light
+        }),
+        ERROR_FILE_NOT_FOUND | ERROR_PATH_NOT_FOUND => Ok(ElementTheme::Default),
+        _ => Err(windows_core::WIN32_ERROR(status as u32).into()),
+    }
+}
+
+impl MenuThemeState {
+    fn refresh(&self) -> windows_core::Result<()> {
+        let theme = system_theme()?;
+        // Record the in-flight theme before native code can reenter.
+        if self.applied.replace(theme) != theme {
+            self.anchor.SetRequestedTheme(theme)?;
+        }
+        Ok(())
+    }
+
+    fn schedule(self: &Rc<Self>, dispatcher: &DispatcherQueue) -> windows_core::Result<()> {
+        if self.refresh_pending.replace(true) {
+            return Ok(());
+        }
+        let target = Rc::downgrade(self);
+        let refresh = DispatcherQueueHandler::new(local::task(move || {
+            if let Some(theme) = target.upgrade() {
+                // A notification during refresh must be able to enqueue the next refresh.
+                theme.refresh_pending.set(false);
+                theme.refresh().unwrap();
+            }
+        }));
+        // A dispatcher that is shutting down rejects the refresh; no menu will show again.
+        if !dispatcher.TryEnqueueWithPriority(DispatcherQueuePriority::Normal, &refresh)? {
+            self.refresh_pending.set(false);
+        }
+        Ok(())
+    }
+}
+
 impl TransientMenuHandle {
-    pub(super) fn show(
+    pub(super) fn update_callback(&self, callback: &Callback<Key>) {
+        if let Some(state) = self.state.upgrade() {
+            let mut state = state.borrow_mut();
+            if let Some((pending, _)) = &mut state.pending {
+                pending.on_click.clone_from(callback);
+            }
+            if let Some(active) = &state.menu {
+                active.callback.borrow_mut().clone_from(callback);
+            }
+        }
+    }
+
+    pub(super) fn is_open(&self) -> bool {
+        self.state.upgrade().is_some_and(|state| {
+            let state = state.borrow();
+            state.menu.is_some() || state.pending.is_some()
+        })
+    }
+
+    pub(super) fn hide(&self) -> windows_core::Result<()> {
+        let Some(state) = self.state.upgrade() else {
+            return Ok(());
+        };
+        let active = {
+            let mut state = state.borrow_mut();
+            state.generation = state.generation.wrapping_add(1);
+            state.pending = None;
+            state.menu.take()
+        };
+        if let Some(active) = active {
+            let flyout = active.flyout.clone();
+            drop(active);
+            flyout.Hide()?;
+        }
+        Ok(())
+    }
+
+    pub(super) fn show(&self, position: ScreenPoint, menu: Menu) -> windows_core::Result<()> {
+        self.show_with_options(position, menu, AppMenuOptions::default())
+    }
+
+    pub(super) fn show_with_options(
         &self,
         position: ScreenPoint,
         menu: Menu,
         options: AppMenuOptions,
     ) -> windows_core::Result<()> {
-        let mut keys = HashSet::new();
-        validate_menu_items(&menu.items, &mut keys)?;
+        validate_menu_items(&menu.items, &mut HashSet::new());
         let state = self.state.upgrade().ok_or_else(|| {
             windows_core::Error::new(E_FAIL, "the application menu host is unavailable")
         })?;
-        let host = {
+        {
             let mut state = state.borrow_mut();
             if state.pending.is_some() || state.menu.is_some() {
                 return Err(windows_core::Error::new(
@@ -126,103 +243,41 @@ impl TransientMenuHandle {
                     "an application menu is already open",
                 ));
             }
-            position_host_anchor(&state.host_app_window, state.host_hwnd, position)?;
+            position_host(&state.host, position)?;
+            state.generation = state.generation.wrapping_add(1);
             state.pending = Some((menu, options));
-            state.host.clone()
-        };
-
-        if let Err(error) = host.Activate() {
-            let mut state = state.borrow_mut();
-            state.pending = None;
-            _ = state.host_app_window.Hide();
-            return Err(error);
         }
         show_pending(&state)
     }
 }
 
-fn position_host_anchor(
-    host: &AppWindow,
-    host_hwnd: HWND,
-    position: ScreenPoint,
-) -> windows_core::Result<()> {
-    host.MoveAndResize(RectInt32 {
-        x: position.x,
-        y: position.y,
-        width: HOST_SIZE,
-        height: HOST_SIZE,
-    })?;
-
-    // MoveAndResize positions outer bounds. Measure and compensate for the client offset.
-    let mut client_origin = POINT::default();
+fn position_host(host: &windows_window::Window, position: ScreenPoint) -> windows_core::Result<()> {
+    let _coordinates = PhysicalCoordinates::enter()?;
+    let hwnd: HWND = host.hwnd().cast();
     unsafe {
-        ClientToScreen(host_hwnd, &mut client_origin).ok()?;
+        SetWindowPos(
+            hwnd,
+            HWND_TOPMOST,
+            position.x,
+            position.y,
+            HOST_SIZE,
+            HOST_SIZE,
+            SWP_NOACTIVATE as u32,
+        )
+        .ok()
     }
-    host.MoveAndResize(RectInt32 {
-        x: host_coordinate(position.x, client_origin.x)?,
-        y: host_coordinate(position.y, client_origin.y)?,
-        width: HOST_SIZE,
-        height: HOST_SIZE,
-    })
-}
-
-fn host_coordinate(requested: i32, client_origin: i32) -> windows_core::Result<i32> {
-    let requested = i64::from(requested);
-    let client_offset = i64::from(client_origin) - requested;
-    (requested - client_offset)
-        .try_into()
-        .map_err(|_| windows_core::Error::new(E_FAIL, "application menu position is out of range"))
-}
-
-fn validate_menu_items(items: &[MenuItem], keys: &mut HashSet<Key>) -> windows_core::Result<()> {
-    for item in items {
-        let (key, children) = match item {
-            MenuItem::Item { key, .. } | MenuItem::Separator { key } => (key, None),
-            MenuItem::Submenu { key, items, .. } => (key, Some(items.as_slice())),
-        };
-        if !keys.insert(key.clone()) {
-            return Err(windows_core::Error::new(
-                HRESULT(0x80070057u32 as i32),
-                "application menu keys must be unique",
-            ));
-        }
-        if let Some(children) = children {
-            validate_menu_items(children, keys)?;
-        }
-    }
-    Ok(())
 }
 
 impl Drop for TransientMenuHost {
     fn drop(&mut self) {
         let mut state = self.state.borrow_mut();
         if let Some(active) = state.menu.take() {
-            drop(active._revokers);
-            _ = active.flyout.Hide();
+            let flyout = active.flyout.clone();
+            drop(active);
+            _ = flyout.Hide();
         }
         state.pending = None;
-        _ = state.host.Close();
     }
-}
-
-pub(super) fn new_menu_item(
-    label: &str,
-    checked: Option<bool>,
-) -> windows_core::Result<MenuFlyoutItem> {
-    let item = if let Some(checked) = checked {
-        let toggle = menu_bindings::ToggleMenuFlyoutItem::new()?;
-        toggle.SetIsChecked(checked)?;
-        toggle.cast::<MenuFlyoutItem>()?
-    } else {
-        MenuFlyoutItem::new()?
-    };
-    let (label, accelerator) = label.split_once('\t').unwrap_or((label, ""));
-    item.SetText(label)?;
-    if !accelerator.is_empty() {
-        item.cast::<menu_bindings::MenuFlyoutItem>()?
-            .SetKeyboardAcceleratorTextOverride(accelerator)?;
-    }
-    Ok(item)
 }
 
 fn build_menu_items(
@@ -239,12 +294,25 @@ fn build_menu_items(
                 enabled,
                 checked,
             } => {
-                let item = new_menu_item(label, *checked)?;
-                item.cast::<IControl>()?.SetIsEnabled(*enabled)?;
                 let callback = callback.clone();
                 let key = key.clone();
-                revokers.push(item.Click(move |_, _| callback.call(key.clone()))?);
-                item.cast()?
+                if let Some(is_checked) = *checked {
+                    let item = menu_bindings::ToggleMenuFlyoutItem::new()?;
+                    item.SetIsChecked(is_checked)?;
+                    let base: MenuFlyoutItem = item.cast()?;
+                    base.SetText(label)?;
+                    base.cast::<IControl>()?.SetIsEnabled(*enabled)?;
+                    revokers
+                        .push(base.Click(local::handler(move |_, _| callback.call(key.clone())))?);
+                    base.cast()?
+                } else {
+                    let item = MenuFlyoutItem::new()?;
+                    item.SetText(label)?;
+                    item.cast::<IControl>()?.SetIsEnabled(*enabled)?;
+                    revokers
+                        .push(item.Click(local::handler(move |_, _| callback.call(key.clone())))?);
+                    item.cast()?
+                }
             }
             MenuItem::Separator { .. } => MenuFlyoutSeparator::new()?.cast()?,
             MenuItem::Submenu { label, items, .. } => {
@@ -259,8 +327,17 @@ fn build_menu_items(
     Ok(())
 }
 
+fn menu_callback(callback: Rc<RefCell<Callback<Key>>>, live: Rc<Cell<bool>>) -> Callback<Key> {
+    Callback::new(move |key| {
+        if live.get() {
+            let callback = callback.borrow().clone();
+            callback.call(key);
+        }
+    })
+}
+
 fn show_pending(state: &Rc<RefCell<TransientMenuState>>) -> windows_core::Result<()> {
-    let (anchor, host_app_window, dispatcher, host_hwnd, menu, options) = {
+    let (theme, dispatcher, host_hwnd, menu, options, generation) = {
         let mut state = state.borrow_mut();
         if !state.loaded || state.menu.is_some() {
             return Ok(());
@@ -269,104 +346,85 @@ fn show_pending(state: &Rc<RefCell<TransientMenuState>>) -> windows_core::Result
             return Ok(());
         };
         (
-            state.anchor.clone(),
-            state.host_app_window.clone(),
+            Rc::clone(&state.theme),
             state.dispatcher.clone(),
-            state.host_hwnd,
+            state.host.hwnd().cast(),
             menu,
             options,
+            state.generation,
         )
     };
 
     let result = (|| {
+        let requested_theme = match options.theme {
+            WindowTheme::Light => ElementTheme::Light,
+            WindowTheme::Dark => ElementTheme::Dark,
+            WindowTheme::System => system_theme()?,
+        };
+        if theme.applied.replace(requested_theme) != requested_theme {
+            theme.anchor.SetRequestedTheme(requested_theme)?;
+        }
+        let anchor = &theme.anchor;
         // Windows may deny foreground activation under its focus-stealing policy. The flyout can
         // still open, and notification-area callbacks normally carry foreground permission.
         _ = unsafe { SetForegroundWindow(host_hwnd) };
 
         let flyout = MenuFlyout::new()?;
         let flyout_base = flyout.cast::<IFlyoutBase>()?;
-        anchor
-            .cast::<IFrameworkElement>()?
-            .SetRequestedTheme(match options.theme {
-                WindowTheme::System => ElementTheme::Default,
-                WindowTheme::Light => ElementTheme::Light,
-                WindowTheme::Dark => ElementTheme::Dark,
-            })?;
-        flyout_base.SetPlacement(if options.above_anchor {
+        let placement = if options.above_anchor {
             FlyoutPlacementMode::TopEdgeAlignedLeft
         } else {
             FlyoutPlacementMode::BottomEdgeAlignedLeft
-        })?;
+        };
+        flyout_base.SetPlacement(placement)?;
         flyout_base.SetShouldConstrainToRootBounds(false)?;
         flyout_base.SetXamlRoot(&anchor.cast::<IUIElement>()?.XamlRoot()?)?;
 
+        let live = Rc::new(Cell::new(true));
+        let callback = Rc::new(RefCell::new(menu.on_click));
+        let guarded = menu_callback(Rc::clone(&callback), Rc::clone(&live));
         let mut revokers = Vec::new();
-        build_menu_items(&menu.items, &flyout.Items()?, &mut revokers, &menu.on_click)?;
+        build_menu_items(&menu.items, &flyout.Items()?, &mut revokers, &guarded)?;
 
         let closed_state = Rc::downgrade(state);
-        let completion = options.on_closed.clone();
-        let closing_host = host_app_window.clone();
-        revokers.push(flyout_base.Closed(move |_, _| {
+        let closed_live = Rc::clone(&live);
+        let on_closed = options.on_closed;
+        revokers.push(flyout_base.Closed(local::handler(move |_, _| {
+            closed_live.set(false);
+            if let Some(cb) = &on_closed {
+                cb.call(());
+            }
             let Some(state) = closed_state.upgrade() else {
                 return;
             };
             let cleanup_state = Rc::downgrade(&state);
-            let on_closed = completion.clone();
-            let cleanup = DispatcherQueueHandler::new(move || {
+            let cleanup = DispatcherQueueHandler::new(local::task(move || {
                 let Some(state) = cleanup_state.upgrade() else {
                     return;
                 };
                 let mut state = state.borrow_mut();
-                state.menu = None;
-                if let Err(error) = state.host_app_window.Hide() {
-                    drop(state);
-                    report_error(error);
-                    if let Some(callback) = &on_closed {
-                        callback.call(());
-                    }
+                if state.generation != generation {
                     return;
                 }
-                drop(state);
-                if let Some(callback) = &on_closed {
-                    callback.call(());
-                }
-            });
-            match dispatcher.TryEnqueueWithPriority(DispatcherQueuePriority::Normal, &cleanup) {
-                Ok(true) => {}
-                Ok(false) => {
-                    // Shutdown can reject work. Release modal callers without dropping event
-                    // revokers inside their own callback; host teardown owns that cleanup.
-                    _ = closing_host.Hide();
-                    if let Some(callback) = &completion {
-                        callback.call(());
-                    }
-                    report_error(windows_core::Error::new(
-                        E_FAIL,
-                        "dispatcher rejected application menu cleanup",
-                    ));
-                }
-                Err(error) => {
-                    _ = closing_host.Hide();
-                    if let Some(callback) = &completion {
-                        callback.call(());
-                    }
-                    report_error(error);
-                }
-            }
-        })?);
+                state.menu = None;
+            }));
+            // A dispatcher that is shutting down rejects the cleanup and drops the menu itself.
+            dispatcher
+                .TryEnqueueWithPriority(DispatcherQueuePriority::Normal, &cleanup)
+                .unwrap();
+        }))?);
 
         state.borrow_mut().menu = Some(ActiveMenu {
             flyout: flyout_base.clone(),
             _revokers: revokers,
+            callback,
+            live,
         });
-        flyout_base.ShowAt(&anchor)
+        flyout_base.ShowAt(anchor)
     })();
     if result.is_err() {
-        state.borrow_mut().menu = None;
-        _ = host_app_window.Hide();
-        if let Some(callback) = &options.on_closed {
-            callback.call(());
-        }
+        let mut state = state.borrow_mut();
+        state.menu = None;
     }
     result
 }

@@ -407,7 +407,7 @@ impl App {
                 .set_icon_title_font(
                     &font.family,
                     font.size_dip,
-                    pecofence_render::FontWeight(font.weight),
+                    pecofence_render::FontWeight(font.weight.clamp(1, 1000) as u16),
                 )
                 .unwrap_or(false)
         });

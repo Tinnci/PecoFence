@@ -14,7 +14,7 @@ impl Compositor {
     /// let compositor = Compositor::new()?;
     /// # windows_core::Result::Ok(())
     /// ```
-    #[cfg(feature = "system")]
+    #[cfg(all(feature = "system", not(feature = "reactor")))]
     pub fn new() -> Result<Self> {
         Ok(Self(bindings::Compositor::new()?))
     }
@@ -46,7 +46,7 @@ impl Compositor {
     /// let target = compositor.create_desktop_window_target(&window, false)?;
     /// # windows_core::Result::Ok(())
     /// ```
-    #[cfg(feature = "system")]
+    #[cfg(all(feature = "system", not(feature = "reactor")))]
     pub fn create_desktop_window_target(
         &self,
         window: &windows_window::Window,
@@ -61,14 +61,14 @@ impl Compositor {
     /// # Safety
     ///
     /// `hwnd` must be a valid, live window handle owned by the calling thread.
-    #[cfg(feature = "system")]
+    #[cfg(all(feature = "system", not(feature = "reactor")))]
     pub unsafe fn create_desktop_window_target_for_hwnd(
         &self,
         hwnd: *mut core::ffi::c_void,
         is_topmost: bool,
     ) -> Result<DesktopWindowTarget> {
         let interop: bindings::ICompositorDesktopInterop = self.0.cast()?;
-        let target = unsafe { interop.CreateDesktopWindowTarget(hwnd, is_topmost)? };
+        let target = unsafe { interop.CreateDesktopWindowTarget(hwnd.cast(), is_topmost)? };
         Ok(DesktopWindowTarget::new(target))
     }
 
@@ -83,7 +83,7 @@ impl Compositor {
     }
 
     /// Creates a solid-color brush.
-    pub fn create_color_brush(&self, color: Color) -> CompositionColorBrush {
+    pub fn create_color_brush(&self, color: CompositionColor) -> CompositionColorBrush {
         CompositionColorBrush(self.0.CreateColorBrushWithColor(color.0).unwrap())
     }
 
@@ -111,11 +111,14 @@ impl Compositor {
         CompositionEllipseGeometry(compositor.CreateEllipseGeometry().unwrap())
     }
 
+    /// Creates a rounded rectangle geometry.
+    pub fn create_rounded_rectangle_geometry(&self) -> CompositionRoundedRectangleGeometry {
+        let compositor: bindings::ICompositor5 = self.0.cast().unwrap();
+        CompositionRoundedRectangleGeometry(compositor.CreateRoundedRectangleGeometry().unwrap())
+    }
+
     /// Creates a sprite shape that fills the given geometry with a brush.
-    pub fn create_sprite_shape(
-        &self,
-        geometry: &CompositionEllipseGeometry,
-    ) -> CompositionSpriteShape {
+    pub fn create_sprite_shape(&self, geometry: &impl Geometry) -> CompositionSpriteShape {
         let compositor: bindings::ICompositor5 = self.0.cast().unwrap();
         CompositionSpriteShape(
             compositor
@@ -175,19 +178,35 @@ impl Compositor {
     }
 
     /// Creates a composition graphics device backed by a Direct2D or DXGI device.
-    #[cfg(feature = "system")]
+    ///
+    /// Convert the device from any bindings with `.into()`, such as `d2d_device.into()`.
     pub fn create_graphics_device(
         &self,
-        rendering_device: &impl Interface,
+        rendering_device: &windows_core::IUnknown,
     ) -> Result<CompositionGraphicsDevice> {
+        #[cfg(all(feature = "system", not(feature = "reactor")))]
         let interop: bindings::ICompositorInterop = self.0.cast()?;
-        let device: windows_core::IUnknown = rendering_device.cast()?;
-        let graphics = unsafe { interop.CreateGraphicsDevice(&device)? };
+        #[cfg(feature = "reactor")]
+        let interop: bindings::IMicrosoftCompositorInterop = self.0.cast()?;
+        #[cfg(all(feature = "system", not(feature = "reactor")))]
+        let graphics = unsafe { interop.CreateGraphicsDevice(rendering_device)? };
+        #[cfg(feature = "reactor")]
+        let graphics = unsafe {
+            let mut graphics = core::ptr::null_mut();
+            interop
+                .CreateGraphicsDevice(rendering_device, &mut graphics)
+                .ok()?;
+            if graphics.is_null() {
+                return Err(windows_core::Error::from_hresult(
+                    windows_core::imp::E_POINTER,
+                ));
+            }
+            windows_core::IUnknown::from_raw(graphics)
+        };
         Ok(CompositionGraphicsDevice(graphics.cast()?))
     }
 
     /// Creates a brush that paints a visual with a composition drawing surface.
-    #[cfg(feature = "system")]
     pub fn create_surface_brush(
         &self,
         surface: &CompositionDrawingSurface,

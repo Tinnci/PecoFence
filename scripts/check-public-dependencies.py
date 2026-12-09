@@ -17,9 +17,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 REGISTRY = "registry+https://github.com/rust-lang/crates.io-index"
 WINDOWS_RS_URL = "https://github.com/microsoft/windows-rs"
-WINDOWS_RS_REV = "2672e615d9cc0771448a781f3b2fe34e7fd08c6a"
+WINDOWS_RS_REV = "0ac578e045b59c383da5a27d6e28a3332ba9cb5c"
 WINDOWS_RS_SOURCE = f"git+{WINDOWS_RS_URL}?rev={WINDOWS_RS_REV}#{WINDOWS_RS_REV}"
-WINDOWS_REACTOR_VERSION = "0.100.0"
+WINDOWS_REACTOR_VERSION = "0.101.0"
 WINDOWS_REACTOR_PATH = "vendor/windows-reactor"
 WINDOWS_REACTOR_DEPENDENCY = {
     "version": f"={WINDOWS_REACTOR_VERSION}",
@@ -28,17 +28,18 @@ WINDOWS_REACTOR_DEPENDENCY = {
 # Explicit permitted SDK package names and versions: this is not a `windows-*`
 # prefix allowlist. Keep it to the packages in PecoFence's resolved SDK graph.
 WINDOWS_RS_PACKAGES = {
-    "windows-collections": "0.100.0",
-    "windows-core": "0.100.0",
-    "windows-future": "0.100.0",
-    "windows-implement": "0.100.0",
-    "windows-interface": "0.100.0",
-    "windows-link": "0.100.0",
-    "windows-reference": "0.100.0",
-    "windows-result": "0.100.0",
-    "windows-strings": "0.100.0",
-    "windows-threading": "0.100.0",
-    "windows-time": "0.100.0",
+    "windows-collections": "0.101.0",
+    "windows-core": "0.101.0",
+    "windows-future": "0.101.0",
+    "windows-implement": "0.101.0",
+    "windows-interface": "0.101.0",
+    "windows-link": "0.101.0",
+    "windows-reference": "0.101.0",
+    "windows-result": "0.101.0",
+    "windows-strings": "0.101.0",
+    "windows-threading": "0.101.0",
+    "windows-time": "0.101.0",
+    "windows-window": "0.101.0",
 }
 PRIVATE_BUILD_MARKERS = ("PRIVATE_REPO_TOKEN", "SPM_READ_TOKEN", "github.com/Tinnci/spm")
 

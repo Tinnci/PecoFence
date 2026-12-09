@@ -6,13 +6,14 @@
 use crate::commands::DesktopCmd;
 
 use crate::commands::{Command, CommandQueue};
+use crate::reactor_host::ReactorBridge;
 use pecofence_platform::HWND;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use windows_reactor::{
-    AppContext, Border, Button, Component, ComponentContext, ContentDialog, ContentDialogExt, Grid,
-    GridLength, LocalSender, StackPanel, TextBlock, TextBox, TitleBar, View, ViewContext,
-    WindowConstraints, WindowHandle, WindowTheme, WindowVisuals, keyed,
+    Border, Button, Component, ComponentContext, ContentDialog, ContentDialogExt, Grid, GridLength,
+    LocalSender, StackPanel, TextBlock, TextBox, TitleBar, View, ViewContext, WindowConstraints,
+    WindowHandle, WindowTheme, WindowVisuals, keyed,
 };
 
 /// Fixed spike layout, in DIPs: title row, navigation column, detail column.
@@ -27,7 +28,7 @@ pub struct SpikeShared {
 }
 
 #[derive(Clone)]
-struct Input {
+pub(crate) struct Input {
     shared: Rc<SpikeShared>,
     queue: CommandQueue,
     dark: bool,
@@ -50,7 +51,7 @@ pub enum Message {
 }
 
 pub fn open(
-    context: &AppContext,
+    context: &ReactorBridge,
     queue: CommandQueue,
     dark: bool,
 ) -> windows_core::Result<Rc<SpikeShared>> {
@@ -59,7 +60,7 @@ pub fn open(
         sender: RefCell::new(None),
         typed: RefCell::new(String::new()),
     });
-    context.open_component_window::<Spike>(Input {
+    context.open_spike(Input {
         shared: Rc::clone(&shared),
         queue,
         dark,
@@ -75,7 +76,7 @@ impl SpikeShared {
     }
 }
 
-struct Spike {
+pub(crate) struct Spike {
     input: Input,
     page: &'static str,
     dialog: bool,
@@ -153,7 +154,8 @@ impl Component for Spike {
             ),
             keyed(
                 "commit",
-                TextBox::new("")
+                TextBox::new()
+                    .text("")
                     .placeholder_text("Type a commitment")
                     .on_text_changed(context.callback(Message::Typed)),
             ),

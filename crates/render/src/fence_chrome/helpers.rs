@@ -6,10 +6,10 @@ use crate::bitmaps::BitmapCache;
 use crate::theme::{Theme, lerp, with_alpha};
 use pecofence_plugin_api::design;
 use windows_canvas::{
-    Brush, ColorF, DrawingSession, GradientStop, Matrix3x2, ParagraphAlignment, Rect, RoundedRect,
-    TextAlignment, TextFormat, Vector2, WordWrapping,
+    Brush, ColorF, DrawingSession, GradientStop, Matrix3x2, Rect, RoundedRect, Vector2,
 };
 use windows_core::Result;
+use windows_text::{ParagraphAlignment, TextAlignment, TextFormat, WordWrapping};
 
 pub(super) fn draw_header_glass(
     session: &DrawingSession<'_>,
@@ -399,7 +399,7 @@ pub(super) fn draw_item_icon(
     } else if failed {
         // No icon obtainable (broken shortcut, missing handler): a generic document glyph
         // from Segoe Fluent Icons instead of a permanent grey tile.
-        let glyph_format = TextFormat::new(crate::theme::FONT_ICONS, size * 0.72)?
+        let glyph_format = TextFormat::new(crate::theme::FONT_ICONS, size * 0.72)
             .with_alignment(TextAlignment::Center)
             .with_paragraph_alignment(ParagraphAlignment::Center)
             .with_word_wrapping(WordWrapping::NoWrap);

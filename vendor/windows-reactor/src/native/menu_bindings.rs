@@ -337,7 +337,7 @@ impl ToggleMenuFlyoutItem {
                 core::ptr::null_mut(),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         })
     }
     fn IToggleMenuFlyoutItemFactory<

@@ -8,8 +8,9 @@ use crate::bitmaps::BitmapCache;
 use crate::panel::Clip;
 use crate::theme::{Theme, with_alpha};
 use pecofence_plugin_api::{RectDip, file_geometry::FileItemGeometry};
-use windows_canvas::{ColorF, DrawingSession, Rect, RoundedRect, TextFormat};
+use windows_canvas::{ColorF, DrawingSession, Rect, RoundedRect};
 use windows_core::Result;
+use windows_text::TextFormat;
 
 impl FenceChrome {
     /// Draws the List / Details rows into a content surface of `width` x `height` DIPs. The

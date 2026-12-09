@@ -4,7 +4,8 @@ use super::*;
 use crate::{BitmapCache, Theme};
 use std::cell::RefCell;
 use std::rc::Rc;
-use windows_canvas::{ColorF, Rect, TextLayout};
+use windows_canvas::{ColorF, Rect};
+use windows_text::TextLayout;
 
 #[test]
 fn contrast_chrome_bypasses_sampled_material_even_with_user_tint_and_low_opacity() {
@@ -104,19 +105,15 @@ fn title_tab_and_count_fonts_share_text_scale_and_height_returns_to_baseline() {
         chrome.set_text_scale(factor).unwrap();
         let typography = chrome.typography.borrow();
         for size in 0..3 {
-            let single = TextLayout::new("文件 Archives", &typography.titles[size], 1000.0, 100.0)
-                .unwrap()
-                .metrics();
-            let tab = TextLayout::new("文件 Archives", &typography.tabs[size], 1000.0, 100.0)
-                .unwrap()
-                .metrics();
+            let single =
+                TextLayout::new("文件 Archives", &typography.titles[size], 1000.0, 100.0).metrics();
+            let tab =
+                TextLayout::new("文件 Archives", &typography.tabs[size], 1000.0, 100.0).metrics();
             assert_eq!(single.height, tab.height);
             assert!((single.width - tab.width).abs() < 0.001);
             assert!(typography.title_height >= single.height.ceil() + 12.0);
         }
-        let count = TextLayout::new("12 items", &typography.count, 1000.0, 100.0)
-            .unwrap()
-            .metrics();
+        let count = TextLayout::new("12 items", &typography.count, 1000.0, 100.0).metrics();
         assert!(typography.title_height > count.height);
         if factor == 1.0 {
             assert_eq!(typography.title_height, 36.0);
@@ -141,7 +138,6 @@ fn typography_scales_all_roles_and_reports_their_actual_line_heights() {
             (&typography.empty, typography.empty_line_h),
         ] {
             let measured = TextLayout::new("Ag", format, 10_000.0, 10_000.0)
-                .unwrap()
                 .metrics()
                 .height
                 .ceil();
@@ -166,12 +162,9 @@ fn stacked_and_standalone_titles_have_identical_metrics() {
     let mut widths = Vec::new();
     for size in 0..=2 {
         for caption in ["文件与文档", "Folder pictures", "资料 Archives 2026"] {
-            let single = TextLayout::new(caption, &chrome.title_format(size), 1000.0, 100.0)
-                .unwrap()
-                .metrics();
-            let tab = TextLayout::new(caption, &chrome.tab_format(size), 1000.0, 100.0)
-                .unwrap()
-                .metrics();
+            let single =
+                TextLayout::new(caption, &chrome.title_format(size), 1000.0, 100.0).metrics();
+            let tab = TextLayout::new(caption, &chrome.tab_format(size), 1000.0, 100.0).metrics();
             assert!((single.width - tab.width).abs() < 0.001);
             assert!((single.height - tab.height).abs() < 0.001);
             for width in [0.0, 2.0, 8.0, 20.0, 80.0] {

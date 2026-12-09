@@ -79,6 +79,13 @@ impl Visual {
         self.0.clone().into()
     }
 
+    /// Returns the opaque visual value accepted by a Reactor composition host.
+    #[cfg(feature = "reactor")]
+    pub fn host_visual(&self) -> windows_core::IUnknown {
+        let inspectable: windows_core::IInspectable = self.0.clone().into();
+        inspectable.into()
+    }
+
     /// Sets the visual's scale factor about its [center point](Self::set_center_point).
     pub fn set_scale(&self, scale: Vector3) {
         self.0.SetScale(scale).unwrap();

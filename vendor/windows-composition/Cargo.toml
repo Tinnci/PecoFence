@@ -1,6 +1,6 @@
 [package]
 name = "windows-composition"
-version = "0.100.0"
+version = "0.101.0"
 edition = "2024"
 rust-version = "1.95"
 license = "MIT OR Apache-2.0"
@@ -15,15 +15,14 @@ system = ["dep:windows-window"]
 reactor = []
 
 [dependencies]
-windows-core = "0.100"
-windows-collections = "0.100"
-windows-numerics = "0.100"
-windows-time = "0.100"
+windows-core = "0.101"
+windows-collections = "0.101"
+windows-numerics = "0.101"
+windows-time = "0.101"
 
 [dependencies.windows-window]
-version = "0.100"
+version = "0.101"
 optional = true
-
 
 [package.metadata.docs.rs]
 default-target = "x86_64-pc-windows-msvc"

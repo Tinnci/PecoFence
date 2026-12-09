@@ -1,6 +1,6 @@
 //! Label fitting: Explorer-style two-line labels with an ellipsis.
 
-use windows_canvas::{TextFormat, TextLayout};
+use windows_text::{TextFormat, TextLayout};
 
 /// Shortens `text` until it fits in `max_lines` lines of `width` DIPs with `format`.
 pub fn fit_lines(text: &str, format: &TextFormat, width: f32, max_lines: u32) -> String {
@@ -18,10 +18,8 @@ pub fn fit_lines_counted(
     // Line count of `s` when it fits within `max_lines`, None when it does not (or 1 when
     // DirectWrite refuses the layout: the text is drawn as-is then).
     let lines = |s: &str| -> Option<u32> {
-        match TextLayout::new(s, format, width, 10_000.0) {
-            Ok(l) => Some(l.metrics().line_count).filter(|n| *n <= max_lines),
-            Err(_) => Some(1),
-        }
+        let l = TextLayout::new(s, format, width, 10_000.0);
+        Some(l.metrics().line_count).filter(|n| *n <= max_lines)
     };
     if let Some(n) = lines(text) {
         return (text.to_string(), n.max(1));
@@ -54,8 +52,9 @@ pub fn fit_lines_counted(
 pub fn fit_width(text: &str, format: &TextFormat, max_width: f32) -> String {
     let fits = |s: &str| -> bool {
         TextLayout::new(s, format, 10_000.0, 10_000.0)
-            .map(|l| l.metrics().width_including_trailing_whitespace <= max_width)
-            .unwrap_or(true)
+            .metrics()
+            .width_including_trailing_whitespace
+            <= max_width
     };
     if fits(text) {
         return text.to_string();
@@ -85,6 +84,6 @@ pub fn fit_width(text: &str, format: &TextFormat, max_width: f32) -> String {
 /// Advance width of a single line of `text` in `format`, in DIPs.
 pub fn measure_width(text: &str, format: &TextFormat) -> f32 {
     TextLayout::new(text, format, 10_000.0, 10_000.0)
-        .map(|l| l.metrics().width_including_trailing_whitespace)
-        .unwrap_or(0.0)
+        .metrics()
+        .width_including_trailing_whitespace
 }

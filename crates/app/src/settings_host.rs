@@ -16,8 +16,6 @@ use projection::{action_confirmation_text, apply_command, confirmation_label, pa
 
 use crate::commands::{Command, CommandQueue};
 use crate::settings_ui::{ContentOptions, SettingsView};
-#[cfg(test)]
-use pecofence_core::rules::Rule;
 use pecofence_core::rules::Target;
 use pecofence_core::settings_protocol::{
     Action, ContainerChange, ContentChange, DocumentStamp, Receipt, Request, RuleChange,
@@ -32,10 +30,10 @@ use std::rc::Rc;
 use uuid::Uuid;
 use windows_core::Result;
 use windows_reactor::{
-    AppContext, Component, ComponentContext, ContentDialog, ContentDialogExt, ContentDialogResult,
-    Grid, GridLength, Icon, LocalSender, NavigationView, NavigationViewBackButtonVisible,
-    NavigationViewDisplayMode, NavigationViewItem, NavigationViewPaneDisplayMode, TitleBar, View,
-    ViewContext, WindowBackdrop, WindowConstraints, WindowHandle, WindowPlacement, WindowTheme,
+    Component, ComponentContext, ContentDialog, ContentDialogExt, ContentDialogResult, Grid,
+    GridLength, Icon, LocalSender, NavigationView, NavigationViewBackButtonVisible,
+    NavigationViewDisplayMode, NavigationViewItem, NavigationViewPaneDisplayMode, SystemBackdrop,
+    TitleBar, View, ViewContext, WindowConstraints, WindowHandle, WindowPlacement, WindowTheme,
     WindowVisuals, keyed,
 };
 
@@ -51,7 +49,7 @@ fn set_selected<T: PartialEq>(selection: &mut Vec<T>, item: T, checked: bool) {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-struct ContentKey {
+pub(crate) struct ContentKey {
     content: ContentId,
     container: ContainerId,
 }
@@ -124,11 +122,9 @@ struct HostShared {
     hwnd: Cell<Option<HWND>>,
     sender: RefCell<Option<LocalSender<Message>>>,
     deferred: RefCell<VecDeque<Message>>,
-    #[cfg(test)]
-    navigation_mode: Cell<NavigationViewDisplayMode>,
 }
 
-struct ComponentInput {
+pub(crate) struct ComponentInput {
     activation: Uuid,
     shared: Rc<HostShared>,
     mode: ThemeMode,
@@ -155,7 +151,7 @@ impl PartialEq for ComponentInput {
 }
 
 #[derive(Clone)]
-enum Message {
+pub(crate) enum Message {
     HostUpdate(Uuid, Box<SettingsView>),
     HostDecision(Receipt),
     HostNotice(String, bool),
@@ -168,8 +164,6 @@ enum Message {
     WindowPlacement(WindowPlacement),
     Activate,
     Close,
-    #[cfg(test)]
-    Navigate(Page),
     SelectPage(Option<Rc<str>>),
     TogglePane,
     PaneOpenChanged(bool),
@@ -222,13 +216,11 @@ enum Message {
     MonitorSecond(Option<usize>),
     AskAction(Action),
     DialogClosed(Uuid, ContentDialogResult),
-    #[cfg(test)]
-    CancelAction,
     RunAction(Action),
 }
 
 #[derive(Clone, Copy)]
-enum ContainerField {
+pub(crate) enum ContainerField {
     AutoHeight,
     Locked,
     ExcludeFromQuickHide,
@@ -245,7 +237,7 @@ pub struct SettingsHost {
 
 impl SettingsHost {
     pub fn open(
-        context: &AppContext,
+        context: &crate::reactor_host::ReactorBridge,
         mode: ThemeMode,
         liquid_glass: bool,
         queue: CommandQueue,
@@ -257,10 +249,8 @@ impl SettingsHost {
             hwnd: Cell::new(None),
             sender: RefCell::new(None),
             deferred: RefCell::new(VecDeque::new()),
-            #[cfg(test)]
-            navigation_mode: Cell::new(NavigationViewDisplayMode::Expanded),
         });
-        context.open_component_window::<SettingsComponent>(ComponentInput {
+        context.open_settings(ComponentInput {
             activation: source,
             shared: Rc::clone(&shared),
             mode,
@@ -384,7 +374,7 @@ struct Confirmation {
     command: SettingsCommand,
 }
 
-struct SettingsComponent {
+pub(crate) struct SettingsComponent {
     source: Uuid,
     shared: Rc<HostShared>,
     queue: CommandQueue,
@@ -452,9 +442,9 @@ impl Component for SettingsComponent {
                     max_height: None,
                 })
                 .backdrop(if self.liquid_glass {
-                    WindowBackdrop::Acrylic
+                    SystemBackdrop::Acrylic
                 } else {
-                    WindowBackdrop::Mica
+                    SystemBackdrop::Mica
                 })
                 .theme(match self.mode {
                     ThemeMode::Light => WindowTheme::Light,
@@ -621,6 +611,9 @@ impl SettingsComponent {
             )
         };
         NavigationView::new()
+            .automation_id("SettingsNavView")
+            .horizontal_alignment(windows_reactor::HorizontalAlignment::Stretch)
+            .vertical_alignment(windows_reactor::VerticalAlignment::Stretch)
             .pane_display_mode(self.pane_display_mode())
             // The only hamburger lives in the native title bar.
             .is_pane_toggle_button_visible(false)
@@ -655,20 +648,31 @@ impl SettingsComponent {
                                     .spacing(10.0)
                                     .keyed_children(header),
                             ),
-                        windows_reactor::ScrollViewer::new().grid_row(1).content(
-                            windows_reactor::Border::new()
-                                .padding(windows_reactor::Thickness {
-                                    left: 24.0,
-                                    top: 4.0,
-                                    right: 24.0,
-                                    bottom: 24.0,
-                                })
-                                .content(
-                                    windows_reactor::StackPanel::new()
-                                        .spacing(14.0)
-                                        .keyed_children(body),
-                                ),
-                        ),
+                        windows_reactor::ScrollViewer::new()
+                            .automation_id("SettingsContentScrollViewer")
+                            .grid_row(1)
+                            .horizontal_alignment(windows_reactor::HorizontalAlignment::Stretch)
+                            .vertical_alignment(windows_reactor::VerticalAlignment::Stretch)
+                            .vertical_scroll_bar_visibility(
+                                windows_reactor::ScrollBarVisibility::Auto,
+                            )
+                            .horizontal_scroll_bar_visibility(
+                                windows_reactor::ScrollBarVisibility::Disabled,
+                            )
+                            .content(
+                                windows_reactor::Border::new()
+                                    .padding(windows_reactor::Thickness {
+                                        left: 24.0,
+                                        top: 4.0,
+                                        right: 24.0,
+                                        bottom: 24.0,
+                                    })
+                                    .content(
+                                        windows_reactor::StackPanel::new()
+                                            .spacing(14.0)
+                                            .keyed_children(body),
+                                    ),
+                            ),
                     )),
             )
             .into()

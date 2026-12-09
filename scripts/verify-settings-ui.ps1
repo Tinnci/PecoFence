@@ -3,10 +3,14 @@
     Automated Windows UI Automation verification for the PecoFence Settings window.
 .DESCRIPTION
     Opens the live PecoFence Settings window via WM_APP_SHELL_COMMAND (OpenSettings),
-    measures the WinUI 3 NavigationView PaneRoot, MenuItemsScrollViewer, and content
-    ScrollViewer geometry across INITIAL -> COLLAPSE -> EXPAND states, asserts layout
-    invariants (catching both the 280px blank-gap bug and the 48px MenuItemsScrollViewer
-    initial-mount desync bug), and closes the Settings window cleanly.
+    measures the WinUI 3 NavigationView PaneRoot, MenuItemsScrollViewer, and
+    SettingsContentScrollViewer geometry across:
+      1. INITIAL (wide expanded mount)
+      2. AFTER_CLICK_1 (collapsed via hamburger -> LeftCompact)
+      3. AFTER_CLICK_2 (re-expanded via hamburger -> Left)
+      4. All 6 navigation pages (layout integrity & non-collapsed content viewport)
+      5. Close + fresh reopen (REOPEN_INITIAL)
+    Exits non-zero on any layout desync or blank-gap regression.
 #>
 param(
     [int]$OpenWaitMs = 1500,
@@ -38,11 +42,9 @@ if ($ctrl -eq [IntPtr]::Zero) {
 [uint32]$pecoPid = 0
 [PecoWin32]::GetWindowThreadProcessId($ctrl, [ref]$pecoPid) | Out-Null
 
-# Open Settings via WM_APP_SHELL_COMMAND (0x800F), OpenSettings = 3
-[PecoWin32]::PostMessage($ctrl, 0x800F, [IntPtr]3, [IntPtr]::Zero) | Out-Null
-Start-Sleep -Milliseconds $OpenWaitMs
-
-function Find-SettingsWindow([uint32]$targetPid) {
+function Open-SettingsWindow([IntPtr]$controlHwnd, [uint32]$targetPid, [int]$waitMs) {
+    [PecoWin32]::PostMessage($controlHwnd, 0x800F, [IntPtr]3, [IntPtr]::Zero) | Out-Null
+    Start-Sleep -Milliseconds $waitMs
     $root = [System.Windows.Automation.AutomationElement]::RootElement
     $cond = New-Object System.Windows.Automation.PropertyCondition(
         [System.Windows.Automation.AutomationElement]::ProcessIdProperty,
@@ -55,6 +57,15 @@ function Find-SettingsWindow([uint32]$targetPid) {
         }
     }
     return $null
+}
+
+function Close-SettingsWindow($sw) {
+    if ($null -ne $sw) {
+        try {
+            $wp = $sw.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern)
+            $wp.Close()
+        } catch {}
+    }
 }
 
 function Measure-Layout($sw) {
@@ -72,12 +83,13 @@ function Measure-Layout($sw) {
         $r = $el.Current.BoundingRectangle
         if ($r.Width -le 0 -and $r.Height -le 0) { continue }
         switch ($aid) {
-            "PaneRoot"              { $paneRoot = $r }
-            "MenuItemsScrollViewer" { $menuScroll = $r }
-            "MenuItemsHost"         { $menuHost = $r }
-            "PaneTitleTextBlock"    { $paneTitle = $el.Current.Name }
+            "PaneRoot"                    { $paneRoot = $r }
+            "MenuItemsScrollViewer"       { $menuScroll = $r }
+            "MenuItemsHost"               { $menuHost = $r }
+            "PaneTitleTextBlock"          { $paneTitle = $el.Current.Name }
+            "SettingsContentScrollViewer" { $contentScroll = $r }
             "" {
-                if ($cls -eq "ScrollViewer" -and $r.Width -gt 400) {
+                if ($null -eq $contentScroll -and $cls -eq "ScrollViewer" -and $r.Width -gt 400) {
                     $contentScroll = $r
                 }
             }
@@ -97,18 +109,18 @@ function Measure-Layout($sw) {
 }
 
 function Assert-Expanded($m, $label) {
-    if ($m.PaneRootW -lt 240 -or $m.MenuScrollW -lt 240 -or $m.ContentRelX -lt 260) {
+    if ($m.PaneRootW -lt 240 -or $m.MenuScrollW -lt 240 -or $m.ContentRelX -lt 260 -or $m.ContentW -lt 400) {
         throw "[$label] Expected EXPANDED pane (~280px) with matching MenuItemsScrollViewer, got: $($m | ConvertTo-Json -Compress)"
     }
 }
 
 function Assert-Collapsed($m, $label) {
-    if ($m.PaneRootW -gt 64 -or $m.MenuScrollW -gt 64 -or $m.ContentRelX -gt 72) {
+    if ($m.PaneRootW -gt 64 -or $m.MenuScrollW -gt 64 -or $m.ContentRelX -gt 72 -or $m.ContentW -lt 600) {
         throw "[$label] Expected COLLAPSED pane (~48px) with no blank gap, got: $($m | ConvertTo-Json -Compress)"
     }
 }
 
-$sw = Find-SettingsWindow $pecoPid
+$sw = Open-SettingsWindow $ctrl $pecoPid $OpenWaitMs
 if ($null -eq $sw) { throw "Settings window did not appear within ${OpenWaitMs}ms." }
 
 try {
@@ -136,13 +148,45 @@ try {
     Write-Output "AFTER_CLICK_2: $($m2 | ConvertTo-Json -Compress)"
     Assert-Expanded $m2 "AFTER_CLICK_2"
 
-    Write-Output "PASS: Settings NavigationView layout verified across INITIAL -> COLLAPSED -> EXPANDED."
+    # Walk through all NavigationViewItem entries and verify content layout on every page
+    $itemCond = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::ClassNameProperty,
+        "NavigationViewItem"
+    )
+    $navItems = $sw.FindAll([System.Windows.Automation.TreeScope]::Descendants, $itemCond)
+    $pageIdx = 0
+    foreach ($ni in $navItems) {
+        $pageIdx++
+        try {
+            $sel = $ni.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern)
+            $sel.Select()
+        } catch {
+            try {
+                $niInv = $ni.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
+                $niInv.Invoke()
+            } catch {}
+        }
+        Start-Sleep -Milliseconds 250
+        $mp = Measure-Layout $sw
+        Assert-Expanded $mp "PAGE_$pageIdx"
+    }
+    Write-Output "PAGES_CHECKED: $pageIdx (all expanded & content ScrollViewer aligned)"
+
+    # Close and reopen to verify fresh mount stability
+    Close-SettingsWindow $sw
+    $sw = $null
+    Start-Sleep -Milliseconds 600
+
+    $sw = Open-SettingsWindow $ctrl $pecoPid $OpenWaitMs
+    if ($null -eq $sw) { throw "Settings window did not reopen within ${OpenWaitMs}ms." }
+    $m3 = Measure-Layout $sw
+    Write-Output "REOPEN_INIT:   $($m3 | ConvertTo-Json -Compress)"
+    Assert-Expanded $m3 "REOPEN_INIT"
+
+    Write-Output "PASS: Settings NavigationView layout verified across INITIAL -> COLLAPSED -> EXPANDED -> ALL PAGES -> REOPEN."
 }
 finally {
-    if (-not $KeepOpen -and $null -ne $sw) {
-        try {
-            $wp = $sw.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern)
-            $wp.Close()
-        } catch {}
+    if (-not $KeepOpen) {
+        Close-SettingsWindow $sw
     }
 }

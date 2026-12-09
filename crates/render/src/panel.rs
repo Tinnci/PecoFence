@@ -1,15 +1,14 @@
 //! A sprite visual backed by a Direct2D drawing surface, sized in physical pixels and drawn
 //! in device-independent pixels.
 
+use crate::gpu_bindings::ID2D1DeviceContext;
 use crate::stack::RenderStack;
 use std::{
     cell::RefCell,
     rc::Rc,
     sync::atomic::{AtomicU64, Ordering},
 };
-use windows_canvas::{
-    DrawingSession, ID2D1DeviceContext, Matrix3x2, Rect, check_device_lost, is_device_lost,
-};
+use windows_canvas::{DrawingSession, Matrix3x2, Rect, check_device_lost, is_device_lost};
 use windows_composition::{
     CompositionDrawingSurface, CompositionGraphicsDevice, Compositor, SpriteVisual,
 };

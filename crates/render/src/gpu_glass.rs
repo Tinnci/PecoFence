@@ -746,7 +746,8 @@ impl GpuGlass {
         if rect.width() <= 0.0 || rect.height() <= 0.0 || opacity <= 0.0 {
             return Ok(true);
         }
-        let context: b::ID2D1DeviceContext = session.raw().cast()?;
+        let context: b::ID2D1DeviceContext =
+            session.as_interface::<b::ID2D1DeviceContext>().clone();
         let source = parent.surface.clone();
         if let std::collections::hash_map::Entry::Vacant(entry) = self.controls.entry(key) {
             let effects = new_effects(&context, &mut self.shader)?;
@@ -813,7 +814,8 @@ impl GpuGlass {
         hover: f32,
         surface: Surface,
     ) -> Result<()> {
-        let context: b::ID2D1DeviceContext = session.raw().cast()?;
+        let context: b::ID2D1DeviceContext =
+            session.as_interface::<b::ID2D1DeviceContext>().clone();
         let source = cache.get(&context, sources)?;
         if self
             .effects

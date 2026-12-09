@@ -2,10 +2,10 @@ use super::types::tab_text_padding;
 use crate::theme::{FONT_SMALL, FONT_TEXT, Theme};
 use pecofence_plugin_api::design;
 use std::cell::RefCell;
-use windows_canvas::{
+use windows_core::Result;
+use windows_text::{
     FontWeight, ParagraphAlignment, TextAlignment, TextFormat, TextLayout, WordWrapping,
 };
-use windows_core::Result;
 
 /// Icon-label font: the desktop icon-title font (injected from host system parameters)
 /// with its measured line height, so the cell grid grows with the text like the desktop's does.
@@ -44,47 +44,48 @@ pub(super) struct FenceTypography {
 
 impl FenceTypography {
     fn new(scale: f32) -> Result<Self> {
-        let row = TextFormat::new(FONT_SMALL, design::CAPTION * scale)?
+        let row = TextFormat::new(FONT_SMALL, design::CAPTION * scale)
             .with_alignment(TextAlignment::Leading)
             .with_paragraph_alignment(ParagraphAlignment::Center)
             .with_word_wrapping(WordWrapping::NoWrap);
-        let row_right = TextFormat::new(FONT_SMALL, design::CAPTION * scale)?
+        let row_right = TextFormat::new(FONT_SMALL, design::CAPTION * scale)
             .with_alignment(TextAlignment::Trailing)
             .with_paragraph_alignment(ParagraphAlignment::Center)
             .with_word_wrapping(WordWrapping::NoWrap);
-        let group = TextFormat::with_weight(FONT_SMALL, design::CAPTION * scale, FontWeight(600))?
+        let group = TextFormat::new(FONT_SMALL, design::CAPTION * scale)
+            .with_weight(FontWeight(600))
             .with_alignment(TextAlignment::Leading)
             .with_paragraph_alignment(ParagraphAlignment::Center)
             .with_word_wrapping(WordWrapping::NoWrap);
-        let empty = TextFormat::new(FONT_TEXT, design::BODY * scale)?
+        let empty = TextFormat::new(FONT_TEXT, design::BODY * scale)
             .with_alignment(TextAlignment::Center)
-            .with_paragraph_alignment(ParagraphAlignment::Top)
+            .with_paragraph_alignment(ParagraphAlignment::Leading)
             .with_word_wrapping(WordWrapping::Wrap);
-        let header_format = |face, size, alignment| -> Result<TextFormat> {
-            Ok(
-                TextFormat::with_weight(face, size * scale, FontWeight(600))?
-                    .with_alignment(alignment)
-                    .with_paragraph_alignment(ParagraphAlignment::Center)
-                    .with_word_wrapping(WordWrapping::NoWrap),
-            )
+        let header_format = |face, size, alignment| -> TextFormat {
+            TextFormat::new(face, size * scale)
+                .with_weight(FontWeight(600))
+                .with_alignment(alignment)
+                .with_paragraph_alignment(ParagraphAlignment::Center)
+                .with_word_wrapping(WordWrapping::NoWrap)
         };
-        let header_formats = |alignment| -> Result<[TextFormat; 3]> {
-            Ok([
-                header_format(FONT_SMALL, design::CAPTION, alignment)?,
-                header_format(FONT_TEXT, design::BODY, alignment)?,
-                header_format(FONT_TEXT, design::SUBTITLE, alignment)?,
-            ])
+        let header_formats = |alignment| -> [TextFormat; 3] {
+            [
+                header_format(FONT_SMALL, design::CAPTION, alignment),
+                header_format(FONT_TEXT, design::BODY, alignment),
+                header_format(FONT_TEXT, design::SUBTITLE, alignment),
+            ]
         };
-        let titles = header_formats(TextAlignment::Leading)?;
-        let tabs = header_formats(TextAlignment::Center)?;
-        let count = TextFormat::new(FONT_SMALL, design::CAPTION * scale)?
+        let titles = header_formats(TextAlignment::Leading);
+        let tabs = header_formats(TextAlignment::Center);
+        let count = TextFormat::new(FONT_SMALL, design::CAPTION * scale)
             .with_alignment(TextAlignment::Trailing)
             .with_paragraph_alignment(ParagraphAlignment::Center)
             .with_word_wrapping(WordWrapping::NoWrap);
-        let line_h = |format: &TextFormat, fallback: f32| {
+        let line_h = |format: &TextFormat, _fallback: f32| {
             TextLayout::new("Ag", format, 10_000.0, 10_000.0)
-                .map(|layout| layout.metrics().height.ceil())
-                .unwrap_or(fallback * scale)
+                .metrics()
+                .height
+                .ceil()
                 .max(1.0)
         };
         let title_height = titles
@@ -133,25 +134,25 @@ impl FenceChrome {
         // WinUI type ramp: Body Strong 14/600 for the title, Caption 12 (Small optical size) for
         // labels and the rolled item count, Body 14 for the empty state. No letter-spacing.
         let label_font = RefCell::new(LabelFont {
-            format: Self::build_label_format(FONT_SMALL, design::CAPTION, FontWeight(400))?,
+            format: Self::build_label_format(FONT_SMALL, design::CAPTION, FontWeight(400)),
             family: "Segoe UI".to_string(),
             size: 12.0,
             weight: 400,
             line_h: DEFAULT_LABEL_LINE_H,
         });
-        let glyph_format = TextFormat::new(crate::theme::FONT_ICONS, 12.0)?
+        let glyph_format = TextFormat::new(crate::theme::FONT_ICONS, 12.0)
             .with_alignment(TextAlignment::Center)
             .with_paragraph_alignment(ParagraphAlignment::Center)
             .with_word_wrapping(WordWrapping::NoWrap);
-        let sort_glyph_format = TextFormat::new(crate::theme::FONT_ICONS, 8.0)?
+        let sort_glyph_format = TextFormat::new(crate::theme::FONT_ICONS, 8.0)
             .with_alignment(TextAlignment::Center)
             .with_paragraph_alignment(ParagraphAlignment::Center)
             .with_word_wrapping(WordWrapping::NoWrap);
-        let title_glyph_format = TextFormat::new(crate::theme::FONT_ICONS, 14.0)?
+        let title_glyph_format = TextFormat::new(crate::theme::FONT_ICONS, 14.0)
             .with_alignment(TextAlignment::Center)
             .with_paragraph_alignment(ParagraphAlignment::Center)
             .with_word_wrapping(WordWrapping::NoWrap);
-        let caption_glyph_format = TextFormat::new(crate::theme::FONT_ICONS, 10.0)?
+        let caption_glyph_format = TextFormat::new(crate::theme::FONT_ICONS, 10.0)
             .with_alignment(TextAlignment::Center)
             .with_paragraph_alignment(ParagraphAlignment::Center)
             .with_word_wrapping(WordWrapping::NoWrap);
@@ -174,11 +175,12 @@ impl FenceChrome {
         Ok(chrome)
     }
 
-    fn build_label_format(family: &str, size: f32, weight: FontWeight) -> Result<TextFormat> {
-        Ok(TextFormat::with_weight(family, size, weight)?
+    fn build_label_format(family: &str, size: f32, weight: FontWeight) -> TextFormat {
+        TextFormat::new(family, size)
+            .with_weight(weight)
             .with_alignment(TextAlignment::Center)
-            .with_paragraph_alignment(ParagraphAlignment::Top)
-            .with_word_wrapping(WordWrapping::Wrap))
+            .with_paragraph_alignment(ParagraphAlignment::Leading)
+            .with_word_wrapping(WordWrapping::Wrap)
     }
 
     /// Adopts the system icon-title font (`family` / `size` DIPs / `weight`) for labels and
@@ -189,7 +191,7 @@ impl FenceChrome {
         let size = size.clamp(8.0, 40.0);
         {
             let cur = self.label_font.borrow();
-            if cur.family == family && cur.size == size && cur.weight == weight.0 {
+            if cur.family == family && cur.size == size && cur.weight == i32::from(weight.0) {
                 return Ok(false);
             }
         }
@@ -198,16 +200,17 @@ impl FenceChrome {
         } else {
             family
         };
-        let format = Self::build_label_format(face, size, weight)?;
+        let format = Self::build_label_format(face, size, weight);
         let line_h = TextLayout::new("Ag", &format, 10_000.0, 10_000.0)
-            .map(|l| l.metrics().height.ceil())
-            .unwrap_or(DEFAULT_LABEL_LINE_H)
+            .metrics()
+            .height
+            .ceil()
             .max(1.0);
         *self.label_font.borrow_mut() = LabelFont {
             format,
             family: family.to_string(),
             size,
-            weight: weight.0,
+            weight: i32::from(weight.0),
             line_h,
         };
         Ok(true)

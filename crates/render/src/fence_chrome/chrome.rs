@@ -8,10 +8,9 @@ use super::typography::FenceChrome;
 use crate::bitmaps::BitmapCache;
 use crate::theme::{Theme, lerp, with_alpha};
 use crate::title_controls::{TitleControl, TitleControlId};
-use windows_canvas::{
-    ColorF, DrawingSession, GradientStop, Matrix3x2, Rect, RoundedRect, TextFormat, Vector2,
-};
+use windows_canvas::{ColorF, DrawingSession, GradientStop, Matrix3x2, Rect, RoundedRect, Vector2};
 use windows_core::Result;
+use windows_text::TextFormat;
 
 /// A panel's header drawn by the fence (see `pecofence_plugin_api::PanelChrome`):
 /// subtitle after the title, a status line and icon commands before the chevron.

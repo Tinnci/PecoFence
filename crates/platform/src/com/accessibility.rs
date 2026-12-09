@@ -188,6 +188,10 @@ struct Shared {
     pending: Mutex<VecDeque<InvokeRequest>>,
     invoked: Mutex<Vec<InvokedEvent>>,
 }
+// SAFETY: `Weak<RawRoot>` holds a COM weak reference to our free-threaded UIA root; all other
+// fields are already Send + Sync.
+unsafe impl Send for Shared {}
+unsafe impl Sync for Shared {}
 impl Shared {
     fn read(&self) -> std::result::Result<Arc<Published>, HRESULT> {
         if !self.connected.load(Ordering::Acquire) {

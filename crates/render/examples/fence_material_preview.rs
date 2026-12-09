@@ -21,7 +21,8 @@ use pecofence_render::{
     liquid_glass,
 };
 use std::{cell::RefCell, rc::Rc};
-use windows_canvas::{GpuDevice, GradientStop, TextFormat};
+use windows_canvas::{GpuDevice, GradientStop};
+use windows_text::TextFormat;
 
 const PLATE: (f32, f32) = (300.0, 250.0);
 const CANVAS: (f32, f32) = (1060.0, 700.0);
@@ -33,7 +34,7 @@ const CORNER_DIP: f32 = 36.0;
 fn wallpaper(gpu: &GpuDevice, scale: f32) -> Result<Image, Box<dyn std::error::Error>> {
     let (w, h) = ((CANVAS.0 * scale) as u32, (CANVAS.1 * scale) as u32);
     let target = gpu.create_render_target(w, h)?;
-    let font = TextFormat::new("Segoe UI", 15.0)?;
+    let font = TextFormat::new("Segoe UI", 15.0);
     target.draw(|s| {
         s.set_transform(&Matrix3x2 {
             m11: scale,
@@ -147,7 +148,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let (cw, ch) = (paper.width, paper.height);
     let mut canvas = paper.bgra.clone();
     let chrome = FenceChrome::new()?;
-    let font = TextFormat::new("Segoe UI", 13.0)?;
+    let font = TextFormat::new("Segoe UI", 13.0);
     let mut plates = Vec::new();
 
     for (row, dark) in [(0, false), (1, true)] {
