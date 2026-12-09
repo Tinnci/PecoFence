@@ -112,6 +112,9 @@ function Assert-Expanded($m, $label) {
     if ($m.PaneRootW -lt 240 -or $m.MenuScrollW -lt 240 -or $m.ContentRelX -lt 260 -or $m.ContentW -lt 400) {
         throw "[$label] Expected EXPANDED pane (~280px) with matching MenuItemsScrollViewer, got: $($m | ConvertTo-Json -Compress)"
     }
+    if (-not [string]::IsNullOrEmpty($m.PaneTitle)) {
+        throw "[$label] Expected empty PaneTitle (avoid overlapping first NavigationViewItem), got: $($m.PaneTitle)"
+    }
 }
 
 function Assert-Collapsed($m, $label) {

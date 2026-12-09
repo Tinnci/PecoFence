@@ -621,13 +621,10 @@ impl SettingsComponent {
             .is_settings_visible(false)
             .is_pane_open(self.pane_open)
             .open_pane_length(280.0)
-            .pane_title(
-                if self.pane_open && self.navigation_mode == NavigationViewDisplayMode::Expanded {
-                    "PecoFence"
-                } else {
-                    ""
-                },
-            )
+            // The native TitleBar above already displays "PecoFence 设置"; setting pane_title
+            // while both pane toggle and back buttons are hidden causes WinUI 3's
+            // PaneTitleTextBlock to overlap the first NavigationViewItem ("常规").
+            .pane_title("")
             .on_is_pane_open_changed(context.callback(Message::PaneOpenChanged))
             .on_display_mode_changed(context.callback(Message::NavigationModeChanged))
             .on_selected_tag_changed(context.callback(Message::SelectPage))
