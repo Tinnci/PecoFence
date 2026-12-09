@@ -383,16 +383,7 @@ impl DesktopAnchor {
             return;
         };
         let host_topmost = desktop::is_topmost(host.host);
-        if !host_topmost && self.show_desktop_topmost {
-            self.with_anchoring(|s| {
-                for w in s.all_windows() {
-                    let _ = desktop::set_topmost(w, false);
-                }
-            });
-            self.show_desktop_topmost = false;
-            tracing::info!(reason, "cleared show-desktop topmost promotion");
-        }
-        if host_topmost {
+        if host_topmost || self.show_desktop_topmost {
             self.promote_above_raised_host(reason);
             return;
         }
@@ -430,6 +421,19 @@ impl DesktopAnchor {
         {
             self.promote_above_raised_host(reason);
         }
+    }
+
+    fn clear_show_desktop_topmost(&mut self, reason: &str) {
+        if !self.show_desktop_topmost {
+            return;
+        }
+        self.with_anchoring(|s| {
+            for w in s.all_windows() {
+                let _ = desktop::set_topmost(w, false);
+            }
+        });
+        self.show_desktop_topmost = false;
+        tracing::info!(reason, "cleared show-desktop topmost promotion");
     }
 
     fn promote_above_raised_host(&mut self, reason: &str) {
@@ -486,6 +490,11 @@ impl DesktopAnchor {
     /// Are all our windows directly above the host (contiguous block ending at host)?
     fn is_anchored(&self) -> bool {
         let Some(h) = self.host else { return false };
+        if self.show_desktop_topmost {
+            // While Show Desktop keeps Progman raised in its shell band, our fences stay
+            // promoted in the topmost band; system surfaces may sit between them and Progman.
+            return !self.desktop_is_raised_over_us();
+        }
         let ours = self.all_windows();
         let windows = desktop::top_level_windows();
         let Some(host_index) = windows.iter().position(|&w| w == h.host) else {
@@ -593,13 +602,7 @@ impl DesktopAnchor {
                 self.show_desktop_active = false;
             }
             if self.show_desktop_topmost && cls != "Shell_TrayWnd" {
-                self.with_anchoring(|s| {
-                    for w in s.all_windows() {
-                        let _ = desktop::set_topmost(w, false);
-                    }
-                });
-                self.show_desktop_topmost = false;
-                tracing::info!(%cls, "cleared show-desktop topmost on app foreground");
+                self.clear_show_desktop_topmost(&cls);
             }
         }
 
@@ -945,6 +948,13 @@ impl DesktopAnchor {
                 if self.behavior == ShowDesktopBehavior::HideWithDesktop && self.show_desktop_active
                 {
                     return;
+                }
+                if self.show_desktop_topmost {
+                    let fg = desktop::foreground_window();
+                    let cls = desktop::class_name(desktop::root_ancestor(fg));
+                    if !self.is_desktop_window(fg) && cls != "Shell_TrayWnd" && !cls.is_empty() {
+                        self.clear_show_desktop_topmost("periodic check");
+                    }
                 }
                 self.ensure_anchored("periodic check");
             }

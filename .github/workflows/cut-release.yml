@@ -58,7 +58,7 @@ jobs:
           for attempt in $(seq 1 60); do
             read -r status conclusion url < <(
               gh run list --workflow ci.yml --commit "$HEAD_SHA" --limit 1 --json status,conclusion,url \
-                | python3 -c 'import json,sys; d=json.load(sys.stdin); r=d[0] if d else None; print(f"{r.get(\"status\") or \"\"} {r.get(\"conclusion\") or \"\"} {r.get(\"url\") or \"\"}" if r else "missing none -")'
+                | jq -r 'if length > 0 then "\(.[0].status // "none") \(.[0].conclusion // "none") \(.[0].url // "-")" else "missing none -" end'
             )
             if [ "$status" = "completed" ]; then
               if [ "$conclusion" = "success" ]; then
