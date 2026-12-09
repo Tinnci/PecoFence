@@ -267,20 +267,62 @@ pub(crate) fn set_log_level(options: &Options, env: &Env) -> Result<Output, Fail
     let raw = options
         .level
         .as_deref()
-        .ok_or_else(|| Failure::usage("log needs a level: error, warn, info, debug or trace"))?;
-    let level = pecofence_shell_contract::LogLevel::from_cli_name(raw).ok_or_else(|| {
-        Failure::usage(format!(
-            "unknown log level {raw:?}; use error, warn, info, debug or trace"
-        ))
-    })?;
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| {
+            Failure::usage("log needs a level (error|warn|info|debug|trace) or EnvFilter directive")
+        })?;
+    if raw.len() > 1024 || raw.chars().any(char::is_control) {
+        return Err(Failure::usage(
+            "log filter directive must be <= 1024 printable characters",
+        ));
+    }
     let title = pecofence_shell_contract::control_title(options.instance.as_deref());
-    let Some(pid) = crate::process::set_log_level(&title, level) else {
-        return Err(Failure {
-            code: "NOT_RUNNING",
-            message: "PecoFence is not running".into(),
-            action: "Start PecoFence first, or pass --instance NAME for a named instance.".into(),
+    let (pid, applied_filter) = if let Some(level) =
+        pecofence_shell_contract::LogLevel::from_cli_name(raw)
+    {
+        let Some(pid) = crate::process::set_log_level(&title, level) else {
+            return Err(Failure {
+                code: "NOT_RUNNING",
+                message: "PecoFence is not running".into(),
+                action: "Start PecoFence first, or pass --instance NAME for a named instance."
+                    .into(),
+                exit: 1,
+            });
+        };
+        (pid, level.cli_name().to_string())
+    } else {
+        if !raw.contains('=') && !raw.contains(',') {
+            return Err(Failure::usage(format!(
+                "unknown log level {raw:?}; use error, warn, info, debug, trace, or a module filter like info,pecofence::anchor=debug"
+            )));
+        }
+        let dir = local_dir(env)?;
+        std::fs::create_dir_all(&dir).map_err(|e| Failure {
+            code: "LOG_FILTER_WRITE_FAILED",
+            message: format!("cannot create {}: {e}", dir.display()),
+            action: "Check LOCALAPPDATA permissions and retry.".into(),
             exit: 1,
-        });
+        })?;
+        let filter_path = dir.join(pecofence_shell_contract::log_filter_file_name(
+            options.instance.as_deref(),
+        ));
+        std::fs::write(&filter_path, format!("{raw}\n")).map_err(|e| Failure {
+            code: "LOG_FILTER_WRITE_FAILED",
+            message: format!("cannot write {}: {e}", filter_path.display()),
+            action: "Check LOCALAPPDATA permissions and retry.".into(),
+            exit: 1,
+        })?;
+        let Some(pid) = crate::process::reload_log_filter(&title) else {
+            return Err(Failure {
+                code: "NOT_RUNNING",
+                message: "PecoFence is not running".into(),
+                action: "Start PecoFence first, or pass --instance NAME for a named instance."
+                    .into(),
+                exit: 1,
+            });
+        };
+        (pid, raw.to_string())
     };
     let log_path = local_dir(env).ok().map(|dir| {
         let name = match options.instance.as_deref().map(str::trim) {
@@ -289,18 +331,73 @@ pub(crate) fn set_log_level(options: &Options, env: &Env) -> Result<Output, Fail
         };
         dir.join(name).to_string_lossy().into_owned()
     });
-    let text = format!(
-        "Updated PecoFence (pid {pid}) log level to {}.\n",
-        level.cli_name()
-    );
+    let text = format!("Updated PecoFence (pid {pid}) log filter to {applied_filter}.\n");
     Ok(Output {
         data: json!({
             "applied": true,
             "pid": pid,
-            "level": level.cli_name(),
+            "filter": applied_filter,
+            "level": applied_filter,
             "log": log_path,
         }),
         text,
         meta: json!({ "readOnly": false }),
+    })
+}
+
+pub(crate) fn diagnose(options: &Options, env: &Env) -> Result<Output, Failure> {
+    let dir = local_dir(env)?;
+    let path = dir.join(pecofence_shell_contract::diagnose_file_name(
+        options.instance.as_deref(),
+    ));
+    let _ = std::fs::remove_file(&path);
+    let title = pecofence_shell_contract::control_title(options.instance.as_deref());
+    let Some(pid) = crate::process::request_diagnose(&title) else {
+        return Err(Failure {
+            code: "NOT_RUNNING",
+            message: "PecoFence is not running".into(),
+            action: "Start PecoFence first, or pass --instance NAME for a named instance.".into(),
+            exit: 1,
+        });
+    };
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+    while !path.is_file() && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(40));
+    }
+    let bytes = std::fs::read(&path).map_err(|e| Failure {
+        code: "DIAGNOSE_TIMEOUT",
+        message: format!(
+            "PecoFence (pid {pid}) did not write {} within 2 s: {e}",
+            path.display()
+        ),
+        action: "Verify the running PecoFence build supports WM_APP_DIAGNOSE and is responsive."
+            .into(),
+        exit: 1,
+    })?;
+    let snapshot: Value = serde_json::from_slice(&bytes).map_err(|e| Failure {
+        code: "DIAGNOSE_INVALID",
+        message: format!("invalid diagnose JSON at {}: {e}", path.display()),
+        action: "Re-run `pecofence-cli diagnose --json`.".into(),
+        exit: 1,
+    })?;
+    let filter = snapshot
+        .get("logFilter")
+        .and_then(Value::as_str)
+        .unwrap_or("unknown");
+    let recent = snapshot
+        .get("recentLogs")
+        .and_then(Value::as_array)
+        .map_or(0, Vec::len);
+    let zorder = snapshot
+        .pointer("/anchor/zorder")
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    let text = format!(
+        "PecoFence (pid {pid}) diagnose snapshot (filter={filter}, recentLogs={recent}):\n{zorder}\n"
+    );
+    Ok(Output {
+        data: snapshot,
+        text,
+        meta: json!({ "readOnly": true, "path": path.to_string_lossy() }),
     })
 }

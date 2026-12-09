@@ -9,8 +9,26 @@ pub const WM_APP_QUIT_REQUEST: u32 = 0x800e;
 pub const WM_APP_SHELL_COMMAND: u32 = 0x800f;
 /// WM_APP + 16; carries signed 32-bit screen coordinates in LPARAM.
 pub const WM_APP_SHELL_COMMAND_AT: u32 = 0x8010;
-/// WM_APP + 17; carries a `LogLevel` id in WPARAM to live-reload the app's log filter.
+/// WM_APP + 17; carries a `LogLevel` id (1..=5) or `0` to reload a module filter from disk.
 pub const WM_APP_LOG_LEVEL: u32 = 0x8011;
+/// WM_APP + 18; asks the running app to dump a live diagnostic snapshot JSON next to session.json.
+pub const WM_APP_DIAGNOSE: u32 = 0x8012;
+
+/// File name under `%LOCALAPPDATA%\PecoFence\` holding an optional `EnvFilter` reload directive.
+pub fn log_filter_file_name(instance: Option<&str>) -> String {
+    match instance.map(str::trim).filter(|name| !name.is_empty()) {
+        Some(name) => format!("log-filter.{name}.txt"),
+        None => "log-filter.txt".to_string(),
+    }
+}
+
+/// File name under `%LOCALAPPDATA%\PecoFence\` where `WM_APP_DIAGNOSE` writes its JSON snapshot.
+pub fn diagnose_file_name(instance: Option<&str>) -> String {
+    match instance.map(str::trim).filter(|name| !name.is_empty()) {
+        Some(name) => format!("diagnose.{name}.json"),
+        None => "diagnose.json".to_string(),
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u32)]

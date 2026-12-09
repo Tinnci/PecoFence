@@ -35,11 +35,22 @@ pub(super) fn build_control_handler(
                     Some(0)
                 }
                 pecofence_shell_contract::WM_APP_LOG_LEVEL => {
-                    if let Some(level) = u32::try_from(wparam)
+                    if wparam == 0 {
+                        match crate::logging::reload_filter_from_file() {
+                            Ok(directive) => {
+                                tracing::info!(%directive, "log filter reloaded from file via CLI");
+                                Some(1)
+                            }
+                            Err(error) => {
+                                tracing::warn!(%error, "failed to reload log filter from file");
+                                Some(0)
+                            }
+                        }
+                    } else if let Some(level) = u32::try_from(wparam)
                         .ok()
                         .and_then(pecofence_shell_contract::LogLevel::from_id)
                     {
-                        match crate::reload_log_filter(level.cli_name()) {
+                        match crate::logging::reload_filter(level.cli_name()) {
                             Ok(()) => {
                                 tracing::info!(
                                     level = level.cli_name(),
@@ -53,6 +64,56 @@ pub(super) fn build_control_handler(
                             }
                         }
                     } else {
+                        Some(0)
+                    }
+                }
+                pecofence_shell_contract::WM_APP_DIAGNOSE => {
+                    let Some(path) = crate::logging::diagnose_path() else {
+                        return Some(0);
+                    };
+                    let anchor_json = cell
+                        .try_borrow()
+                        .ok()
+                        .and_then(|g| {
+                            g.as_ref().and_then(|app| {
+                                app.anchor
+                                    .try_borrow()
+                                    .ok()
+                                    .and_then(|a| a.as_ref().map(|anc| anc.diagnose_snapshot()))
+                            })
+                        })
+                        .unwrap_or(serde_json::Value::Null);
+                    let monitors: Vec<serde_json::Value> = monitors::enumerate()
+                        .into_iter()
+                        .map(|m| {
+                            serde_json::json!({
+                                "name": m.device_name,
+                                "primary": m.primary,
+                                "dpi": m.dpi,
+                                "bounds": [m.bounds.left, m.bounds.top, m.bounds.right, m.bounds.bottom],
+                                "workArea": [m.work_area.left, m.work_area.top, m.work_area.right, m.work_area.bottom],
+                            })
+                        })
+                        .collect();
+                    let snapshot = serde_json::json!({
+                        "generatedAt": pecofence_core::now_unix(),
+                        "version": env!("PECOFENCE_DISPLAY_VERSION"),
+                        "pid": std::process::id(),
+                        "logFilter": crate::logging::current_filter(),
+                        "droppedLogEvents": crate::logging::dropped_events(),
+                        "monitors": monitors,
+                        "anchor": anchor_json,
+                        "recentLogs": crate::logging::recent_logs(),
+                    });
+                    let tmp = path.with_extension("json.tmp");
+                    if let Ok(bytes) = serde_json::to_vec_pretty(&snapshot)
+                        && std::fs::write(&tmp, bytes).is_ok()
+                        && std::fs::rename(&tmp, &path).is_ok()
+                    {
+                        tracing::info!(path = %path.display(), "wrote live diagnostic snapshot");
+                        Some(1)
+                    } else {
+                        let _ = std::fs::remove_file(&tmp);
                         Some(0)
                     }
                 }

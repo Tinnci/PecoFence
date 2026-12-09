@@ -19,6 +19,16 @@ pub fn set_log_level(title: &str, level: pecofence_shell_contract::LogLevel) -> 
     imp::set_log_level(title, level)
 }
 
+/// Asks the running app to reload its `EnvFilter` directive from `log-filter[.<instance>].txt`.
+pub fn reload_log_filter(title: &str) -> Option<u32> {
+    imp::reload_log_filter(title)
+}
+
+/// Asks the running app to write a live diagnostic JSON snapshot.
+pub fn request_diagnose(title: &str) -> Option<u32> {
+    imp::request_diagnose(title)
+}
+
 /// Waits up to `timeout_ms` for `pid` to exit. `Some(true)`: it exited; `Some(false)`: still
 /// running; `None`: it could not be opened (already gone, or no access).
 pub fn wait_exit(pid: u32, timeout_ms: u32) -> Option<bool> {
@@ -145,6 +155,14 @@ mod imp {
         )
     }
 
+    pub fn reload_log_filter(title: &str) -> Option<u32> {
+        post_control(title, pecofence_shell_contract::WM_APP_LOG_LEVEL, 0)
+    }
+
+    pub fn request_diagnose(title: &str) -> Option<u32> {
+        post_control(title, pecofence_shell_contract::WM_APP_DIAGNOSE, 0)
+    }
+
     pub fn wait_exit(pid: u32, timeout_ms: u32) -> Option<bool> {
         let process = Process::open(pid, SYNCHRONIZE)?;
         // SAFETY: valid handle.
@@ -165,6 +183,12 @@ mod imp {
         None
     }
     pub fn set_log_level(_title: &str, _level: pecofence_shell_contract::LogLevel) -> Option<u32> {
+        None
+    }
+    pub fn reload_log_filter(_title: &str) -> Option<u32> {
+        None
+    }
+    pub fn request_diagnose(_title: &str) -> Option<u32> {
         None
     }
     pub fn wait_exit(_pid: u32, _timeout_ms: u32) -> Option<bool> {

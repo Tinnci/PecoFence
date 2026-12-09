@@ -1002,6 +1002,43 @@ impl DesktopAnchor {
     pub fn zorder_report(&self, all_visible: bool) -> String {
         desktop::describe_zorder(&self.all_windows(), all_visible)
     }
+
+    pub fn diagnose_snapshot(&self) -> serde_json::Value {
+        let fences: Vec<serde_json::Value> = self
+            .fences
+            .iter()
+            .map(|(f, shadow)| {
+                let rect = window::window_rect(*f);
+                serde_json::json!({
+                    "hwnd": format!("0x{:x}", f.0 as usize),
+                    "shadowHwnd": shadow.map(|s| format!("0x{:x}", s.0 as usize)),
+                    "visible": desktop::is_visible(*f),
+                    "iconic": desktop::is_iconic(*f),
+                    "cloaked": desktop::is_cloaked(*f),
+                    "topmost": desktop::is_topmost(*f),
+                    "rect": [rect.left, rect.top, rect.right, rect.bottom],
+                })
+            })
+            .collect();
+        serde_json::json!({
+            "generation": format!("{:?}", self.generation),
+            "osBuild": desktop::os_build(),
+            "behavior": format!("{:?}", self.behavior),
+            "peeking": self.peeking,
+            "showDesktopActive": self.show_desktop_active,
+            "showDesktopTopmost": self.show_desktop_topmost,
+            "anchored": self.is_anchored(),
+            "desktopRaised": self.desktop_is_raised_over_us(),
+            "host": self.host.map(|h| serde_json::json!({
+                "hwnd": format!("0x{:x}", h.host.0 as usize),
+                "kind": format!("{:?}", h.kind),
+                "topmost": desktop::is_topmost(h.host),
+            })),
+            "fenceCount": self.fences.len(),
+            "fences": fences,
+            "zorder": self.zorder_report(false),
+        })
+    }
 }
 
 /// Registers the sentinel window class.

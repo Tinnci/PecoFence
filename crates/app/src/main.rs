@@ -11,6 +11,7 @@ mod holiday_updates;
 mod icons;
 mod layout;
 mod lifecycle;
+mod logging;
 mod modern_menu;
 mod peek;
 mod persistence;
@@ -84,74 +85,8 @@ fn parse_args() -> app::Args {
     }
 }
 
-/// Log file next to the config: `%LOCALAPPDATA%\PecoFence\pecofence.log`, started fresh per
-/// run; the previous run's log is kept as `pecofence.previous.log`.
-fn log_file_path() -> Option<std::path::PathBuf> {
-    let dir = lifecycle::local_dir()?;
-    std::fs::create_dir_all(&dir).ok()?;
-    // A second instance (PECOFENCE_INSTANCE) logs to its own file instead of truncating the
-    // main one.
-    let name = match pecofence_core::brand::var("PECOFENCE_INSTANCE") {
-        Ok(n) if !n.trim().is_empty() => format!("pecofence.{}.log", n.trim()),
-        _ => "pecofence.log".to_string(),
-    };
-    Some(dir.join(name))
-}
-
-type LogReloader = Box<dyn Fn(&str) -> std::result::Result<(), String> + Send + Sync>;
-static LOG_RELOADER: std::sync::OnceLock<LogReloader> = std::sync::OnceLock::new();
-
-/// Live-reloads the running process's `tracing` filter directive (used by `WM_APP_LOG_LEVEL`).
-pub(crate) fn reload_log_filter(directive: &str) -> std::result::Result<(), String> {
-    let reload = LOG_RELOADER
-        .get()
-        .ok_or_else(|| "logging not initialized".to_string())?;
-    reload(directive)
-}
-
-/// `RUST_LOG` filters as usual (default `info`). Output goes to the log file and to stderr; the
-/// latter only shows up when a console is attached.
 fn init_logging() {
-    use tracing_subscriber::fmt::writer::MakeWriterExt;
-    use tracing_subscriber::util::SubscriberInitExt;
-    let filter = tracing_subscriber::EnvFilter::try_from_default_env()
-        .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info"));
-    let file = log_file_path().and_then(|path| {
-        // Keep the last run's log: after a crash or forced stop it is the only evidence.
-        let _ = std::fs::rename(&path, path.with_extension("previous.log"));
-        std::fs::File::create(path).ok()
-    });
-    match file {
-        Some(file) => {
-            let file = std::sync::Mutex::new(file);
-            let builder = tracing_subscriber::fmt()
-                .with_env_filter(filter)
-                .with_ansi(false)
-                .with_writer(file.and(std::io::stderr))
-                .with_filter_reloading();
-            let handle = builder.reload_handle();
-            let _ = LOG_RELOADER.set(Box::new(move |directive| {
-                let next =
-                    tracing_subscriber::EnvFilter::try_new(directive).map_err(|e| e.to_string())?;
-                handle.reload(next).map_err(|e| e.to_string())
-            }));
-            builder.finish().init();
-        }
-        None => {
-            let builder = tracing_subscriber::fmt()
-                .with_env_filter(filter)
-                .with_ansi(false)
-                .with_writer(std::io::stderr)
-                .with_filter_reloading();
-            let handle = builder.reload_handle();
-            let _ = LOG_RELOADER.set(Box::new(move |directive| {
-                let next =
-                    tracing_subscriber::EnvFilter::try_new(directive).map_err(|e| e.to_string())?;
-                handle.reload(next).map_err(|e| e.to_string())
-            }));
-            builder.finish().init();
-        }
-    }
+    logging::init();
 }
 
 /// Panics inside a window procedure or COM callback abort the process (GUI subsystem: no

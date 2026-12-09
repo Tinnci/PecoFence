@@ -22,7 +22,8 @@ USAGE
   pecofence-cli order   --fence ID|TITLE [--by MODE] [--limit N] [OPTIONS]
   pecofence-cli status  [--instance NAME] [--json]
   pecofence-cli quit    [--wait SECONDS] [--instance NAME] [--json]
-  pecofence-cli log     <error|warn|info|debug|trace> [--instance NAME] [--json]
+  pecofence-cli log     <LEVEL|FILTER> [--instance NAME] [--json]
+  pecofence-cli diagnose [--instance NAME] [--json]
 
 COMMANDS
   fences    List fences with their kind, item count and sort mode.
@@ -35,14 +36,16 @@ COMMANDS
             (default 30 s, --wait 0 to return at once). Never force-closes; succeeds when
             PecoFence is not running.
   log       Live-reload the running app's log level (error, warn, info, debug, trace)
-            without restarting.
+            or module EnvFilter directive (e.g. info,pecofence::anchor=debug) without restarting.
+  diagnose  Capture a live diagnostic snapshot (Z-order, monitors, fence visibility,
+            and in-memory flight recorder logs) from the running app.
 
 OPTIONS
   --workspace PATH  workspace.v2.json, or the folder holding it. Default: $PECOFENCE_WORKSPACE,
                     then a portable config/ folder next to this program, then %APPDATA%\\PecoFence.
   --layout N        Monitor layout index (default 0; `fences` reports how many exist).
-  --instance NAME   A named test instance (PECOFENCE_INSTANCE) for status, quit and log.
-  --level LEVEL     Log level for `log` (optional flag form of the positional level).
+  --instance NAME   A named test instance (PECOFENCE_INSTANCE) for status, quit, log and diagnose.
+  --level LEVEL     Log level or EnvFilter directive for `log` (optional flag form).
   --json            One JSON envelope on stdout; errors as an envelope on stderr.
   -h, --help        This text.   -V, --version   Version.
 
@@ -53,6 +56,8 @@ EXAMPLES
   pecofence-cli status --json
   pecofence-cli quit --wait 60
   pecofence-cli log debug --json
+  pecofence-cli log info,pecofence::anchor=debug --json
+  pecofence-cli diagnose --json
 
 Nothing here changes the workspace. Results reflect the last save; PecoFence saves shortly
 after each change. Apply a suggestion in PecoFence: right-click the fence → Suggestions.
@@ -162,9 +167,13 @@ fn parse(args: &[String]) -> Result<Options, Failure> {
                 options.by = Some(by);
             }
             command if !command.starts_with('-') && options.command.is_empty() => {
-                if !["fences", "suggest", "order", "status", "quit", "log"].contains(&command) {
+                if ![
+                    "fences", "suggest", "order", "status", "quit", "log", "diagnose",
+                ]
+                .contains(&command)
+                {
                     return Err(Failure::usage(format!(
-                        "unknown command {command:?}; use fences, suggest, order, status, quit or log"
+                        "unknown command {command:?}; use fences, suggest, order, status, quit, log or diagnose"
                     )));
                 }
                 options.command = command.into();
@@ -200,7 +209,7 @@ fn parse(args: &[String]) -> Result<Options, Failure> {
     only("--by", &["order"], options.by.is_some())?;
     only(
         "--instance",
-        &["status", "quit", "log"],
+        &["status", "quit", "log", "diagnose"],
         options.instance.is_some(),
     )?;
     only("--wait", &["quit"], options.wait.is_some())?;
@@ -630,6 +639,7 @@ fn main_with(args: &[String], env: &Env, now: i64) -> (u8, String, String) {
             "status" => lifecycle::status(&options, env, now),
             "quit" => lifecycle::quit(&options, env),
             "log" => lifecycle::set_log_level(&options, env),
+            "diagnose" => lifecycle::diagnose(&options, env),
             _ => run(&options, env, now),
         }
         .map(|output| {
