@@ -621,13 +621,13 @@ impl SettingsComponent {
             )
         };
         NavigationView::new()
-            .pane_display_mode(NavigationViewPaneDisplayMode::Auto)
+            .pane_display_mode(self.pane_display_mode())
             // The only hamburger lives in the native title bar.
             .is_pane_toggle_button_visible(false)
             .is_back_button_visible(NavigationViewBackButtonVisible::Collapsed)
             .is_settings_visible(false)
             .is_pane_open(self.pane_open)
-            .open_pane_length(self.open_pane_length())
+            .open_pane_length(280.0)
             .pane_title(
                 if self.pane_open && self.navigation_mode == NavigationViewDisplayMode::Expanded {
                     "PecoFence"
@@ -672,6 +672,14 @@ impl SettingsComponent {
                     )),
             )
             .into()
+    }
+
+    pub(super) fn pane_display_mode(&self) -> NavigationViewPaneDisplayMode {
+        if self.pane_override == Some(false) {
+            NavigationViewPaneDisplayMode::LeftCompact
+        } else {
+            NavigationViewPaneDisplayMode::Auto
+        }
     }
 
     pub(super) fn open_pane_length(&self) -> f64 {

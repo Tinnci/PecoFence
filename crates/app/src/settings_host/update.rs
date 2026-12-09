@@ -92,14 +92,18 @@ impl SettingsComponent {
             }
             Message::TogglePane => {
                 self.pane_open = !self.pane_open;
-                if self.navigation_mode == NavigationViewDisplayMode::Expanded {
+                if self.navigation_mode == NavigationViewDisplayMode::Expanded
+                    || self.pane_override == Some(false)
+                {
                     self.pane_override = Some(self.pane_open);
+                    self.overlay_open = false;
                 } else {
                     self.overlay_open = self.pane_open;
                 }
                 tracing::info!(
                     open = self.pane_open,
                     open_pane_length = self.open_pane_length(),
+                    pane_display_mode = ?self.pane_display_mode(),
                     mode = ?self.navigation_mode,
                     pane_override = ?self.pane_override,
                     overlay_open = self.overlay_open,
