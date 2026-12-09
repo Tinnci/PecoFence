@@ -14,6 +14,7 @@ import sys
 import tempfile
 import tomllib
 import zipfile
+from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 
 import winappsdk_runtime as runtime
@@ -802,6 +803,8 @@ def build_parser():
         "record-build": "Verify compiled payloads against captured inputs and write a build receipt in the release directory.",
         "portable": "Verify the build receipt and assemble a ZIP plus checksum; writes --out, never launches the app.",
         "stage-msix": "Verify the build receipt and write an MSIX payload directory; does not install or sign it.",
+        "stage-nsis": "Verify the build receipt and write an NSIS installer payload directory; does not install or launch binaries.",
+        "latest-manifest": "Write latest.json release metadata for in-app update checks from verified release artifacts.",
         "verify": "Read and verify a ZIP against a trusted SHA-256; no extraction or process launch.",
         "install": "Verify then extract into an immutable version directory; never launches binaries or overwrites user config. --dry-run only reads/verifies and returns the planned destination.",
     }
@@ -824,7 +827,7 @@ def build_parser():
     children["record-build"].add_argument(
         "--captured", type=Path, required=True, help="JSON previously created by capture"
     )
-    for name in ("portable", "stage-msix"):
+    for name in ("portable", "stage-msix", "stage-nsis"):
         sub = children[name]
         sub.add_argument(
             "--release",
@@ -837,8 +840,26 @@ def build_parser():
         )
         sub.add_argument("--require-clean", action="store_true", help="Reject dirty source inputs")
         sub.add_argument(
-            "--out", type=Path, required=True, help="Output ZIP directory or MSIX staging directory"
+            "--out",
+            type=Path,
+            required=True,
+            help="Output ZIP directory or installer staging directory",
         )
+    latest = children["latest-manifest"]
+    latest.add_argument(
+        "--version", required=True, help="Release semantic version without leading v"
+    )
+    latest.add_argument("--zip", type=Path, required=True, help="Verified portable ZIP path")
+    latest.add_argument("--setup", type=Path, help="Optional Per-User NSIS installer EXE path")
+    latest.add_argument(
+        "--repo",
+        default="Tinnci/PecoFence",
+        help="GitHub owner/repo used to build release download URLs",
+    )
+    latest.add_argument("--git-sha", default="", help="Optional short Git commit SHA")
+    latest.add_argument("--git-rev", default="", help="Optional monotonic Git revision count")
+    latest.add_argument("--notes", default="", help="Optional single-line release notes summary")
+    latest.add_argument("--out", type=Path, required=True, help="Output latest.json path")
     for name in ("verify", "install"):
         sub = children[name]
         sub.add_argument(
@@ -879,11 +900,14 @@ def execute(args):
     elif args.command == "record-build":
         record_build(args.release, args.captured)
         return {"release": str(args.release), "recorded": True}
-    elif args.command in ("portable", "stage-msix"):
+    elif args.command in ("portable", "stage-msix", "stage-nsis"):
         receipt = load_receipt(args.release, args.version, args.require_clean)
         if args.command == "stage-msix":
             payload(args.release, args.out, receipt, "msix")
             return {"output": str(args.out), "kind": "msix-stage"}
+        elif args.command == "stage-nsis":
+            payload(args.release, args.out, receipt, "portable")
+            return {"output": str(args.out), "kind": "nsis-stage"}
         else:
             args.out.mkdir(parents=True, exist_ok=True)
             version = receipt["inputs"]["version"]
@@ -911,6 +935,41 @@ def execute(args):
                     f"{checked['runtime']['totalBytes']:,} bytes\nSHA256 {checksum}"
                 )
             return {"archive": str(target), "sha256": checksum, "bytes": archive_size}
+    elif args.command == "latest-manifest":
+        version = args.version.strip().lstrip("v")
+        if not VERSION.fullmatch(version):
+            raise ValueError(f"invalid release version: {args.version}")
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", args.repo):
+            raise ValueError(f"invalid GitHub repository: {args.repo}")
+        if not args.zip.is_file():
+            raise ValueError(f"missing portable ZIP: {args.zip}")
+        base_url = f"https://github.com/{args.repo}/releases/download/v{version}"
+        platform_entry = {
+            "url": f"{base_url}/{args.zip.name}",
+            "sha256": digest(args.zip.read_bytes()),
+        }
+        if args.setup is not None:
+            if not args.setup.is_file():
+                raise ValueError(f"missing setup executable: {args.setup}")
+            platform_entry["setup_url"] = f"{base_url}/{args.setup.name}"
+            platform_entry["setup_sha256"] = digest(args.setup.read_bytes())
+        manifest = {
+            "version": version,
+            "pub_date": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+            "release_url": f"https://github.com/{args.repo}/releases/tag/v{version}",
+            "platforms": {"windows-x86_64": platform_entry},
+        }
+        if args.git_sha.strip():
+            manifest["git_sha"] = args.git_sha.strip()
+        if args.git_rev.strip():
+            manifest["git_rev"] = args.git_rev.strip()
+        if args.notes.strip():
+            manifest["notes"] = args.notes.strip()
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_bytes(json_bytes(manifest))
+        if not args.json:
+            print(f"wrote {args.out} for v{version}")
+        return {"output": str(args.out), "version": version}
     elif args.command == "verify":
         manifest, files = read_package(args.archive, args.sha256)
         data = (

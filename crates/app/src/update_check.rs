@@ -18,6 +18,8 @@ pub struct ReleaseInfo {
     pub version: String,
     pub download_url: String,
     pub sha256: Option<String>,
+    pub setup_url: Option<String>,
+    pub setup_sha256: Option<String>,
     pub notes: Option<String>,
 }
 
@@ -81,11 +83,21 @@ pub fn parse_latest_manifest(bytes: &[u8], platform_key: &str) -> Option<Release
     if !is_trusted_release_url(url) {
         return None;
     }
+    let setup_url = match asset.get("setup_url").and_then(|v| v.as_str()) {
+        Some(raw) if is_trusted_release_url(raw) => Some(raw.to_owned()),
+        Some(_) => return None,
+        None => None,
+    };
     Some(ReleaseInfo {
         version: version.trim_start_matches('v').to_owned(),
         download_url: url.to_owned(),
         sha256: asset
             .get("sha256")
+            .and_then(|v| v.as_str())
+            .map(str::to_owned),
+        setup_url,
+        setup_sha256: asset
+            .get("setup_sha256")
             .and_then(|v| v.as_str())
             .map(str::to_owned),
         notes: manifest
@@ -241,6 +253,12 @@ fn find_updater_script(exe_dir: &Path) -> Option<PathBuf> {
     repo_script.is_file().then_some(repo_script)
 }
 
+/// Launches a verified Per-User NSIS installer silently (`/S`) for in-place upgrades.
+pub fn trigger_installer_update(setup_exe: &Path) -> std::io::Result<()> {
+    Command::new(setup_exe).arg("/S").spawn()?;
+    Ok(())
+}
+
 /// Launches the existing `update-portable-pair.ps1` script detached against a verified ZIP.
 pub fn trigger_portable_self_update(
     pecofence_zip: &Path,
@@ -253,18 +271,25 @@ pub fn trigger_portable_self_update(
     let script = find_updater_script(exe_dir).ok_or_else(|| {
         std::io::Error::new(std::io::ErrorKind::NotFound, "updater script missing")
     })?;
-    let mut cmd = Command::new("pwsh");
-    cmd.arg("-NoProfile")
-        .arg("-ExecutionPolicy")
-        .arg("Bypass")
-        .arg("-File")
-        .arg(&script)
-        .arg("-PecoFenceZip")
-        .arg(pecofence_zip);
-    if let Some(spm) = spm_zip {
-        cmd.arg("-SpmZip").arg(spm);
-    }
-    cmd.spawn()?;
+    let build_cmd = |shell: &str| {
+        let mut cmd = Command::new(shell);
+        cmd.arg("-NoProfile")
+            .arg("-ExecutionPolicy")
+            .arg("Bypass")
+            .arg("-File")
+            .arg(&script)
+            .arg("-InstallRoot")
+            .arg(exe_dir)
+            .arg("-PecoFenceZip")
+            .arg(pecofence_zip);
+        if let Some(spm) = spm_zip {
+            cmd.arg("-SpmZip").arg(spm);
+        }
+        cmd
+    };
+    build_cmd("pwsh")
+        .spawn()
+        .or_else(|_| build_cmd("powershell.exe").spawn())?;
     Ok(())
 }
 
@@ -313,13 +338,36 @@ mod tests {
             "platforms": {
                 "windows-aarch64": {
                     "url": "https://github.com/Tinnci/PecoFence/releases/download/v0.0.7/pecofence-0.0.7-arm64.zip",
-                    "sha256": "deadbeef"
+                    "sha256": "deadbeef",
+                    "setup_url": "https://github.com/Tinnci/PecoFence/releases/download/v0.0.7/pecofence-0.0.7-arm64-setup.exe",
+                    "setup_sha256": "cafebabe"
                 }
             }
         }"#;
         let parsed = parse_latest_manifest(valid, "windows-aarch64").unwrap();
         assert_eq!(parsed.version, "0.0.7");
         assert_eq!(parsed.sha256.as_deref(), Some("deadbeef"));
+        assert_eq!(
+            parsed.setup_url.as_deref(),
+            Some(
+                "https://github.com/Tinnci/PecoFence/releases/download/v0.0.7/pecofence-0.0.7-arm64-setup.exe"
+            )
+        );
+        assert_eq!(parsed.setup_sha256.as_deref(), Some("cafebabe"));
+
+        let untrusted_setup = br#"{
+            "version": "0.0.8",
+            "platforms": {
+                "windows-x86_64": {
+                    "url": "https://github.com/Tinnci/PecoFence/releases/download/v0.0.8/pecofence-0.0.8-x64.zip",
+                    "setup_url": "https://evil.example.com/setup.exe"
+                }
+            }
+        }"#;
+        assert_eq!(
+            parse_latest_manifest(untrusted_setup, "windows-x86_64"),
+            None
+        );
 
         let untrusted = br#"{
             "version": "0.0.8",
@@ -339,6 +387,8 @@ mod tests {
             download_url: "https://github.com/Tinnci/PecoFence/releases/download/v0.0.7/p.zip"
                 .into(),
             sha256: None,
+            setup_url: None,
+            setup_sha256: None,
             notes: Some("Faster startup\nMore details".into()),
         };
         let (title, body) = format_update_notification(&info);

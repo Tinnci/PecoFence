@@ -1,9 +1,19 @@
-name: Draft release
+name: Release
 
 on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish the GitHub Release immediately (unchecked creates a draft)"
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -25,14 +35,81 @@ jobs:
       - uses: ./.github/actions/build-desktop
         with:
           require-clean-source: 'true'
-      - name: Create draft GitHub Release
+      - name: Build Per-User NSIS installer, smoke test, and generate latest.json
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME.Substring(1)
+          $gitSha = (git rev-parse --short=7 HEAD).Trim()
+          $gitRev = (git rev-list --count HEAD).Trim()
+
+          ./scripts/make-nsis.ps1 -SkipBuild -TargetDir target -RequireCleanSource
+          $setup = "dist/pecofence-$version-x64-setup.exe"
+
+          # Real silent install + uninstall smoke test on the Windows runner.
+          $installProc = Start-Process -FilePath $setup -ArgumentList "/S" -Wait -PassThru
+          if ($installProc.ExitCode -ne 0) { throw "NSIS silent install failed with exit code $($installProc.ExitCode)" }
+          $reg = Get-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PecoFence" -ErrorAction Stop
+          $installDir = $reg.InstallLocation.Trim('"').Trim()
+          if ($reg.DisplayVersion -cne $version) { throw "Unexpected installed DisplayVersion: $($reg.DisplayVersion)" }
+          foreach ($bin in @("pecofence.exe", "pecofence-cli.exe", "pecofence-watchdog.exe", "Uninstall.exe")) {
+            if (!(Test-Path -LiteralPath (Join-Path $installDir $bin) -PathType Leaf)) {
+              throw "NSIS install missing expected file: $bin"
+            }
+          }
+          & (Join-Path $installDir "pecofence-cli.exe") --version
+          if ($LASTEXITCODE -ne 0) { throw "Installed pecofence-cli.exe --version failed" }
+          $uninstallProc = Start-Process -FilePath (Join-Path $installDir "Uninstall.exe") -ArgumentList "/S" -Wait -PassThru
+          if ($uninstallProc.ExitCode -ne 0) { throw "NSIS silent uninstall failed with exit code $($uninstallProc.ExitCode)" }
+          if (Test-Path -LiteralPath "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PecoFence") {
+            throw "NSIS uninstall left behind Uninstall registry key"
+          }
+
+          python scripts/package_desktop.py latest-manifest `
+            --version $version `
+            --zip "dist/pecofence-$version-x64.zip" `
+            --setup $setup `
+            --repo $env:GITHUB_REPOSITORY `
+            --git-sha $gitSha `
+            --git-rev $gitRev `
+            --out "dist/latest.json"
+          if ($LASTEXITCODE -ne 0) { throw "Failed to generate latest.json." }
+      - name: Create or update GitHub Release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          PUBLISH_RELEASE: ${{ inputs.publish == true }}
         run: |
           $version = $env:GITHUB_REF_NAME.Substring(1)
-          $assets = @("dist/pecofence-$version-x64.zip", "dist/pecofence-$version-x64.zip.sha256")
+          $tag = $env:GITHUB_REF_NAME
+          $assets = @(
+            "dist/pecofence-$version-x64.zip",
+            "dist/pecofence-$version-x64.zip.sha256",
+            "dist/pecofence-$version-x64-setup.exe",
+            "dist/pecofence-$version-x64-setup.exe.sha256",
+            "dist/latest.json"
+          )
           foreach ($asset in $assets) {
             if (!(Test-Path -LiteralPath $asset -PathType Leaf)) { throw "Missing verified release asset: $asset" }
           }
-          gh release create $env:GITHUB_REF_NAME @assets --draft --verify-tag --generate-notes --title "PecoFence $env:GITHUB_REF_NAME"
+
+          $existing = gh release view $tag --json isDraft 2>$null
+          if ($LASTEXITCODE -eq 0 -and $existing) {
+            $parsed = $existing | ConvertFrom-Json
+            if (-not $parsed.isDraft) {
+              throw "Release $tag is already published; refusing to overwrite."
+            }
+            gh release upload $tag @assets --clobber
+            if ($LASTEXITCODE -ne 0) { throw "Failed to upload assets to existing draft $tag." }
+          } else {
+            gh release create $tag @assets --draft --verify-tag --generate-notes --title "PecoFence $tag"
+            if ($LASTEXITCODE -ne 0) { throw "Failed to create draft release $tag." }
+          }
+
+          if ($env:PUBLISH_RELEASE -eq "True") {
+            if ($tag -like "*-*") {
+              gh release edit $tag --draft=false --prerelease --latest=false
+            } else {
+              gh release edit $tag --draft=false --latest
+            }
+            if ($LASTEXITCODE -ne 0) { throw "Failed to publish release $tag." }
+          }

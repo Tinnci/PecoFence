@@ -512,6 +512,54 @@ class PackagingTests(unittest.TestCase):
         self.assertFalse(any("webview" in name.casefold() for name in portable["files"]))
         self.assertFalse(any("webview" in name.casefold() for name in msix["files"]))
 
+    def test_latest_manifest_writes_verified_zip_and_setup_entries(self):
+        zip_path = self.root / "pecofence-0.0.8-x64.zip"
+        setup_path = self.root / "pecofence-0.0.8-x64-setup.exe"
+        zip_path.write_bytes(b"zip-bytes")
+        setup_path.write_bytes(b"setup-bytes")
+        out = self.root / "latest.json"
+        args = pkg.build_parser().parse_args(
+            [
+                "latest-manifest",
+                "--version",
+                "v0.0.8",
+                "--zip",
+                str(zip_path),
+                "--setup",
+                str(setup_path),
+                "--git-sha",
+                "5dea2f7",
+                "--git-rev",
+                "21",
+                "--notes",
+                "Bug fixes",
+                "--out",
+                str(out),
+            ]
+        )
+        result = pkg.execute(args)
+        self.assertEqual(result["version"], "0.0.8")
+        manifest = json.loads(out.read_text(encoding="utf-8"))
+        self.assertEqual(manifest["version"], "0.0.8")
+        self.assertEqual(manifest["notes"], "Bug fixes")
+        self.assertEqual(manifest["git_sha"], "5dea2f7")
+        self.assertEqual(manifest["git_rev"], "21")
+        self.assertEqual(
+            manifest["release_url"], "https://github.com/Tinnci/PecoFence/releases/tag/v0.0.8"
+        )
+        self.assertTrue(manifest["pub_date"].endswith("Z"))
+        win = manifest["platforms"]["windows-x86_64"]
+        self.assertEqual(
+            win["url"],
+            "https://github.com/Tinnci/PecoFence/releases/download/v0.0.8/pecofence-0.0.8-x64.zip",
+        )
+        self.assertEqual(win["sha256"], pkg.digest(b"zip-bytes"))
+        self.assertEqual(
+            win["setup_url"],
+            "https://github.com/Tinnci/PecoFence/releases/download/v0.0.8/pecofence-0.0.8-x64-setup.exe",
+        )
+        self.assertEqual(win["setup_sha256"], pkg.digest(b"setup-bytes"))
+
 
 if __name__ == "__main__":
     unittest.main()
