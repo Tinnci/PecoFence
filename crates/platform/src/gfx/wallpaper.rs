@@ -1,6 +1,7 @@
 //! Per-monitor wallpaper discovery (`IDesktopWallpaper`) and WIC decoding to a small BGRA buffer.
 
 use crate::bindings::*;
+use crate::com::take_co_task_mem_string as take_string;
 use crate::wide::to_wide;
 use std::path::{Path, PathBuf};
 use windows_core::{Interface, PCWSTR, Result};
@@ -31,18 +32,6 @@ pub struct WallpaperSnapshot {
     /// Solid background colour (RGB) shown where the picture does not cover.
     pub background: [u8; 3],
     pub monitors: Vec<MonitorWallpaper>,
-}
-
-fn take_string(pwstr: windows_core::PWSTR) -> String {
-    if pwstr.is_null() {
-        return String::new();
-    }
-    // SAFETY: the shell allocated this NUL-terminated string with CoTaskMemAlloc.
-    unsafe {
-        let s = pwstr.to_string().unwrap_or_default();
-        CoTaskMemFree(pwstr.0.cast());
-        s
-    }
 }
 
 impl WallpaperSnapshot {

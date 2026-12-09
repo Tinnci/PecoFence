@@ -122,19 +122,20 @@ impl App {
         }
     }
 
-    /// Moves portal items out to the real desktop and routes them into `to` once they appear.
-    pub(super) fn move_portal_items_to_desktop(&mut self, items: &[ItemId], to: FenceId) {
+    /// Moves or copies `paths` onto the user desktop and pre-registers `PendingRoute` entries
+    /// so the arriving desktop items are placed into `to` (bypassing auto-rules).
+    pub(super) fn route_paths_to_desktop_fence(
+        &mut self,
+        paths: Vec<PathBuf>,
+        to: FenceId,
+        copy: bool,
+        what: &'static str,
+    ) -> bool {
         let Some(desktop) = shell::user_desktop() else {
-            return;
+            return false;
         };
-        let paths: Vec<PathBuf> = items
-            .iter()
-            .filter(|id| self.state.is_portal_item(**id))
-            .filter_map(|id| self.state.item(*id))
-            .filter_map(|it| it.key.as_path().map(PathBuf::from))
-            .collect();
         if paths.is_empty() {
-            return;
+            return false;
         }
         let routed: Vec<PathBuf> = paths
             .iter()
@@ -154,16 +155,26 @@ impl App {
         self.start_fileop(FileOp {
             paths,
             dest: desktop,
-            copy: false,
+            copy,
             rename_on_collision: false,
             owner,
-            then: FileOpThen::ToDesktop {
-                routed,
-                copy: false,
-                what: "moved out of portal to the desktop",
-            },
+            then: FileOpThen::ToDesktop { routed, copy, what },
         });
-        self.refresh_portals();
+        true
+    }
+
+    /// Moves portal items out to the real desktop and routes them into `to` once they appear.
+    pub(super) fn move_portal_items_to_desktop(&mut self, items: &[ItemId], to: FenceId) {
+        let paths: Vec<PathBuf> = items
+            .iter()
+            .filter(|id| self.state.is_portal_item(**id))
+            .filter_map(|id| self.state.item(*id))
+            .filter_map(|it| it.key.as_path().map(PathBuf::from))
+            .collect();
+        if self.route_paths_to_desktop_fence(paths, to, false, "moved out of portal to the desktop")
+        {
+            self.refresh_portals();
+        }
     }
 
     pub(super) fn begin_item_rename(&mut self, fence: FenceId, item: ItemId) {
@@ -242,6 +253,14 @@ impl App {
     }
 
     /// Renames the file behind an item to `name` (+ the hidden extension Explorer would keep).
+    /// Probes OS metadata and Shell display name for a renamed desktop path, then applies the
+    /// pure in-memory re-key transition on `AppState`.
+    pub(super) fn rename_state_item(&mut self, old: &Path, new: &Path) -> bool {
+        let is_folder = std::fs::metadata(new).ok().map(|m| m.is_dir());
+        let display_name = shell::display_name(new);
+        self.state.rename_item(old, new, is_folder, display_name)
+    }
+
     pub(super) fn rename_item_file(&mut self, item: ItemId, name: &str) {
         if self.state.item(item).is_some_and(|it| it.is_namespace()) {
             return;
@@ -304,7 +323,7 @@ impl App {
                         }
                     }
                     self.refresh_portals_in(&[parent.to_path_buf()]);
-                } else if self.state.rename_item(&old, &new) {
+                } else if self.rename_state_item(&old, &new) {
                     let fences: Vec<FenceId> = self.state.fences().iter().map(|f| f.id).collect();
                     for f in fences {
                         if self

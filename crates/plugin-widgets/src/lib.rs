@@ -196,17 +196,42 @@ fn create(kind: Kind, ctx: PluginContext, input: CreatePanel) -> Result<Box<dyn 
     }))
 }
 
+pub(crate) fn widget_descriptor(
+    id: &'static str,
+    display_name: &'static str,
+    auto_edit_on_create: bool,
+) -> ProviderDescriptor {
+    ProviderDescriptor {
+        id,
+        display_name,
+        api_major: 1,
+        config_major: 1,
+        required_services: &["theme"],
+        grid: crate::grid::span_rules(id),
+        auto_edit_on_create,
+    }
+}
+
+pub(crate) fn bind_mount(
+    expected: InstanceKey,
+    slot: &mut Option<MountKey>,
+    ctx: MountContext,
+    kind: &str,
+) -> Result<()> {
+    if ctx.key.instance != expected {
+        return Err(Error::Invalid(format!("mount belongs to another {kind}")));
+    }
+    *slot = Some(ctx.key);
+    Ok(())
+}
+
+pub(crate) fn read_theme(ctx: &PluginContext) -> Option<std::sync::Arc<ThemeSnapshot>> {
+    ctx.theme.with(|service| service.snapshot()).ok()
+}
+
 impl PanelProvider for ClockPlugin {
     fn descriptor(&self) -> ProviderDescriptor {
-        ProviderDescriptor {
-            id: CLOCK_PROVIDER,
-            display_name: "数字时钟",
-            api_major: 1,
-            config_major: 1,
-            required_services: &["theme"],
-            grid: crate::grid::span_rules(CLOCK_PROVIDER),
-            auto_edit_on_create: false,
-        }
+        widget_descriptor(CLOCK_PROVIDER, "数字时钟", false)
     }
 
     fn validate(&self, config: &PanelConfig) -> Result<()> {
@@ -220,15 +245,7 @@ impl PanelProvider for ClockPlugin {
 
 impl PanelProvider for CalendarPlugin {
     fn descriptor(&self) -> ProviderDescriptor {
-        ProviderDescriptor {
-            id: CALENDAR_PROVIDER,
-            display_name: "日历",
-            api_major: 1,
-            config_major: 1,
-            required_services: &["theme"],
-            grid: crate::grid::span_rules(CALENDAR_PROVIDER),
-            auto_edit_on_create: false,
-        }
+        widget_descriptor(CALENDAR_PROVIDER, "日历", false)
     }
 
     fn validate(&self, config: &PanelConfig) -> Result<()> {
@@ -325,11 +342,7 @@ impl PanelInstance for TimeWidget {
     }
 
     fn mount(&mut self, ctx: MountContext) -> Result<()> {
-        if ctx.key.instance != self.key {
-            return Err(Error::Invalid("mount belongs to another instance".into()));
-        }
-        self.mount = Some(ctx.key);
-        Ok(())
+        bind_mount(self.key, &mut self.mount, ctx, "instance")
     }
 
     fn event(&mut self, event: PanelEvent) -> Result<PanelUpdate> {
@@ -339,7 +352,7 @@ impl PanelInstance for TimeWidget {
         match event {
             PanelEvent::Wake => Ok(invalidate()),
             PanelEvent::ThemeChanged { .. } => {
-                self.theme = self.ctx.theme.with(|service| service.snapshot()).ok();
+                self.theme = read_theme(&self.ctx);
                 Ok(invalidate())
             }
             PanelEvent::Invoke { action, .. } if self.menu_config(action).is_some() => {

@@ -1,9 +1,17 @@
 //! Default presentation changes are prepared and validated before the live document changes.
-use super::*;
+use super::AppState;
+#[cfg(test)]
+use pecofence_core::ContentSpec;
 use pecofence_core::default_template::{
     self, DefaultPresetOperation as Operation, DefaultRole as Role, Placement, TemplateSize,
 };
-use pecofence_core::{ContentId, PanelSpec, WidgetSpan, WorkspaceAppearance};
+use pecofence_core::geometry::WorkArea;
+use pecofence_core::rules::{RuleSet, Target};
+use pecofence_core::{
+    Container, ContainerId, ContentId, ContentInstance, Layout, NormGeometry, PanelSpec,
+    WidgetSpan, WorkspaceAppearance,
+};
+use std::collections::{HashMap, HashSet};
 
 fn create(role: Role, icon_size: u32) -> ContentInstance {
     let title = pecofence_core::i18n::text(role.title());

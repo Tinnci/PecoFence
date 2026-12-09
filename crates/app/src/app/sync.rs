@@ -28,7 +28,7 @@ impl App {
                 FsEvent::RenamedOld(p) => pending_old = Some(p.clone()),
                 FsEvent::RenamedNew(new) => {
                     if let Some(old) = pending_old.take()
-                        && self.state.rename_item(&old, new)
+                        && self.rename_state_item(&old, new)
                     {
                         renamed += 1;
                         tracing::info!(from = %old.display(), to = %new.display(), "item renamed in place");

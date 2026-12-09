@@ -16,10 +16,12 @@ use projection::{action_confirmation_text, apply_command, confirmation_label, pa
 
 use crate::commands::{Command, CommandQueue};
 use crate::settings_ui::{ContentOptions, SettingsView};
-use pecofence_core::rules::{Rule, RuleSet, Target};
+#[cfg(test)]
+use pecofence_core::rules::Rule;
+use pecofence_core::rules::Target;
 use pecofence_core::settings_protocol::{
     Action, ContainerChange, ContentChange, DocumentStamp, Receipt, Request, RuleChange,
-    RuleDraft as RuleCommandDraft, SettingChange, SettingsCommand, VERSION,
+    SettingChange, SettingsCommand,
 };
 use pecofence_core::{ContainerId, ContentId, RuleId};
 use pecofence_platform::{HWND, tray::OwnedIcon, window};

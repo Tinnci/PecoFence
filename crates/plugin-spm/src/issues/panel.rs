@@ -117,15 +117,7 @@ impl Default for State {
 pub struct IssuesPlugin;
 impl PanelProvider for IssuesPlugin {
     fn descriptor(&self) -> ProviderDescriptor {
-        ProviderDescriptor {
-            id: PROVIDER_ID,
-            display_name: "我的问题",
-            api_major: 1,
-            config_major: 1,
-            required_services: &["render", "theme", "ipc"],
-            grid: None,
-            auto_edit_on_create: false,
-        }
+        crate::panel_support::spm_descriptor(PROVIDER_ID, "我的问题", 1)
     }
     fn validate(&self, config: &PanelConfig) -> Result<()> {
         if config.version != 1 {
@@ -243,8 +235,7 @@ impl Panel {
         self.view_revision += 1;
     }
     fn send(&mut self, request: Request) -> Result<()> {
-        let bytes = crate::encode_request(&request)?;
-        match self.ctx.ipc.with(|ipc| ipc.send(&self.ctx.scope, bytes)) {
+        match crate::panel_support::send_request(&self.ctx, &request)? {
             Ok(token) => {
                 self.pending.insert(token);
             }
@@ -777,9 +768,7 @@ impl PanelInstance for Panel {
     }
     fn begin_stop(&mut self, _: StopReason) {
         self.stopped = true;
-        for token in self.pending.drain() {
-            let _ = self.ctx.ipc.with(|ipc| ipc.cancel(token));
-        }
+        crate::panel_support::cancel_pending(&self.ctx, &mut self.pending);
     }
     fn next_wake_after(&self) -> Option<Duration> {
         // Publish the chrome again after the fence HWND exists, as the CI panel does.
@@ -787,13 +776,7 @@ impl PanelInstance for Panel {
             self.stopped,
             self.chrome_warmup_until,
             self.published_chrome,
-            || {
-                self.demo.is_none().then(|| {
-                    REFRESH
-                        .saturating_sub(self.last_refresh.elapsed())
-                        .max(Duration::from_secs(1))
-                })
-            },
+            || crate::panel_support::refresh_due(self.demo.is_none(), REFRESH, self.last_refresh),
         )
     }
 }

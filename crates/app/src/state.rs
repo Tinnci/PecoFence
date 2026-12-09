@@ -1,18 +1,20 @@
 //! Application state: config + layout selection + desktop item catalog + rule routing.
 
-use pecofence_core::geometry::{self, PxRect, WorkArea};
-use pecofence_core::portal::{PortalHealth, PortalOutcome, PortalRead, PortalResult};
-use pecofence_core::rules::{Cond, Decision, RuleSet, Target, Template};
+use pecofence_core::geometry::{self, WorkArea};
+#[cfg(test)]
+use pecofence_core::portal::{PortalHealth, PortalOutcome, PortalResult};
+#[cfg(test)]
+use pecofence_core::rules::{Decision, Target};
 use pecofence_core::settings_protocol::{DocumentClock, DocumentStamp};
+#[cfg(test)]
+use pecofence_core::{AssignedBy, ContainerId, Origin, SortMode, Workspace};
 use pecofence_core::{
-    AssignedBy, Config, ConfigStore, Container, ContainerId, ContentInstance, ContentSpec, FenceId,
-    FenceKind, FenceSnapshot as Fence, FreshReason, IconKey, Item, ItemId, ItemKey, ItemRef,
-    ItemSourceSpec, Layout, LoadOutcome, MonitorIdentity, NormGeometry, Origin, SortMode,
-    TabDetach, Transition, Workspace, WorkspaceError,
+    Config, ConfigStore, Container, ContentInstance, ContentSpec, FenceId, FreshReason, IconKey,
+    Item, ItemId, ItemKey, ItemSourceSpec, Layout, LoadOutcome, MonitorIdentity,
 };
+#[cfg(test)]
 use pecofence_platform::RECT;
-use pecofence_platform::shell::{self, DesktopEntry, EntryOrigin};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 mod defaults;

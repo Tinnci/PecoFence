@@ -240,33 +240,12 @@ impl App {
                 if !foreign.is_empty() {
                     // Like Fences: dropping a file from elsewhere onto a fence moves it to the
                     // desktop and puts it in that fence (a PendingRoute bypasses the rules).
-                    if let Some(desktop) = shell::user_desktop() {
-                        let routed: Vec<PathBuf> = foreign
-                            .iter()
-                            .filter_map(|p| p.file_name().map(|n| desktop.join(n)))
-                            .collect();
-                        for path in &routed {
-                            self.pending_routes.push(PendingRoute {
-                                fence: to,
-                                path: path.clone(),
-                                since: Instant::now(),
-                                rename: false,
-                            });
-                        }
-                        let owner = self.window_for(to).map(|w| w.hwnd());
-                        self.start_fileop(FileOp {
-                            paths: foreign,
-                            dest: desktop,
-                            copy,
-                            rename_on_collision: false,
-                            owner,
-                            then: FileOpThen::ToDesktop {
-                                routed,
-                                copy,
-                                what: "dropped files placed on the desktop",
-                            },
-                        });
-                    }
+                    self.route_paths_to_desktop_fence(
+                        foreign,
+                        to,
+                        copy,
+                        "dropped files placed on the desktop",
+                    );
                 }
                 if !ids.is_empty() {
                     self.move_items(&ids, to);

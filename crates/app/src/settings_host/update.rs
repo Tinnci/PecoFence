@@ -1,4 +1,16 @@
-use super::*;
+use super::{
+    ContainerField, ContentKey, Message, Notice, Page, RequestKind, SettingsComponent, TextDraft,
+    TextField, parse_rgb, rule_editor, set_selected, tr,
+};
+use pecofence_core::RuleId;
+use pecofence_core::settings_protocol::{
+    ContainerChange, ContentChange, RuleChange, RuleDraft as RuleCommandDraft, SettingChange,
+    SettingsCommand,
+};
+use pecofence_platform::HWND;
+use std::collections::HashMap;
+use uuid::Uuid;
+use windows_reactor::{ComponentContext, NavigationViewDisplayMode};
 
 impl SettingsComponent {
     pub(super) fn handle_message(&mut self, message: Message, context: &ComponentContext<Self>) {

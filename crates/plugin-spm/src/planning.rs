@@ -42,15 +42,7 @@ pub fn demo_config() -> (u16, serde_json::Value) {
 pub struct PlanningPlugin;
 impl PanelProvider for PlanningPlugin {
     fn descriptor(&self) -> ProviderDescriptor {
-        ProviderDescriptor {
-            id: PROVIDER_ID,
-            display_name: "交付计划",
-            api_major: 1,
-            config_major: 1,
-            required_services: &["render", "theme", "ipc"],
-            grid: None,
-            auto_edit_on_create: false,
-        }
+        crate::panel_support::spm_descriptor(PROVIDER_ID, "交付计划", 1)
     }
     fn validate(&self, c: &PanelConfig) -> Result<()> {
         if c.version != 1 {
@@ -190,10 +182,7 @@ struct Panel {
 }
 impl Panel {
     fn send(&mut self, request: Request, page: Option<GetDeliveryPlanRequest>) -> Result<()> {
-        let token = self
-            .ctx
-            .ipc
-            .with(|ipc| ipc.send(&self.ctx.scope, crate::encode_request(&request)?))?;
+        let token = crate::panel_support::send_request(&self.ctx, &request)??;
         self.pending = Some((token, page));
         Ok(())
     }
@@ -460,11 +449,11 @@ impl PanelInstance for Panel {
             self.chrome_warmup_until,
             self.chrome_published,
             || {
-                self.config.selection.is_some().then(|| {
-                    Duration::from_secs(120)
-                        .saturating_sub(self.last.elapsed())
-                        .max(Duration::from_secs(1))
-                })
+                crate::panel_support::refresh_due(
+                    self.config.selection.is_some(),
+                    Duration::from_secs(120),
+                    self.last,
+                )
             },
         )
     }

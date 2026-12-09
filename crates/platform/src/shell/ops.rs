@@ -1,6 +1,7 @@
 //! Shell services: known folders, desktop entries, icons/thumbnails, launching, shortcut targets.
 
 use crate::bindings::*;
+use crate::com::take_co_task_mem_string as take_string;
 use crate::wide::to_wide;
 use std::os::windows::fs::MetadataExt;
 use std::path::{Path, PathBuf};
@@ -9,18 +10,6 @@ use windows_core::{GUID, Interface, PCWSTR, PWSTR, Result};
 // FOLDERID_Desktop / FOLDERID_PublicDesktop (KnownFolders.h).
 const FOLDERID_DESKTOP: GUID = GUID::from_u128(0xB4BFCC3A_DB2C_424C_B029_7FE99A87C641);
 const FOLDERID_PUBLIC_DESKTOP: GUID = GUID::from_u128(0xC4AA340D_F20F_4863_AFEF_F87EF2E6BA25);
-
-fn take_string(pwstr: PWSTR) -> String {
-    if pwstr.is_null() {
-        return String::new();
-    }
-    // SAFETY: shell-allocated NUL-terminated string; freed exactly once.
-    unsafe {
-        let s = pwstr.to_string().unwrap_or_default();
-        CoTaskMemFree(pwstr.0.cast());
-        s
-    }
-}
 
 fn known_folder(id: &GUID) -> Option<PathBuf> {
     // SAFETY: plain FFI call; result freed by take_string.

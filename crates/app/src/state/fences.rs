@@ -1,4 +1,12 @@
-use super::*;
+use super::AppState;
+use pecofence_core::geometry::{self, PxRect, WorkArea};
+use pecofence_core::rules::{Target, Template};
+use pecofence_core::{
+    AssignedBy, Container, ContainerId, ContentInstance, FenceId, FenceSnapshot as Fence, ItemId,
+    ItemKey, Layout, NormGeometry, SortMode, TabDetach, Transition, Workspace, WorkspaceError,
+};
+use pecofence_platform::RECT;
+use std::path::Path;
 
 impl AppState {
     pub fn fences(&self) -> Vec<Fence> {

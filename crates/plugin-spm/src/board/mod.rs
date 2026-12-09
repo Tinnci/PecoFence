@@ -82,15 +82,7 @@ pub struct BoardPlugin;
 
 impl PanelProvider for BoardPlugin {
     fn descriptor(&self) -> ProviderDescriptor {
-        ProviderDescriptor {
-            id: PROVIDER_ID,
-            display_name: "交付看板",
-            api_major: 1,
-            config_major: CONFIG_VERSION,
-            required_services: &["render", "theme", "ipc"],
-            grid: None,
-            auto_edit_on_create: false,
-        }
+        crate::panel_support::spm_descriptor(PROVIDER_ID, "交付看板", CONFIG_VERSION)
     }
 
     fn validate(&self, config: &PanelConfig) -> Result<()> {

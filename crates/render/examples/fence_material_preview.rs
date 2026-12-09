@@ -10,6 +10,9 @@
 //! Composition and DWM clip the real windows; this export clips in software with the same
 //! antialiased rounded outline. No windows, desktop capture or configuration access.
 
+mod common;
+
+use common::save_bmp;
 use pecofence_render::{
     BitmapCache, ColorF, Image, Matrix3x2, MonitorBackdrop, Rect, RoundedRect, Theme, Vector2,
     WallpaperPosition,
@@ -17,28 +20,13 @@ use pecofence_render::{
     gpu_glass::GpuGlass,
     liquid_glass,
 };
-use std::{cell::RefCell, io::Write, path::Path, rc::Rc};
+use std::{cell::RefCell, rc::Rc};
 use windows_canvas::{GpuDevice, GradientStop, TextFormat};
 
 const PLATE: (f32, f32) = (300.0, 250.0);
 const CANVAS: (f32, f32) = (1060.0, 700.0);
 const ZOOM: u32 = 4;
 const CORNER_DIP: f32 = 36.0;
-
-fn save_bmp(path: &Path, width: u32, height: u32, pixels: &[u8]) -> std::io::Result<()> {
-    let mut f = std::fs::File::create(path)?;
-    f.write_all(b"BM")?;
-    f.write_all(&(54 + pixels.len() as u32).to_le_bytes())?;
-    f.write_all(&[0; 4])?;
-    f.write_all(&54u32.to_le_bytes())?;
-    f.write_all(&40u32.to_le_bytes())?;
-    f.write_all(&(width as i32).to_le_bytes())?;
-    f.write_all(&(-(height as i32)).to_le_bytes())?;
-    f.write_all(&1u16.to_le_bytes())?;
-    f.write_all(&32u16.to_le_bytes())?;
-    f.write_all(&[0; 24])?;
-    f.write_all(pixels)
-}
 
 /// A wallpaper with edges in every direction, so refraction and rims are visible: a light
 /// band over a dark one, a grid, diagonal colour stripes, discs and lines of "text".

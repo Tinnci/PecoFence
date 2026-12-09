@@ -2,28 +2,16 @@
 //! cargo run -p pecofence-render --example liquid_glass_preview -- .cache/liquid-glass-native.bmp
 //! No desktop capture, configuration writes or visible windows.
 
+mod common;
+
+use common::save_bmp;
 use pecofence_render::{
     BitmapCache, ColorF, Image, MonitorBackdrop, Rect, RoundedRect, Theme, Vector2,
     fence_chrome::{Backdrop, BackdropCrop, FenceChrome, FenceStyle, TitleDeco, TitleState},
     liquid_glass::{self, GlassOptics},
 };
-use std::{io::Write, path::Path, time::Instant};
+use std::{path::Path, time::Instant};
 use windows_canvas::{FontWeight, GpuDevice, GradientStop, TextFormat};
-
-fn save_bmp(path: &Path, width: u32, height: u32, pixels: &[u8]) -> std::io::Result<()> {
-    let mut f = std::fs::File::create(path)?;
-    f.write_all(b"BM")?;
-    f.write_all(&(54 + pixels.len() as u32).to_le_bytes())?;
-    f.write_all(&[0; 4])?;
-    f.write_all(&54u32.to_le_bytes())?;
-    f.write_all(&40u32.to_le_bytes())?;
-    f.write_all(&(width as i32).to_le_bytes())?;
-    f.write_all(&(-(height as i32)).to_le_bytes())?;
-    f.write_all(&1u16.to_le_bytes())?;
-    f.write_all(&32u16.to_le_bytes())?;
-    f.write_all(&[0; 24])?;
-    f.write_all(pixels)
-}
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let _ole = pecofence_platform::com::OleGuard::init()?;

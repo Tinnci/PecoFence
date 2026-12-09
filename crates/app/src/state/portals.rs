@@ -1,4 +1,11 @@
-use super::*;
+use super::{AppState, dir_prefix};
+use pecofence_core::portal::{PortalHealth, PortalOutcome, PortalRead, PortalResult};
+use pecofence_core::{
+    ContentSpec, FenceId, FenceSnapshot as Fence, Item, ItemId, ItemKey, Origin, SortMode,
+};
+use pecofence_platform::RECT;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 
 impl AppState {
     pub fn is_portal_item(&self, id: ItemId) -> bool {

@@ -960,15 +960,7 @@ pub struct SpmPlugin;
 
 impl PanelProvider for SpmPlugin {
     fn descriptor(&self) -> ProviderDescriptor {
-        ProviderDescriptor {
-            id: PROVIDER_ID,
-            display_name: "SPM",
-            api_major: 1,
-            config_major: 2,
-            required_services: &["render", "theme", "ipc"],
-            grid: None,
-            auto_edit_on_create: false,
-        }
+        crate::panel_support::spm_descriptor(PROVIDER_ID, "SPM", 2)
     }
 
     fn validate(&self, config: &PanelConfig) -> Result<()> {

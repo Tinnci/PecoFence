@@ -1,4 +1,16 @@
-use super::*;
+use super::{
+    Accepted, Confirmation, MAX_REQUESTS, MAX_SEQUENCE, Notice, Pending, RequestKind,
+    SettingsComponent, tr,
+};
+use crate::commands::{Command, SettingsCmd};
+use crate::settings_ui::{ContentOptions, SettingsView};
+use pecofence_core::rules::{Rule, RuleSet};
+use pecofence_core::settings_protocol::{
+    Action, ContainerChange, ContentChange, DocumentStamp, Receipt, Request, RuleChange,
+    SettingsCommand, VERSION,
+};
+use uuid::Uuid;
+use windows_reactor::ContentDialogResult;
 
 impl SettingsComponent {
     pub(super) fn update_projection(&mut self, client: Uuid, mut view: SettingsView) {

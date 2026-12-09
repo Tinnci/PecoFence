@@ -52,14 +52,7 @@ pub(super) fn on_mouseleave(
     // Leaving the client area into our own title bar is not leaving the
     // window; leaving onto a menu / an overlapping fence is, even while the
     // cursor is still inside our RECT (see WM_NCMOUSELEAVE).
-    let pt = window::cursor_pos();
-    let inside = desktop::root_ancestor(desktop::window_from_point(pt.x, pt.y)) == hwnd;
-    if !inside {
-        // A peek armed over the chevron / a tab must not open once the
-        // pointer has left the fence.
-        window::kill_timer(hwnd, TIMER_PEEK_OPEN);
-        peek_armed.set(false);
-    }
+    let inside = super::pointer_still_inside(hwnd, peek_armed);
     let mut guard = view.borrow_mut();
     if let Some(v) = guard.as_mut() {
         if !inside {

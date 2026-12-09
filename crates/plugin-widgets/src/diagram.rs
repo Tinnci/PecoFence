@@ -140,15 +140,7 @@ pub struct DiagramPlugin;
 
 impl PanelProvider for DiagramPlugin {
     fn descriptor(&self) -> ProviderDescriptor {
-        ProviderDescriptor {
-            id: DIAGRAM_PROVIDER,
-            display_name: "图表",
-            api_major: 1,
-            config_major: 1,
-            required_services: &["theme"],
-            grid: crate::grid::span_rules(DIAGRAM_PROVIDER),
-            auto_edit_on_create: true,
-        }
+        crate::widget_descriptor(DIAGRAM_PROVIDER, "图表", true)
     }
 
     fn validate(&self, config: &PanelConfig) -> Result<()> {
@@ -292,11 +284,7 @@ impl PanelInstance for DiagramWidget {
     }
 
     fn mount(&mut self, ctx: MountContext) -> Result<()> {
-        if ctx.key.instance != self.key {
-            return Err(Error::Invalid("mount belongs to another diagram".into()));
-        }
-        self.mount = Some(ctx.key);
-        Ok(())
+        crate::bind_mount(self.key, &mut self.mount, ctx, "diagram")
     }
 
     fn event(&mut self, event: PanelEvent) -> Result<PanelUpdate> {
@@ -305,7 +293,7 @@ impl PanelInstance for DiagramWidget {
         }
         match event {
             PanelEvent::ThemeChanged { .. } => {
-                self.theme = self.ctx.theme.with(|service| service.snapshot()).ok();
+                self.theme = crate::read_theme(&self.ctx);
                 Ok(self.redraw())
             }
             PanelEvent::Wake => Ok(self.redraw()),

@@ -1,5 +1,7 @@
 //! Material regression render over the real wallpaper, without capturing desktop windows.
 //! Args: output.bmp left top width height dpi-scale [gpu]
+mod common;
+
 use pecofence_platform::{com::OleGuard, wallpaper, window};
 use pecofence_render::{
     BitmapCache, Image, Matrix3x2, MonitorBackdrop, Theme, WallpaperPosition,
@@ -9,22 +11,11 @@ use pecofence_render::{
     gpu_glass::GpuGlass,
     liquid_glass::{self, GlassOptics},
 };
-use std::{cell::RefCell, io::Write, path::Path, rc::Rc};
+use std::{cell::RefCell, path::Path, rc::Rc};
 use windows_canvas::GpuDevice;
 
 fn save_bmp(path: &Path, image: &Image) -> std::io::Result<()> {
-    let mut f = std::fs::File::create(path)?;
-    f.write_all(b"BM")?;
-    f.write_all(&(54 + image.bgra.len() as u32).to_le_bytes())?;
-    f.write_all(&[0; 4])?;
-    f.write_all(&54u32.to_le_bytes())?;
-    f.write_all(&40u32.to_le_bytes())?;
-    f.write_all(&(image.width as i32).to_le_bytes())?;
-    f.write_all(&(-(image.height as i32)).to_le_bytes())?;
-    f.write_all(&1u16.to_le_bytes())?;
-    f.write_all(&32u16.to_le_bytes())?;
-    f.write_all(&[0; 24])?;
-    f.write_all(&image.bgra)
+    common::save_bmp(path, image.width, image.height, &image.bgra)
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {

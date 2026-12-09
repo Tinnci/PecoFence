@@ -181,14 +181,7 @@ pub(super) struct Builder<'a> {
     pub(super) clip: Option<RectDip>,
 }
 
-pub(super) fn rect(x: f32, y: f32, w: f32, h: f32) -> RectDip {
-    RectDip {
-        x,
-        y,
-        w: w.max(0.0),
-        h: h.max(0.0),
-    }
-}
+pub(super) use crate::scene_builder::r as rect;
 
 pub(super) fn intersect(a: RectDip, b: RectDip) -> Option<RectDip> {
     let x = a.x.max(b.x);

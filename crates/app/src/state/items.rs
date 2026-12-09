@@ -1,4 +1,12 @@
-use super::*;
+use super::{AppState, ORPHAN_GC_SECS, SyncReport};
+use pecofence_core::rules::{Cond, Decision, Target};
+use pecofence_core::{
+    AssignedBy, ContentSpec, FenceId, FenceKind, FenceSnapshot as Fence, Item, ItemId, ItemKey,
+    ItemRef, Origin, SortMode,
+};
+use pecofence_platform::shell::{self, DesktopEntry, EntryOrigin};
+use std::collections::HashSet;
+use std::path::Path;
 
 impl AppState {
     // ---- desktop items ---------------------------------------------------------------------
@@ -278,7 +286,16 @@ impl AppState {
     }
 
     /// Re-keys an item after a rename so it stays in its fence. Returns false if unknown.
-    pub fn rename_item(&mut self, old: &Path, new: &Path) -> bool {
+    ///
+    /// Callers supply OS-observed `is_folder` and `display_name` so `AppState` stays free of
+    /// synchronous filesystem and Shell I/O.
+    pub fn rename_item(
+        &mut self,
+        old: &Path,
+        new: &Path,
+        is_folder: Option<bool>,
+        display_name: Option<String>,
+    ) -> bool {
         let old_key = ItemKey::from_path(&old.to_string_lossy());
         let Some(id) = self.catalog.remove(&old_key) else {
             return false;
@@ -287,12 +304,10 @@ impl AppState {
         let Some(item) = self.config.items.get_mut(&id) else {
             return false;
         };
-        let is_folder = std::fs::metadata(new)
-            .map(|m| m.is_dir())
-            .unwrap_or(item.is_folder);
+        let is_folder = is_folder.unwrap_or(item.is_folder);
         item.key = new_key.clone();
         item.is_folder = is_folder;
-        item.display_name = shell::display_name(new).unwrap_or_else(|| {
+        item.display_name = display_name.unwrap_or_else(|| {
             new.file_stem()
                 .map(|s| s.to_string_lossy().to_string())
                 .unwrap_or_default()

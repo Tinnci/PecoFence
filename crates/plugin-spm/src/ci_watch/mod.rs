@@ -111,15 +111,7 @@ pub enum Target {
 pub struct CiWatchPlugin;
 impl PanelProvider for CiWatchPlugin {
     fn descriptor(&self) -> ProviderDescriptor {
-        ProviderDescriptor {
-            id: PROVIDER_ID,
-            display_name: "CI/CD",
-            api_major: 1,
-            config_major: 1,
-            required_services: &["render", "theme", "ipc"],
-            grid: None,
-            auto_edit_on_create: false,
-        }
+        crate::panel_support::spm_descriptor(PROVIDER_ID, "CI/CD", 1)
     }
     fn validate(&self, config: &PanelConfig) -> Result<()> {
         if config.version != 1 {
@@ -250,8 +242,7 @@ impl Panel {
         self.view_revision += 1;
     }
     fn send(&mut self, request: Request) -> Result<()> {
-        let bytes = crate::encode_request(&request)?;
-        match self.ctx.ipc.with(|ipc| ipc.send(&self.ctx.scope, bytes)) {
+        match crate::panel_support::send_request(&self.ctx, &request)? {
             Ok(token) => {
                 self.pending.insert(token);
             }
@@ -854,9 +845,7 @@ impl PanelInstance for Panel {
     }
     fn begin_stop(&mut self, _: StopReason) {
         self.stopped = true;
-        for token in self.pending.drain() {
-            let _ = self.ctx.ipc.with(|ipc| ipc.cancel(token));
-        }
+        crate::panel_support::cancel_pending(&self.ctx, &mut self.pending);
     }
     fn next_wake_after(&self) -> Option<Duration> {
         // The first host wake can precede the fence HWND. Publish again after it
@@ -866,11 +855,11 @@ impl PanelInstance for Panel {
             self.chrome_warmup_until,
             self.published_chrome,
             || {
-                (!self.config.demo).then(|| {
-                    self.cadence()
-                        .saturating_sub(self.last_refresh.elapsed())
-                        .max(Duration::from_secs(1))
-                })
+                crate::panel_support::refresh_due(
+                    !self.config.demo,
+                    self.cadence(),
+                    self.last_refresh,
+                )
             },
         )
     }

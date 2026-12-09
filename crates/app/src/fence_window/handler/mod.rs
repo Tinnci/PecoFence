@@ -11,6 +11,20 @@ mod mouse_move;
 mod nc;
 mod timers;
 
+/// Returns whether the pointer is still over `hwnd` (including across client/non-client
+/// boundaries). When the pointer has left `hwnd` (e.g. onto a popup menu or another fence),
+/// cancels any pending hover-peek timer. Call with no borrow of `view` held: `WindowFromPoint`
+/// sends `WM_NCHITTEST` synchronously.
+pub(super) fn pointer_still_inside(hwnd: HWND, peek_armed: &Cell<bool>) -> bool {
+    let pt = window::cursor_pos();
+    let inside = desktop::root_ancestor(desktop::window_from_point(pt.x, pt.y)) == hwnd;
+    if !inside {
+        window::kill_timer(hwnd, TIMER_PEEK_OPEN);
+        peek_armed.set(false);
+    }
+    inside
+}
+
 /// Grants the fence the focus session (SetForegroundWindow) and reconciles the optimistic
 /// accent the click already painted: a WS_EX_NOACTIVATE tool window the system refuses to
 /// activate never receives WM_ACTIVATE, so without this check its selection would stay in

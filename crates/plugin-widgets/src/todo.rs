@@ -112,15 +112,7 @@ pub struct TodoPlugin;
 
 impl PanelProvider for TodoPlugin {
     fn descriptor(&self) -> ProviderDescriptor {
-        ProviderDescriptor {
-            id: TODO_PROVIDER,
-            display_name: "待办清单",
-            api_major: 1,
-            config_major: 1,
-            required_services: &["theme"],
-            grid: crate::grid::span_rules(TODO_PROVIDER),
-            auto_edit_on_create: true,
-        }
+        crate::widget_descriptor(TODO_PROVIDER, "待办清单", true)
     }
 
     fn validate(&self, config: &PanelConfig) -> Result<()> {
@@ -129,7 +121,7 @@ impl PanelProvider for TodoPlugin {
 
     fn create(&self, ctx: PluginContext, input: CreatePanel) -> Result<Box<dyn PanelInstance>> {
         Ok(Box::new(TodoWidget {
-            theme: ctx.theme.with(|service| service.snapshot()).ok(),
+            theme: crate::read_theme(&ctx),
             ctx,
             key: input.key,
             mount: None,
@@ -318,13 +310,7 @@ impl PanelInstance for TodoWidget {
     }
 
     fn mount(&mut self, ctx: MountContext) -> Result<()> {
-        if ctx.key.instance != self.key {
-            return Err(Error::Invalid(
-                "mount belongs to another TODO instance".into(),
-            ));
-        }
-        self.mount = Some(ctx.key);
-        Ok(())
+        crate::bind_mount(self.key, &mut self.mount, ctx, "TODO instance")
     }
 
     fn event(&mut self, event: PanelEvent) -> Result<PanelUpdate> {
@@ -333,7 +319,7 @@ impl PanelInstance for TodoWidget {
         }
         match event {
             PanelEvent::ThemeChanged { .. } => {
-                self.theme = self.ctx.theme.with(|service| service.snapshot()).ok();
+                self.theme = crate::read_theme(&self.ctx);
                 Ok(self.redraw())
             }
             PanelEvent::Wake => Ok(self.redraw()),

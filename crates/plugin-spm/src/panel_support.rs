@@ -2,9 +2,51 @@
 
 use crate::board::text::HostMeasure;
 use pecofence_plugin_api::{
-    Capability, RenderService, TextSpec, design::ContentScale, scene::SceneNode,
+    Capability, PluginContext, ProviderDescriptor, RenderService, Result, TextSpec, Token,
+    design::ContentScale, scene::SceneNode,
 };
+use spm_contracts::Request;
+use std::collections::HashSet;
 use std::time::{Duration, Instant};
+
+pub(crate) const fn spm_descriptor(
+    id: &'static str,
+    display_name: &'static str,
+    config_major: u16,
+) -> ProviderDescriptor {
+    ProviderDescriptor {
+        id,
+        display_name,
+        api_major: 1,
+        config_major,
+        required_services: &["render", "theme", "ipc"],
+        grid: None,
+        auto_edit_on_create: false,
+    }
+}
+
+pub(crate) fn send_request(ctx: &PluginContext, request: &Request) -> Result<Result<Token>> {
+    let bytes = crate::encode_request(request)?;
+    Ok(ctx.ipc.with(|ipc| ipc.send(&ctx.scope, bytes)))
+}
+
+pub(crate) fn cancel_pending(ctx: &PluginContext, pending: &mut HashSet<Token>) {
+    for token in pending.drain() {
+        let _ = ctx.ipc.with(|ipc| ipc.cancel(token));
+    }
+}
+
+pub(crate) fn refresh_due(
+    enabled: bool,
+    cadence: Duration,
+    last_refresh: Instant,
+) -> Option<Duration> {
+    enabled.then(|| {
+        cadence
+            .saturating_sub(last_refresh.elapsed())
+            .max(Duration::from_secs(1))
+    })
+}
 
 pub(crate) fn scale_nodes(nodes: &mut [SceneNode], scale: ContentScale) {
     for node in nodes {
