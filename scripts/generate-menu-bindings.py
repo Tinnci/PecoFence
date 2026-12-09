@@ -23,7 +23,7 @@ def main() -> None:
         )
     )
     core = next(
-        p for p in metadata["packages"] if p["name"] == "windows-core" and p["version"] == "0.100.0"
+        p for p in metadata["packages"] if p["name"] == "windows-core" and p["version"] == "0.101.0"
     )
     winmd = Path(core["manifest_path"]).parents[3] / "crates/tools/reactor-metadata/winmd"
     if not winmd.is_dir():

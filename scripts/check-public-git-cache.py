@@ -18,7 +18,7 @@ import tempfile
 from pathlib import Path
 
 WINDOWS_RS_URL = "https://github.com/microsoft/windows-rs"
-WINDOWS_RS_REVISION = "2672e615d9cc0771448a781f3b2fe34e7fd08c6a"
+WINDOWS_RS_REVISION = "0ac578e045b59c383da5a27d6e28a3332ba9cb5c"
 # Cargo's URL-derived name for this source in `CARGO_HOME/git/db`.
 WINDOWS_RS_DB_NAME = "windows-rs-a5de4a2dc783ec71"
 FULL_REVISION = re.compile(r"^[0-9a-f]{40}$")

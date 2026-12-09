@@ -77,15 +77,21 @@ if [ "$PROFILE" = test ]; then
   exit 0
 fi
 case "$PROFILE_DIR" in
-  debug|release) ;;
+  debug|release)
+    cargo build --locked --target "$TRIPLE" --profile "$PROFILE" "${pkg_flags[@]}"
+    python3 scripts/stage-winappsdk-runtime.py stage --target-dir target --profile "$PROFILE_DIR" --target-triple "$TRIPLE"
+    ;;
+  release-fast)
+    cargo build --locked --target "$TRIPLE" --profile "$PROFILE" "${pkg_flags[@]}"
+    if [ "${PECOFENCE_STAGE_RUNTIME:-0}" = "1" ]; then
+      python3 scripts/stage-winappsdk-runtime.py stage --target-dir target --profile "$PROFILE_DIR" --target-triple "$TRIPLE"
+    fi
+    ;;
   *)
     echo "cannot stage the pinned Windows App SDK runtime for custom profile: $PROFILE_DIR" >&2
     exit 1
     ;;
 esac
-cargo build --locked --target "$TRIPLE" --profile "$PROFILE" "${pkg_flags[@]}"
-
-python3 scripts/stage-winappsdk-runtime.py stage --target-dir target --profile "$PROFILE_DIR" --target-triple "$TRIPLE"
 
 echo
 echo "artifacts under target/$TRIPLE/$PROFILE_DIR:"

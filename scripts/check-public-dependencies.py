@@ -138,7 +138,7 @@ def check(root: Path, metadata: dict | None = None) -> list[str]:
             or reactor_package.get("version") != WINDOWS_REACTOR_VERSION
         ):
             errors.append(
-                "vendor/windows-reactor must declare the exact windows-reactor 0.100.0 identity"
+                "vendor/windows-reactor must declare the exact windows-reactor 0.101.0 identity"
             )
     else:
         errors.append("missing manifest: vendor/windows-reactor/Cargo.toml")
@@ -203,7 +203,7 @@ def check(root: Path, metadata: dict | None = None) -> list[str]:
         or windows_reactors[0].get("source") is not None
         or windows_reactors[0].get("version") != WINDOWS_REACTOR_VERSION
     ):
-        errors.append("Cargo.lock must contain one local windows-reactor 0.100.0")
+        errors.append("Cargo.lock must contain one local windows-reactor 0.101.0")
     windows_rs_packages = []
     for package in lock["package"]:
         source = package.get("source")
@@ -274,7 +274,7 @@ def check(root: Path, metadata: dict | None = None) -> list[str]:
             != expected_reactor_manifest
         ):
             errors.append(
-                "resolved graph must contain local windows-reactor 0.100.0 from vendor/windows-reactor"
+                "resolved graph must contain local windows-reactor 0.101.0 from vendor/windows-reactor"
             )
         resolved_windows_rs_versions = {
             (package["name"], package["version"]) for package in resolved_windows_rs_packages

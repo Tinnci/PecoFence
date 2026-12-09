@@ -105,7 +105,7 @@ class CiActionContractTests(unittest.TestCase):
 
         git_cache = self.action_text[cache_start:cache_end]
         self.assertIn("${{ env.CARGO_HOME }}/git/db", git_cache)
-        self.assertIn("2672e615d9cc0771448a781f3b2fe34e7fd08c6a", git_cache)
+        self.assertIn("0ac578e045b59c383da5a27d6e28a3332ba9cb5c", git_cache)
         self.assertIn("uses: actions/cache/restore@", git_cache)
         self.assertNotIn("restore-keys:", git_cache)
         self.assertNotIn("target/", git_cache)
@@ -129,10 +129,13 @@ class CiActionContractTests(unittest.TestCase):
             self.action_text,
         )
 
-    def test_single_full_job_keeps_portable_artifact_and_reports(self):
-        self.assertNotIn("verification-mode: Quick", self.workflow_text)
+    def test_parallel_verify_and_build_jobs_keep_portable_artifact_and_reports(self):
+        self.assertIn("  verify:\n", self.workflow_text)
+        verify = self.workflow_text.split("  verify:\n", 1)[1].split("  build:\n", 1)[0]
+        self.assertIn("verification-mode: Quick", verify)
+        self.assertNotIn("needs:", verify)
         build = self.workflow_text.split("  build:\n", 1)[1]
-        self.assertIn("verification-mode: Full", build)
+        self.assertIn("verification-mode: ReleaseOnly", build)
         self.assertNotIn("needs:", build)
         self.assertIn("name: pecofence-portable", build)
         self.assertIn("if: always()", build)

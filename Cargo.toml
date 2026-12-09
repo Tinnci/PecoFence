@@ -74,13 +74,22 @@ windows-window = { git = "https://github.com/microsoft/windows-rs", rev = "0ac57
 
 [profile.release]
 opt-level = 3
-lto = "fat"
-codegen-units = 1
+lto = "thin"
+codegen-units = 4
 panic = "abort"
 # Symbols stay in the .pdb next to the exe (not shipped) so a crash offset from WER or
 # platform::crashlog can be symbolized after the fact; the exe itself carries no debug info.
 strip = false
 debug = "line-tables-only"
+
+# Local hot-iteration profile: fast incremental builds and parallel codegen (~10-15s rebuilds).
+# Official CI/Release packages always use `[profile.release]`.
+[profile.release-fast]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true
+debug = 0
 
 # Model/protocol validation is not a render hot path. Keep its generated serde
 # code compact without changing the renderer/platform optimization or symbols.

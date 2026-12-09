@@ -164,7 +164,7 @@ class PublicGitCacheTests(unittest.TestCase):
         with self.assertRaisesRegex(CACHE.CacheValidationError, "expected revision"):
             self.validate(expected_revision="f" * 40)
         with self.assertRaisesRegex(CACHE.CacheValidationError, "full 40-character"):
-            self.validate(expected_revision="2672e615")
+            self.validate(expected_revision="0ac578e0")
 
     def test_corrupt_git_object_is_rejected(self):
         loose_objects = [

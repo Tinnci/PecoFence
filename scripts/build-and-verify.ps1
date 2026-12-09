@@ -27,10 +27,10 @@ try {
   if ($SourceOnly -and $PSBoundParameters.ContainsKey("Mode") -and $Mode -ne "SourceOnly") {
     throw "Use either -SourceOnly or -Mode, not conflicting modes."
   }
-  if ($effectiveMode -notin @("SourceOnly", "Quick", "Full")) {
-    throw "Mode must be SourceOnly, Quick, or Full."
+  if ($effectiveMode -notin @("SourceOnly", "Quick", "ReleaseOnly", "Full")) {
+    throw "Mode must be SourceOnly, Quick, ReleaseOnly, or Full."
   }
-  $effectiveMode = @("SourceOnly", "Quick", "Full") |
+  $effectiveMode = @("SourceOnly", "Quick", "ReleaseOnly", "Full") |
     Where-Object { $_ -eq $effectiveMode }
   $run.Report.mode = $effectiveMode
   $budget = 0
@@ -43,8 +43,8 @@ try {
   foreach ($package in $packages) {
     if ($package -notmatch "^[A-Za-z0-9][A-Za-z0-9_-]*$") { throw "Invalid test package: $package" }
   }
-  if ($RequireCleanSource -and $effectiveMode -ne "Full") {
-    throw "RequireCleanSource is only valid in Full mode."
+  if ($RequireCleanSource -and $effectiveMode -notin @("Full", "ReleaseOnly")) {
+    throw "RequireCleanSource is only valid in Full or ReleaseOnly mode."
   }
   $powerShell = (Get-Process -Id $PID).Path
   $plan = @(Get-DesktopVerificationPlan $effectiveMode $Python $powerShell $TargetDir `

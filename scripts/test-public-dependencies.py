@@ -24,7 +24,7 @@ members = ["crates/spm-contracts", "crates/app"]
 exclude = ["vendor/windows-reactor"]
 [workspace.dependencies]
 spm-contracts = { version = "=0.1.0", path = "crates/spm-contracts" }
-windows-reactor = { version = "=0.100.0", path = "vendor/windows-reactor" }
+windows-reactor = { version = "=0.101.0", path = "vendor/windows-reactor" }
 """,
         )
         self.write(
@@ -47,10 +47,10 @@ windows-reactor = { workspace = true, features = ["test"] }
             """
 [package]
 name = "windows-reactor"
-version = "0.100.0"
+version = "0.101.0"
 
 [dependencies]
-windows-core = { version = "=0.100.0", git = "https://github.com/microsoft/windows-rs", rev = "2672e615d9cc0771448a781f3b2fe34e7fd08c6a" }
+windows-core = { version = "=0.101.0", git = "https://github.com/microsoft/windows-rs", rev = "0ac578e045b59c383da5a27d6e28a3332ba9cb5c" }
 """,
         )
         self.write(
@@ -62,12 +62,12 @@ version = "0.1.0"
 
 [[package]]
 name = "windows-core"
-version = "0.100.0"
-source = "git+https://github.com/microsoft/windows-rs?rev=2672e615d9cc0771448a781f3b2fe34e7fd08c6a#2672e615d9cc0771448a781f3b2fe34e7fd08c6a"
+version = "0.101.0"
+source = "git+https://github.com/microsoft/windows-rs?rev=0ac578e045b59c383da5a27d6e28a3332ba9cb5c#0ac578e045b59c383da5a27d6e28a3332ba9cb5c"
 
 [[package]]
 name = "windows-reactor"
-version = "0.100.0"
+version = "0.101.0"
 """,
         )
 
@@ -87,22 +87,22 @@ version = "0.100.0"
     def test_exact_windows_rs_pin_and_transitive_package_pass(self):
         with (self.root / "Cargo.lock").open("a") as file:
             file.write(
-                f'\n[[package]]\nname = "windows-collections"\nversion = "0.100.0"\n'
+                f'\n[[package]]\nname = "windows-collections"\nversion = "0.101.0"\n'
                 f'source = "{POLICY.WINDOWS_RS_SOURCE}"\n'
             )
         self.assertEqual(POLICY.check(self.root), [])
 
     def test_windows_rs_dependency_rejects_mutable_or_spoofed_pins(self):
         path = self.root / "vendor/windows-reactor/Cargo.toml"
-        valid = 'git = "https://github.com/microsoft/windows-rs", rev = "2672e615d9cc0771448a781f3b2fe34e7fd08c6a"'
+        valid = 'git = "https://github.com/microsoft/windows-rs", rev = "0ac578e045b59c383da5a27d6e28a3332ba9cb5c"'
         invalid = (
             'git = "https://github.com/microsoft/windows-rs", branch = "main"',
             'git = "https://github.com/microsoft/windows-rs", rev = "main"',
-            'git = "https://github.com/microsoft/windows-rs", tag = "v0.100.0", rev = "2672e615d9cc0771448a781f3b2fe34e7fd08c6a"',
-            'git = "https://user@github.com/microsoft/windows-rs", rev = "2672e615d9cc0771448a781f3b2fe34e7fd08c6a"',
-            'git = "https://github.com.evil/microsoft/windows-rs", rev = "2672e615d9cc0771448a781f3b2fe34e7fd08c6a"',
-            'git = "https://github.com/microsoft/windows-rs.evil", rev = "2672e615d9cc0771448a781f3b2fe34e7fd08c6a"',
-            'git = "https://github.com/microsoft/windows-rs", rev = "2672e615d9cc0771448a781f3b2fe34e7fd08c6b"',
+            'git = "https://github.com/microsoft/windows-rs", tag = "v0.101.0", rev = "0ac578e045b59c383da5a27d6e28a3332ba9cb5c"',
+            'git = "https://user@github.com/microsoft/windows-rs", rev = "0ac578e045b59c383da5a27d6e28a3332ba9cb5c"',
+            'git = "https://github.com.evil/microsoft/windows-rs", rev = "0ac578e045b59c383da5a27d6e28a3332ba9cb5c"',
+            'git = "https://github.com/microsoft/windows-rs.evil", rev = "0ac578e045b59c383da5a27d6e28a3332ba9cb5c"',
+            'git = "https://github.com/microsoft/windows-rs", rev = "0ac578e045b59c383da5a27d6e28a3332ba9cb5d"',
         )
         for source in invalid:
             with self.subTest(source=source):
@@ -127,14 +127,14 @@ version = "0.100.0"
         original = path.read_text()
         for replacement in (
             'windows-reactor = { version = "=0.99.0", path = "vendor/windows-reactor" }',
-            'windows-reactor = { version = "=0.100.0", path = "vendor/elsewhere" }',
-            'windows-reactor = { version = "=0.100.0", path = "vendor/windows-reactor", package = "other" }',
-            'windows-reactor = { version = "=0.100.0", git = "https://github.com/microsoft/windows-rs", rev = "2672e615d9cc0771448a781f3b2fe34e7fd08c6a" }',
+            'windows-reactor = { version = "=0.101.0", path = "vendor/elsewhere" }',
+            'windows-reactor = { version = "=0.101.0", path = "vendor/windows-reactor", package = "other" }',
+            'windows-reactor = { version = "=0.101.0", git = "https://github.com/microsoft/windows-rs", rev = "0ac578e045b59c383da5a27d6e28a3332ba9cb5c" }',
         ):
             with self.subTest(replacement=replacement):
                 path.write_text(
                     original.replace(
-                        'windows-reactor = { version = "=0.100.0", path = "vendor/windows-reactor" }',
+                        'windows-reactor = { version = "=0.101.0", path = "vendor/windows-reactor" }',
                         replacement,
                     ),
                     encoding="utf-8",
@@ -148,7 +148,7 @@ version = "0.100.0"
         app.write_text(
             original.replace(
                 'windows-reactor = { workspace = true, features = ["test"] }',
-                'windows-reactor = { path = "../../vendor/windows-reactor", version = "=0.100.0" }',
+                'windows-reactor = { path = "../../vendor/windows-reactor", version = "=0.101.0" }',
             ),
             encoding="utf-8",
         )
@@ -162,7 +162,7 @@ version = "0.100.0"
         )
         self.assertTrue(POLICY.check(self.root))
         manifest.write_text(
-            original.replace('version = "0.100.0"', 'version = "0.99.0"'), encoding="utf-8"
+            original.replace('version = "0.101.0"', 'version = "0.99.0"'), encoding="utf-8"
         )
         self.assertTrue(POLICY.check(self.root))
         manifest.write_text(original, encoding="utf-8")
@@ -200,12 +200,12 @@ version = "0.100.0"
         )
         unreviewed = (
             original
-            + '\n[[package]]\nname = "unreviewed-package"\nversion = "0.100.0"\n'
+            + '\n[[package]]\nname = "unreviewed-package"\nversion = "0.101.0"\n'
             + f'source = "{POLICY.WINDOWS_RS_SOURCE}"\n'
         )
         git_reactor_duplicate = (
             original
-            + '\n[[package]]\nname = "windows-reactor"\nversion = "0.100.0"\n'
+            + '\n[[package]]\nname = "windows-reactor"\nversion = "0.101.0"\n'
             + f'source = "{POLICY.WINDOWS_RS_SOURCE}"\n'
         )
         for name, mutated in (
@@ -222,7 +222,7 @@ version = "0.100.0"
         path = self.root / "Cargo.lock"
         path.write_text(
             path.read_text().replace(
-                'name = "windows-core"\nversion = "0.100.0"',
+                'name = "windows-core"\nversion = "0.101.0"',
                 'name = "windows-core"\nversion = "0.99.0"',
             ),
             encoding="utf-8",
@@ -233,7 +233,7 @@ version = "0.100.0"
         path = self.root / "Cargo.lock"
         path.write_text(
             path.read_text().replace(
-                'name = "windows-reactor"\nversion = "0.100.0"',
+                'name = "windows-reactor"\nversion = "0.101.0"',
                 'name = "windows-reactor"\nversion = "0.99.0"',
             ),
             encoding="utf-8",
@@ -243,7 +243,7 @@ version = "0.100.0"
     def test_same_version_windows_types_cannot_mix_git_and_registry(self):
         with (self.root / "Cargo.lock").open("a") as file:
             file.write(
-                f'\n[[package]]\nname = "windows-core"\nversion = "0.100.0"\n'
+                f'\n[[package]]\nname = "windows-core"\nversion = "0.101.0"\n'
                 f'source = "{POLICY.REGISTRY}"\n'
             )
         self.assertTrue(any("sourced from both" in error for error in POLICY.check(self.root)))
@@ -299,13 +299,13 @@ external = { path = "../../../private" }
                         {"name": "serde", "source": POLICY.REGISTRY},
                         {
                             "name": "windows-reactor",
-                            "version": "0.100.0",
+                            "version": "0.101.0",
                             "source": None,
                             "manifest_path": str(self.root / "vendor/windows-reactor/Cargo.toml"),
                         },
                         {
                             "name": "windows-core",
-                            "version": "0.100.0",
+                            "version": "0.101.0",
                             "source": POLICY.WINDOWS_RS_SOURCE,
                         },
                     ]
@@ -322,12 +322,12 @@ external = { path = "../../../private" }
             "packages": [
                 {
                     "name": "windows-reactor",
-                    "version": "0.100.0",
+                    "version": "0.101.0",
                     "source": None,
                     "manifest_path": str(self.root / "vendor/windows-reactor/Cargo.toml"),
                 },
-                {"name": "windows-core", "version": "0.100.0", "source": POLICY.WINDOWS_RS_SOURCE},
-                {"name": "windows-core", "version": "0.100.0", "source": POLICY.REGISTRY},
+                {"name": "windows-core", "version": "0.101.0", "source": POLICY.WINDOWS_RS_SOURCE},
+                {"name": "windows-core", "version": "0.101.0", "source": POLICY.REGISTRY},
             ]
         }
         errors = POLICY.check(self.root, metadata)

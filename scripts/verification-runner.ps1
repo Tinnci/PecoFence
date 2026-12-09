@@ -240,10 +240,14 @@ function Get-DesktopVerificationPlan {
   $plan = [Collections.Generic.List[object]]::new()
   $source = -not $SkipSourceChecks
   $native = $Mode -ne "SourceOnly"
+  $testsAndLint = $Mode -in @("Quick", "Full")
   $full = $Mode -eq "Full"
+  $release = $Mode -in @("Full", "ReleaseOnly")
   $sourceReason = "Source checks were explicitly skipped; consult the separate preflight report."
   $nativeReason = "Outside SourceOnly scope; requires the native toolchain."
-  $fullReason = "Outside $Mode scope; run Full to verify generated bindings and release artifacts."
+  $testReason = "Outside $Mode scope; covered by Quick/Full verification."
+  $fullReason = "Outside $Mode scope; run Full to verify generated bindings."
+  $releaseReason = "Outside $Mode scope; run ReleaseOnly or Full to verify release artifacts."
   $plan.Add((New-VerificationCheck "python" "Python >=3.14" $Python @(
     "-c", "import sys; print('Python ' + sys.version.split()[0]); sys.exit(0 if sys.version_info >= (3, 14) else 2)"
   ) -FailureKind "error"))
@@ -270,16 +274,16 @@ function Get-DesktopVerificationPlan {
   }
   $plan.Add((New-VerificationCheck "runner-tests" "Verification runner tests" $PowerShell @(
     "-NoProfile", "-NonInteractive", "-File", "scripts/test-verification-runner.ps1", "-Python", $Python
-  ) $native $nativeReason))
+  ) $testsAndLint $testReason))
   $plan.Add((New-VerificationCheck "cargo" "Rust toolchain" "cargo" @("--version") $native $nativeReason "error"))
   $plan.Add((New-VerificationCheck "git" "Git toolchain" "git" @("--version") $native $nativeReason "error"))
-  $plan.Add((New-VerificationCheck "format" "Format" "cargo" @("fmt", "--all", "--check") $native $nativeReason))
+  $plan.Add((New-VerificationCheck "format" "Format" "cargo" @("fmt", "--all", "--check") $testsAndLint $testReason))
   $plan.Add((New-VerificationCheck "resolved-policy" "Resolved public dependency graph" $Python @(
     "scripts/check-public-dependencies.py", "--resolved"
   ) $native $nativeReason))
   $plan.Add((New-VerificationCheck "clippy" "Clippy" "cargo" @(
     "clippy", "--locked", "--workspace", "--all-targets", "--target-dir", $TargetDir, "--", "-D", "warnings"
-  ) $native $nativeReason))
+  ) $testsAndLint $testReason))
   $plan.Add((New-VerificationCheck "bindings-generate" "Generate bindings" "cargo" @(
     "run", "--locked", "-p", "tool_bindgen", "--target-dir", $TargetDir
   ) $full $fullReason))
@@ -291,7 +295,7 @@ function Get-DesktopVerificationPlan {
   ) $full $fullReason))
   $plan.Add((New-VerificationCheck "runtime-debug" "Stage debug Windows App SDK runtime" $Python @(
     "scripts/stage-winappsdk-runtime.py", "stage", "--target-dir", $TargetDir, "--profile", "debug"
-  ) $native $nativeReason))
+  ) $testsAndLint $testReason))
   $tests = @("test", "--locked")
   $testId = "workspace-tests"
   $testName = "Workspace tests"
@@ -302,25 +306,25 @@ function Get-DesktopVerificationPlan {
     foreach ($package in $TestPackages) { $tests += @("-p", $package) }
   }
   $tests += @("--target-dir", $TargetDir)
-  $plan.Add((New-VerificationCheck $testId $testName "cargo" $tests $native $nativeReason))
-  $plan.Add((New-VerificationCheck "reactor-tests" "Reactor dialog teardown regression tests" "cargo" @(
-    "test", "--locked", "-p", "windows-reactor", "--lib", "content_dialog_reset_tests", "--target-dir", $TargetDir
-  ) $native $nativeReason))
+  $plan.Add((New-VerificationCheck $testId $testName "cargo" $tests $testsAndLint $testReason))
+  $plan.Add((New-VerificationCheck "reactor-tests" "Reactor native menu unit tests" "cargo" @(
+    "test", "--locked", "-p", "windows-reactor", "--lib", "transient_menu", "--target-dir", $TargetDir
+  ) $testsAndLint $testReason))
   $plan.Add((New-VerificationCheck "validator-tests" "Workspace fixture validator tests" "cargo" @(
     "test", "--locked", "-p", "pecofence-core", "--example", "validate_workspace", "--target-dir", $TargetDir
-  ) $native $nativeReason))
+  ) $testsAndLint $testReason))
   $plan.Add((New-VerificationCheck "release-build" "Release build" $PowerShell @(
     "-NoProfile", "-NonInteractive", "-File", "scripts/build-desktop.ps1", "-TargetDir", $TargetDir, "-Python", $Python
-  ) $full $fullReason))
+  ) $release $releaseReason))
   $plan.Add((New-VerificationCheck "size" "7 MiB executable budget" $Python @(
     "-c",
     "import pathlib,sys; size=pathlib.Path(sys.argv[1]).stat().st_size; print(f'pecofence.exe = {size} bytes (limit: 7340032)'); sys.exit(0 if size <= 7340032 else 1)",
     (Join-Path $TargetDir "release/pecofence.exe")
-  ) $full $fullReason))
+  ) $release $releaseReason))
   $packageArguments = @(
     "-NoProfile", "-NonInteractive", "-File", "scripts/make-portable.ps1", "-SkipBuild", "-TargetDir", $TargetDir, "-Python", $Python
   )
   if ($RequireCleanSource) { $packageArguments += "-RequireCleanSource" }
-  $plan.Add((New-VerificationCheck "package" "Verify portable package" $PowerShell $packageArguments $full $fullReason))
+  $plan.Add((New-VerificationCheck "package" "Verify portable package" $PowerShell $packageArguments $release $releaseReason))
   $plan.ToArray()
 }

@@ -10,22 +10,43 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
-  # Full is a superset of Quick (same checks plus bindings, release build,
-  # size budget and package), so one Windows job covers both.
-  build:
+  # Run format, clippy, and workspace tests in parallel with release packaging
+  # so release builds never wait on debug test compilation.
+  verify:
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/build-desktop
         with:
-          verification-mode: Full
+          verification-mode: Quick
+      - name: Publish quick verification reports
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: pecofence-verification-quick
+          if-no-files-found: warn
+          retention-days: 7
+          path: |
+            target/source-verification.json
+            target/verification.json
+
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/build-desktop
+        with:
+          verification-mode: ReleaseOnly
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: pecofence-portable
@@ -35,7 +56,7 @@ jobs:
           path: |
             dist/pecofence-*-x64.zip
             dist/pecofence-*-x64.zip.sha256
-      - name: Publish full verification reports
+      - name: Publish release verification reports
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:

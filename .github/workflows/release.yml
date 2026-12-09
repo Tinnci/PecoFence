@@ -35,6 +35,7 @@ jobs:
       - uses: ./.github/actions/build-desktop
         with:
           require-clean-source: 'true'
+          verification-mode: ReleaseOnly
       - name: Build Per-User NSIS installer, smoke test, and generate latest.json
         shell: pwsh
         run: |
