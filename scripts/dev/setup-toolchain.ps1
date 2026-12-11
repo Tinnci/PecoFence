@@ -138,11 +138,10 @@ Write-Host "  [OK] Use uv run --no-project --python '>=3.14' python scripts/<scr
 # 5. Summary and Build Instructions
 Write-Host "`n[4/4] Toolchain Configuration Complete!" -ForegroundColor Green
 Write-Host "====================================================" -ForegroundColor Cyan
-Write-Host "To build and run PecoFence in PowerShell:" -ForegroundColor White
-Write-Host "  cd C:\Users\Administrator\PecoFence" -ForegroundColor Yellow
+Write-Host "To build and run PecoFence in PowerShell (from the repository root):" -ForegroundColor White
 Write-Host "  cargo build --locked" -ForegroundColor Yellow
-Write-Host "  uv run --no-project --python '>=3.14' python scripts\stage-winappsdk-runtime.py stage --target-dir target --profile debug" -ForegroundColor Yellow
+Write-Host "  uv run --no-project --python '>=3.14' python scripts\packaging\stage-winappsdk-runtime.py stage --target-dir target --profile debug" -ForegroundColor Yellow
 Write-Host "  .\target\debug\pecofence.exe" -ForegroundColor Yellow
 Write-Host "`nTo create a portable release package:" -ForegroundColor White
-Write-Host "  powershell -ExecutionPolicy Bypass -File scripts\make-portable.ps1" -ForegroundColor Yellow
+Write-Host "  powershell -ExecutionPolicy Bypass -File scripts\packaging\make-portable.ps1" -ForegroundColor Yellow
 Write-Host "====================================================" -ForegroundColor Cyan

@@ -1,7 +1,7 @@
 """Generate the synthetic Orion board fixtures for spm-contracts.
 
-The scenario follows docs/EVIDENCE_BOARD_PROPOSAL.md. All people, projects,
-accounts and records are fictional. Run from the repository root:
+All people, projects, accounts and records are fictional. Run from the
+repository root:
 
     python scripts/fixtures/generate_board_fixtures.py
 """

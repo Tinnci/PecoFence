@@ -22,7 +22,7 @@ Windows CI separately pins Python 3.14 for repeatable worker setup. If the syste
 uv run --no-project --python ">=3.14" python scripts/checks/check-locales.py
 ```
 
-The same prefix works for other Python scripts. `setup-toolchain.ps1` resolves
+The same prefix works for other Python scripts. `scripts/dev/setup-toolchain.ps1` resolves
 a compatible Python through `uv` and updates Rust stable, rustfmt and Clippy.
 
 ## Build and run
@@ -49,8 +49,9 @@ configuration. Portable startup leaves the Windows autostart entry alone.
 Development and test builds disable debug symbols and incremental compilation
 to keep `target/` smaller. Debug assertions and overflow checks remain enabled;
 the tradeoffs are less detailed debugger/backtrace information and slower rebuilds.
-Release builds retain line-table symbols for crash diagnosis. Only `pecofence-core`
-and `pecofence-plugin-widgets` use size optimization (`opt-level = "s"`);
+Release builds retain line-table symbols for crash diagnosis. Six workspace crates
+(`pecofence-core`, `pecofence-plugin-widgets`, `pecofence-mermaid`, `pecofence-plugin-spm`,
+`spm-contracts`, and `pecofence-spm-transport`) use size optimization (`opt-level = "s"`);
 renderer/platform/application keep performance optimization. The `pecofence.exe`
 gate is 13 MiB (13,631,488 bytes);
 the 59,158,503-byte SDK runtime inventory is measured and bounded separately.
@@ -154,6 +155,8 @@ the run and expects them to be unchanged.
 | `crates/shell-extension` | Explorer context-menu COM DLL (`cdylib`) |
 | `crates/platform` | Win32, shell, desktop integration and display-language detection |
 | `crates/render` | Direct2D/Composition drawing, motion and glass |
+| `crates/canvas-test` | Platform-free headless canvas and CPU rasterizer for plugin layout and snapshot tests |
+| `crates/settings-ui` | Native WinUI 3 / Reactor Settings UI extracted from `crates/app` |
 | `crates/app` | Native windows, input, application state and Settings UI |
 | `crates/watchdog` | Records a crash in the session record and restores desktop icons after an abnormal app exit |
 | `tools/bindgen` | Regenerates Win32/WinRT bindings into `platform`, `render` and `shell-extension` |

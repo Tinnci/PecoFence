@@ -56,7 +56,7 @@ switching require release acceptance across all ten languages; see
 [verification gates](VERIFICATION_GATES.md).
 
 To add a language, add its catalog, extend `Language`/`SUPPORTED` in
-`crates/core/src/i18n.rs`, map the Windows language in `crates/platform/src/locale.rs`,
+`crates/core/src/i18n.rs`, map the Windows language in `crates/platform/src/os/locale.rs`,
 and update the settings selector and verification language lists.
 
 Windows-owned dialogs, dates, file-type descriptions and third-party Explorer

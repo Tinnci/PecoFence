@@ -1,7 +1,7 @@
 """Deterministic demo data for the native evidence board (plugin-spm demo source).
 
-Three board revisions replay the Orion scenario from docs/EVIDENCE_BOARD_PROPOSAL.md
-and add the cases the board design is evaluated against: a merged change with
+Three board revisions replay the synthetic Orion board scenario and add the
+cases the board design is evaluated against: a merged change with
 regression pending, a reviewer who is not the developer, a blocked requirement,
 an owner conflict, a partial source refresh, an unmapped workflow node, follow-up
 work, and long Chinese and English titles and names. Every record is fictional.

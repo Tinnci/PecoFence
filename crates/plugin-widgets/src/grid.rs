@@ -1,4 +1,4 @@
-//! Widget grid (docs/WIDGET_GRID.md): widgets are sized in spans of the fence icon
+//! Widget grid: widgets are sized in spans of the fence icon
 //! cell, like iOS/Android widgets occupy home-screen icon slots. Each widget declares
 //! its default span and the smallest full span its content needs at the reference
 //! cell; the host rounds that content minimum up to whole cells of the live grid.

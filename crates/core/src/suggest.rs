@@ -4,7 +4,7 @@
 //!
 //! Every suggestion is explained by counts from the workspace itself (manual placements, open
 //! counts, file types and times) and has to clear a threshold, so a sparse or mixed desktop
-//! produces no suggestions rather than guesses. See `docs/SUGGESTIONS.md`.
+//! produces no suggestions rather than guesses.
 
 use crate::model::{AssignedBy, Config, ContentId, ContentSpec, Item, ItemId, ItemRef, SortMode};
 use crate::order::{extension, file_name, frequent_score, type_rank};

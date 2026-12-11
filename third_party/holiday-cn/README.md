@@ -6,7 +6,7 @@ Pinned revision: 62a7973b914864416b5ecabdd2c300cd433af6b8
 
 Imported on 2026-10-19. MIT license: see LICENSE.
 
-Bundled JSON files are embedded from crates/plugin-widgets/data/holidays/. Runtime updates use the same source; official announcement links remain in each dataset.
+Bundled JSON files are embedded from crates/work-calendar/data/china/. Runtime updates use the same source; official announcement links remain in each dataset.
 
 SHA-256:
 

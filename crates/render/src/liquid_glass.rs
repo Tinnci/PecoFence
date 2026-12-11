@@ -2,8 +2,8 @@
 //!
 //! A rounded-box distance field controls a curved bezel, separate RGB samples provide
 //! restrained dispersion, and a gentle dome continues into the interior. This is
-//! an original implementation informed by the open-source survey in
-//! docs/LIQUID-GLASS-RESEARCH.md. It is an optical approximation, not a physical ray tracer.
+//! an original implementation informed by an open-source Liquid Glass survey.
+//! It is an optical approximation, not a physical ray tracer.
 //! `gpu_glass` caches geometry independently of wallpaper position and evaluates the
 //! material through D2D effects. The CPU path remains for comparison renders.
 

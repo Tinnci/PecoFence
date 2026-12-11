@@ -23,7 +23,7 @@ Set-Location $root
 $id = Get-Content -LiteralPath $Identity -Raw | ConvertFrom-Json
 foreach ($field in "identityName", "publisher", "publisherDisplayName") {
   if ([string]::IsNullOrWhiteSpace([string]$id.$field)) {
-    throw "$Identity is not configured: set '$field' from your own Partner Center product identity. See docs/STORE.md."
+    throw "$Identity is not configured: set '$field' from your own Partner Center product identity."
   }
 }
 

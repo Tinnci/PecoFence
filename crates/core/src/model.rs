@@ -373,7 +373,7 @@ pub struct Container {
     pub locked: bool,
     pub tabs: Vec<ContentId>,
     pub active_tab: ContentId,
-    /// Widget windows only: size in fence icon cells (docs/WIDGET_GRID.md). The pixel
+    /// Widget windows only: size in fence icon cells. The pixel
     /// geometry is re-derived from it whenever the cell changes. Absent in older files.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub span: Option<WidgetSpan>,

@@ -2,7 +2,7 @@
 //! a sort mode produces, and organizing suggestions — plus the running app's lifetime: `status`
 //! reads its session record, and `quit` asks it to save and exit (the only command with a side
 //! effect; it never forces). It never writes the workspace; suggestions are applied in
-//! PecoFence (fence menu → 建议). See `docs/SUGGESTIONS.md` and `docs/LIFECYCLE.md`.
+//! PecoFence (fence menu → 建议).
 
 mod lifecycle;
 mod process;
