@@ -1,10 +1,10 @@
 [package]
 name = "work-calendar"
-version = "0.1.0"
-edition = "2024"
+version.workspace = true
+edition.workspace = true
 rust-version.workspace = true
-license = "Apache-2.0"
-description = "Shared regional work-calendar data for Tinnci desktop and planning tools"
+license.workspace = true
+description = "Shared regional work-calendar data for PecoFence desktop and planning tools"
 
 [dependencies]
 chrono = { workspace = true, features = ["serde"] }

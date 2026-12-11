@@ -55,7 +55,7 @@ def rust_literal(token):
 def source_keys():
     keys = set()
     for path in (ROOT / "crates").rglob("*.rs"):
-        if path.name in ("bindings.rs", "gpu_bindings.rs"):
+        if path.name in ("bindings.rs", "gpu_bindings.rs", "comp.rs", "uia_bindings.rs"):
             continue
         source = path.read_text(encoding="utf-8")
         patterns = [I18N_CALL, I18N_CALL_IN]
