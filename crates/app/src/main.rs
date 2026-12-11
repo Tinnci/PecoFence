@@ -16,8 +16,6 @@ mod modern_menu;
 mod persistence;
 mod reactor_host;
 mod rename;
-mod settings_host;
-mod settings_view;
 mod shadow;
 use pecofence_spm_transport as spm_transport;
 mod state;

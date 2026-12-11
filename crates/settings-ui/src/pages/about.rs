@@ -1,5 +1,6 @@
 use super::super::*;
 use super::primitives::*;
+use pecofence_core::settings_protocol::Action;
 use windows_reactor::{Button, StackPanel, TextBlock, View, ViewContext};
 
 pub(super) fn about(

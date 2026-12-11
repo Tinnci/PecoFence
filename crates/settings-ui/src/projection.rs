@@ -1,9 +1,8 @@
 use super::{
     Accepted, Confirmation, MAX_REQUESTS, MAX_SEQUENCE, Notice, Pending, RequestKind,
-    SettingsComponent, tr,
+    SettingsComponent, SettingsEvent, tr,
 };
-use crate::commands::{Command, SettingsCmd};
-use crate::settings_view::{ContentOptions, SettingsView};
+use crate::view::{ContentOptions, SettingsView};
 use pecofence_core::rules::{Rule, RuleSet};
 use pecofence_core::settings_protocol::{
     Action, ContainerChange, ContentChange, DocumentStamp, Receipt, Request, RuleChange,
@@ -282,11 +281,10 @@ impl SettingsComponent {
             if let Some(pending) = &mut self.inflight {
                 self.next_sequence += 1;
                 pending.request.sequence = self.next_sequence;
-                self.queue
-                    .push(Command::Settings(SettingsCmd::SettingsRequest {
-                        source: self.source,
-                        request: Box::new(pending.request.clone()),
-                    }));
+                (self.on_event)(SettingsEvent::Request {
+                    source: self.source,
+                    request: Box::new(pending.request.clone()),
+                });
             }
         }
     }

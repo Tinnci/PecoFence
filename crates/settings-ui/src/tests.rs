@@ -1,8 +1,16 @@
 use super::*;
-use crate::commands::SettingsCmd;
+use pecofence_core::settings_protocol::{DocumentStamp, SettingChange, SettingsCommand};
+use pecofence_render::ThemeMode;
+use std::cell::{Cell, RefCell};
+use std::collections::VecDeque;
+use std::rc::Rc;
+use uuid::Uuid;
+use windows_reactor::{NavigationViewPaneDisplayMode, WindowPlacement};
 
-fn sample_input() -> ComponentInput {
-    ComponentInput {
+fn sample_input() -> (ComponentInput, Rc<RefCell<Vec<SettingsEvent>>>) {
+    let events = Rc::new(RefCell::new(Vec::new()));
+    let sink_events = Rc::clone(&events);
+    let input = ComponentInput {
         activation: Uuid::new_v4(),
         shared: Rc::new(HostShared {
             alive: Cell::new(true),
@@ -13,8 +21,9 @@ fn sample_input() -> ComponentInput {
         }),
         mode: ThemeMode::Light,
         liquid_glass: false,
-        queue: CommandQueue::new(),
-    }
+        on_event: Rc::new(move |event| sink_events.borrow_mut().push(event)),
+    };
+    (input, events)
 }
 
 fn sample_projection() -> SettingsView {
@@ -52,7 +61,7 @@ fn sample_projection() -> SettingsView {
 
 #[test]
 fn wide_initial_mount_uses_explicit_left_pane_mode() {
-    let input = sample_input();
+    let (input, _events) = sample_input();
     let mut comp = SettingsComponent::new(&input);
     assert!(comp.pane_open);
     assert_eq!(comp.open_pane_length(), 280.0);
@@ -83,7 +92,7 @@ fn wide_initial_mount_uses_explicit_left_pane_mode() {
 
 #[test]
 fn narrow_window_falls_back_to_adaptive_auto_when_not_overridden() {
-    let input = sample_input();
+    let (input, _events) = sample_input();
     let mut comp = SettingsComponent::new(&input);
     comp.placement = Some(WindowPlacement {
         x: 0,
@@ -112,7 +121,7 @@ fn narrow_window_falls_back_to_adaptive_auto_when_not_overridden() {
 
 #[test]
 fn projection_updates_and_optimistic_overlay_apply_cleanly() {
-    let input = sample_input();
+    let (input, _events) = sample_input();
     let mut comp = SettingsComponent::new(&input);
     let client = Uuid::new_v4();
     let view = sample_projection();
@@ -133,15 +142,11 @@ fn projection_updates_and_optimistic_overlay_apply_cleanly() {
 
 #[test]
 fn drop_emits_settings_closed_once() {
-    let input = sample_input();
-    let queue = input.queue.clone();
+    let (input, events) = sample_input();
     {
         let _comp = SettingsComponent::new(&input);
     }
-    let drained = queue.drain();
+    let drained = events.borrow();
     assert_eq!(drained.len(), 1);
-    assert!(matches!(
-        drained[0],
-        Command::Settings(SettingsCmd::SettingsClosed { .. })
-    ));
+    assert!(matches!(drained[0], SettingsEvent::Closed { .. }));
 }

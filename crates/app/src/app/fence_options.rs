@@ -7,10 +7,10 @@
 //! portal flags) act on the fence itself, exactly like the menu did.
 
 use super::App;
-use crate::settings_view::ContentOptions;
 use pecofence_core::{
     ContainerId, ContentId, FenceId, FenceKind, FenceSnapshot, Spacing, TitleSize,
 };
+use pecofence_settings_ui::ContentOptions;
 use std::result::Result;
 
 impl App {

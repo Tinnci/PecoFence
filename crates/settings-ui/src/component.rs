@@ -1,336 +1,25 @@
-//! Native WinUI 3 Settings component hosted by the application's Reactor lifetime.
-//!
-//! The component owns transient editor state only. Application settings, workspace identity,
-//! persistence, OS integrations, and use cases remain owned by `App`.
-
-use crate::commands::SettingsCmd;
-
-mod pages;
-mod projection;
-mod rule_editor;
-#[cfg(test)]
-mod tests;
-mod update;
-
-use projection::{action_confirmation_text, apply_command, confirmation_label, parse_rgb};
-
-use crate::commands::{Command, CommandQueue};
-use crate::settings_view::{ContentOptions, SettingsView};
-use pecofence_core::rules::Target;
-use pecofence_core::settings_protocol::{
-    Action, ContainerChange, ContentChange, DocumentStamp, Receipt, Request, RuleChange,
-    SettingChange, SettingsCommand,
+use crate::{
+    ComponentInput, ContentKey, ContentOptions, HostShared, Message, Page, SettingsEvent,
+    SettingsView, action_confirmation_text, apply_command, confirmation_label, pages, rule_editor,
+    tr,
 };
-use pecofence_core::{ContainerId, ContentId, RuleId};
-use pecofence_platform::{HWND, tray::OwnedIcon, window};
+use pecofence_core::ContentId;
+use pecofence_core::rules::Target;
+use pecofence_core::settings_protocol::{DocumentStamp, Request, RuleChange, SettingsCommand};
+use pecofence_platform::{tray::OwnedIcon, window};
 use pecofence_render::ThemeMode;
-use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, VecDeque};
 use std::rc::Rc;
 use uuid::Uuid;
-use windows_core::Result;
 use windows_reactor::{
-    Component, ComponentContext, ContentDialog, ContentDialogExt, ContentDialogResult, Grid,
-    GridLength, Icon, LocalSender, NavigationView, NavigationViewBackButtonVisible,
-    NavigationViewDisplayMode, NavigationViewItem, NavigationViewPaneDisplayMode, SystemBackdrop,
-    TitleBar, View, ViewContext, WindowConstraints, WindowHandle, WindowPlacement, WindowTheme,
-    WindowVisuals, keyed,
+    Component, ComponentContext, ContentDialog, ContentDialogExt, Grid, GridLength, NavigationView,
+    NavigationViewBackButtonVisible, NavigationViewDisplayMode, NavigationViewItem,
+    NavigationViewPaneDisplayMode, SystemBackdrop, TitleBar, View, ViewContext, WindowConstraints,
+    WindowHandle, WindowPlacement, WindowTheme, WindowVisuals, keyed,
 };
 
-const MAX_REQUESTS: usize = 64;
-const MAX_SEQUENCE: u64 = 9_007_199_254_740_991;
-
-fn set_selected<T: PartialEq>(selection: &mut Vec<T>, item: T, checked: bool) {
-    if checked && !selection.contains(&item) {
-        selection.push(item);
-    } else if !checked {
-        selection.retain(|value| *value != item);
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub(crate) struct ContentKey {
-    content: ContentId,
-    container: ContainerId,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) enum Page {
-    #[default]
-    General,
-    Widgets,
-    Content,
-    Rules,
-    Layout,
-    About,
-}
-
-impl Page {
-    fn all() -> [Self; 6] {
-        [
-            Self::General,
-            Self::Widgets,
-            Self::Content,
-            Self::Rules,
-            Self::Layout,
-            Self::About,
-        ]
-    }
-
-    fn title(self) -> &'static str {
-        match self {
-            Self::General => "常规",
-            Self::Widgets => "小组件外观",
-            Self::Content => "内容与窗口",
-            Self::Rules => "整理规则",
-            Self::Layout => "布局与备份",
-            Self::About => "关于与诊断",
-        }
-    }
-
-    fn tag(self) -> &'static str {
-        match self {
-            Self::General => "general",
-            Self::Widgets => "widgets",
-            Self::Content => "content",
-            Self::Rules => "rules",
-            Self::Layout => "layout",
-            Self::About => "about",
-        }
-    }
-
-    fn from_tag(tag: &str) -> Option<Self> {
-        Self::all().into_iter().find(|page| page.tag() == tag)
-    }
-
-    fn icon(self) -> Icon {
-        // Segoe Fluent Icons, supplied by WinUI's native FontIcon source.
-        Icon::font(match self {
-            Self::General => "\u{E713}",
-            Self::Widgets => "\u{E790}",
-            Self::Content => "\u{E71D}",
-            Self::Rules => "\u{E71C}",
-            Self::Layout => "\u{E74E}",
-            Self::About => "\u{E946}",
-        })
-    }
-}
-
-struct HostShared {
-    alive: Cell<bool>,
-    retired: Cell<bool>,
-    hwnd: Cell<Option<HWND>>,
-    sender: RefCell<Option<LocalSender<Message>>>,
-    deferred: RefCell<VecDeque<Message>>,
-}
-
-pub(crate) struct ComponentInput {
-    activation: Uuid,
-    shared: Rc<HostShared>,
-    mode: ThemeMode,
-    liquid_glass: bool,
-    queue: CommandQueue,
-}
-
-impl Clone for ComponentInput {
-    fn clone(&self) -> Self {
-        Self {
-            activation: self.activation,
-            shared: Rc::clone(&self.shared),
-            mode: self.mode,
-            liquid_glass: self.liquid_glass,
-            queue: self.queue.clone(),
-        }
-    }
-}
-
-impl PartialEq for ComponentInput {
-    fn eq(&self, other: &Self) -> bool {
-        self.activation == other.activation
-    }
-}
-
-#[derive(Clone)]
-pub(crate) enum Message {
-    HostUpdate(Uuid, Box<SettingsView>),
-    HostDecision(Receipt),
-    HostNotice(String, bool),
-    HostTheme(ThemeMode, bool),
-    LanguageChanged,
-    ShowContent(ContentId),
-    Summary(DocumentStamp, usize),
-    SetIcons((i32, Vec<u8>), (i32, Vec<u8>)),
-    NativeHandle(usize),
-    WindowPlacement(WindowPlacement),
-    Activate,
-    Close,
-    SelectPage(Option<Rc<str>>),
-    TogglePane,
-    PaneOpenChanged(bool),
-    NavigationModeChanged(NavigationViewDisplayMode),
-    Setting(SettingChange),
-    IconTint(Option<[u8; 3]>),
-    SelectContent(Option<usize>),
-    ContentText(String),
-    ApplyTitle,
-    RetryTitle,
-    DiscardTitle,
-    Content(ContentKey, ContentChange),
-    Container(ContentKey, ContainerChange),
-    Opacity(ContentKey, Option<f64>),
-    ContainerToggle(ContentKey, ContainerField, bool),
-    TitleColorText(ContentKey, String),
-    ApplyTitleColor(ContentKey),
-    RetryTitleColor(ContentKey),
-    DiscardTitleColor(ContentKey),
-    KeepUpdated(bool),
-    DefaultTarget(Option<usize>),
-    RuleEnabled(RuleId, bool),
-    RuleMove(RuleId, Option<RuleId>),
-    RuleDelete(RuleId),
-    RuleEdit(RuleId),
-    RuleNew,
-    RuleName(String),
-    RuleTarget(Option<usize>),
-    RuleEnabledDraft(bool),
-    ConditionKind(usize),
-    ConditionText(String),
-    ConditionOperation(usize),
-    ConditionType(pecofence_core::rules::TypeCategory, bool),
-    ConditionWeekday(u8, bool),
-    ConditionOrigin(usize),
-    ConditionMinimum(String),
-    ConditionMaximum(String),
-    ConditionFrom(String),
-    ConditionTo(String),
-    ConditionIdle(String),
-    AddCondition,
-    EditCondition(Uuid),
-    RemoveCondition(Uuid),
-    SaveRule,
-    CancelRule,
-    RetryRule,
-    DiscardRule,
-    SnapshotName(String),
-    MonitorFirst(Option<usize>),
-    MonitorSecond(Option<usize>),
-    AskAction(Action),
-    DialogClosed(Uuid, ContentDialogResult),
-    RunAction(Action),
-}
-
-#[derive(Clone, Copy)]
-pub(crate) enum ContainerField {
-    AutoHeight,
-    Locked,
-    ExcludeFromQuickHide,
-    PortalNavigate,
-    PortalTitleIcon,
-}
-
-/// Handle for one Settings activation. The HWND stays unavailable until Reactor reports the
-/// component's native window through `ComponentContext::run_window`.
-pub struct SettingsHost {
-    source: Uuid,
-    shared: Rc<HostShared>,
-}
-
-impl SettingsHost {
-    pub fn open(
-        context: &crate::reactor_host::ReactorBridge,
-        mode: ThemeMode,
-        liquid_glass: bool,
-        queue: CommandQueue,
-    ) -> Result<Self> {
-        let source = Uuid::new_v4();
-        let shared = Rc::new(HostShared {
-            alive: Cell::new(true),
-            retired: Cell::new(false),
-            hwnd: Cell::new(None),
-            sender: RefCell::new(None),
-            deferred: RefCell::new(VecDeque::new()),
-        });
-        context.open_settings(ComponentInput {
-            activation: source,
-            shared: Rc::clone(&shared),
-            mode,
-            liquid_glass,
-            queue,
-        })?;
-        Ok(Self { source, shared })
-    }
-
-    pub fn source(&self) -> Uuid {
-        self.source
-    }
-
-    pub fn hwnd(&self) -> Option<HWND> {
-        self.shared.hwnd.get()
-    }
-
-    pub fn is_alive(&self) -> bool {
-        self.shared.alive.get() && !self.shared.retired.get()
-    }
-
-    pub fn activate(&self) {
-        self.send(Message::Activate);
-    }
-
-    pub fn set_icons(&mut self, small: (i32, Vec<u8>), big: (i32, Vec<u8>)) {
-        self.send(Message::SetIcons(small, big));
-    }
-
-    pub fn set_theme(&self, mode: ThemeMode, liquid_glass: bool) {
-        self.send(Message::HostTheme(mode, liquid_glass));
-    }
-
-    pub fn update_language(&self) {
-        self.send(Message::LanguageChanged);
-    }
-
-    pub fn update(&self, client: Uuid, view: SettingsView) {
-        self.send(Message::HostUpdate(client, Box::new(view)));
-    }
-
-    pub fn decision(&self, receipt: Receipt) {
-        self.send(Message::HostDecision(receipt));
-    }
-
-    pub fn notify(&self, text: &str, error: bool) {
-        self.send(Message::HostNotice(text.to_owned(), error));
-    }
-
-    pub fn show_content(&self, id: ContentId) {
-        self.send(Message::ShowContent(id));
-    }
-
-    pub fn summary(&self, stamp: DocumentStamp, item_count: usize) {
-        self.send(Message::Summary(stamp, item_count));
-    }
-
-    fn send(&self, message: Message) {
-        if !self.is_alive() {
-            return;
-        }
-        if let Some(sender) = self.shared.sender.borrow().as_ref() {
-            _ = sender.send(message);
-        } else {
-            let mut deferred = self.shared.deferred.borrow_mut();
-            if matches!(&message, Message::HostUpdate(_, _)) {
-                deferred.retain(|message| !matches!(message, Message::HostUpdate(_, _)));
-            }
-            if matches!(&message, Message::HostTheme(_, _)) {
-                deferred.retain(|message| !matches!(message, Message::HostTheme(_, _)));
-            }
-            if deferred.len() < MAX_REQUESTS + 8 {
-                deferred.push_back(message);
-            }
-        }
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum RequestKind {
+pub(crate) enum RequestKind {
     Immediate,
     RuleDraft(Uuid, Uuid),
     TextDraft(TextField, ContentKey, Uuid),
@@ -338,79 +27,79 @@ enum RequestKind {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum TextField {
+pub(crate) enum TextField {
     Title,
     TitleColor,
 }
 
-struct Pending {
-    request: Request,
-    kind: RequestKind,
+pub(crate) struct Pending {
+    pub(crate) request: Request,
+    pub(crate) kind: RequestKind,
 }
 
-struct Accepted {
-    stamp: DocumentStamp,
-    command: SettingsCommand,
+pub(crate) struct Accepted {
+    pub(crate) stamp: DocumentStamp,
+    pub(crate) command: SettingsCommand,
 }
 
-struct TextDraft {
-    value: String,
-    base: DocumentStamp,
-    generation: Uuid,
-    needs_review: bool,
-    submitted: Option<DocumentStamp>,
+pub(crate) struct TextDraft {
+    pub(crate) value: String,
+    pub(crate) base: DocumentStamp,
+    pub(crate) generation: Uuid,
+    pub(crate) needs_review: bool,
+    pub(crate) submitted: Option<DocumentStamp>,
 }
 
-struct Notice {
-    text: String,
-    error: bool,
+pub(crate) struct Notice {
+    pub(crate) text: String,
+    pub(crate) error: bool,
 }
 
-struct Confirmation {
-    token: Uuid,
-    source: Uuid,
-    client: Uuid,
-    base: DocumentStamp,
-    command: SettingsCommand,
+pub(crate) struct Confirmation {
+    pub(crate) token: Uuid,
+    pub(crate) source: Uuid,
+    pub(crate) client: Uuid,
+    pub(crate) base: DocumentStamp,
+    pub(crate) command: SettingsCommand,
 }
 
-pub(crate) struct SettingsComponent {
-    source: Uuid,
-    shared: Rc<HostShared>,
-    queue: CommandQueue,
-    mode: ThemeMode,
-    liquid_glass: bool,
-    page: Page,
-    pane_open: bool,
+pub struct SettingsComponent {
+    pub(crate) source: Uuid,
+    pub(crate) shared: Rc<HostShared>,
+    pub(crate) on_event: Rc<dyn Fn(SettingsEvent)>,
+    pub(crate) mode: ThemeMode,
+    pub(crate) liquid_glass: bool,
+    pub(crate) page: Page,
+    pub(crate) pane_open: bool,
     /// None uses adaptive defaults; a user close persists until the hamburger reopens it.
     /// The user's hamburger choice for the inline (expanded) pane.
-    pane_override: Option<bool>,
+    pub(crate) pane_override: Option<bool>,
     /// An overlay pane opened by hand in compact or minimal mode. Kept apart from
     /// `pane_override`: WinUI closes an overlay on its own when the mode changes, so an
     /// expanded-mode "open" must not carry into overlay modes (the next click then closed
     /// a pane that was already shut).
-    overlay_open: bool,
-    navigation_mode: NavigationViewDisplayMode,
-    view: Option<SettingsView>,
-    client: Option<Uuid>,
-    selected_content: Option<ContentKey>,
-    pending_content: Option<ContentId>,
-    title_drafts: HashMap<ContentKey, TextDraft>,
-    title_color_drafts: HashMap<ContentKey, TextDraft>,
-    rule_draft: Option<rule_editor::Draft>,
-    inflight: Option<Pending>,
-    pending: VecDeque<Pending>,
-    next_sequence: u64,
-    accepted: Vec<Accepted>,
-    notice: Option<Notice>,
-    confirm_action: Option<Confirmation>,
-    snapshot_name: String,
-    monitor_first: Option<String>,
-    monitor_second: Option<String>,
-    item_summary: Option<(DocumentStamp, usize)>,
-    icons: Vec<OwnedIcon>,
-    pending_icons: Option<((i32, Vec<u8>), (i32, Vec<u8>))>,
-    placement: Option<WindowPlacement>,
+    pub(crate) overlay_open: bool,
+    pub(crate) navigation_mode: NavigationViewDisplayMode,
+    pub(crate) view: Option<SettingsView>,
+    pub(crate) client: Option<Uuid>,
+    pub(crate) selected_content: Option<ContentKey>,
+    pub(crate) pending_content: Option<ContentId>,
+    pub(crate) title_drafts: HashMap<ContentKey, TextDraft>,
+    pub(crate) title_color_drafts: HashMap<ContentKey, TextDraft>,
+    pub(crate) rule_draft: Option<rule_editor::Draft>,
+    pub(crate) inflight: Option<Pending>,
+    pub(crate) pending: VecDeque<Pending>,
+    pub(crate) next_sequence: u64,
+    pub(crate) accepted: Vec<Accepted>,
+    pub(crate) notice: Option<Notice>,
+    pub(crate) confirm_action: Option<Confirmation>,
+    pub(crate) snapshot_name: String,
+    pub(crate) monitor_first: Option<String>,
+    pub(crate) monitor_second: Option<String>,
+    pub(crate) item_summary: Option<(DocumentStamp, usize)>,
+    pub(crate) icons: Vec<OwnedIcon>,
+    pub(crate) pending_icons: Option<((i32, Vec<u8>), (i32, Vec<u8>))>,
+    pub(crate) placement: Option<WindowPlacement>,
 }
 
 impl Component for SettingsComponent {
@@ -480,19 +169,18 @@ impl Drop for SettingsComponent {
         self.shared.alive.set(false);
         self.shared.hwnd.set(None);
         *self.shared.sender.borrow_mut() = None;
-        self.queue
-            .push(Command::Settings(SettingsCmd::SettingsClosed {
-                source: self.source,
-            }));
+        (self.on_event)(SettingsEvent::Closed {
+            source: self.source,
+        });
     }
 }
 
 impl SettingsComponent {
-    fn new(input: &ComponentInput) -> Self {
+    pub(crate) fn new(input: &ComponentInput) -> Self {
         Self {
             source: input.activation,
             shared: Rc::clone(&input.shared),
-            queue: input.queue.clone(),
+            on_event: Rc::clone(&input.on_event),
             mode: input.mode,
             liquid_glass: input.liquid_glass,
             page: Page::General,
@@ -675,7 +363,7 @@ impl SettingsComponent {
             .into()
     }
 
-    pub(super) fn pane_display_mode(&self) -> NavigationViewPaneDisplayMode {
+    pub(crate) fn pane_display_mode(&self) -> NavigationViewPaneDisplayMode {
         if self.pane_override == Some(false) {
             NavigationViewPaneDisplayMode::LeftCompact
         } else if self.pane_open && self.placement.is_none_or(|p| p.width >= 1008) {
@@ -687,15 +375,15 @@ impl SettingsComponent {
         }
     }
 
-    pub(super) fn open_pane_length(&self) -> f64 {
+    pub(crate) fn open_pane_length(&self) -> f64 {
         if self.pane_open { 280.0 } else { 48.0 }
     }
 
-    pub(super) fn window_size(&self) -> Option<(i32, i32)> {
+    pub(crate) fn window_size(&self) -> Option<(i32, i32)> {
         self.placement.map(|p| (p.width, p.height))
     }
 
-    fn navigate(&mut self, page: Page) {
+    pub(crate) fn navigate(&mut self, page: Page) {
         self.page = page;
         self.notice = None;
         if self.navigation_mode != NavigationViewDisplayMode::Expanded {
@@ -712,7 +400,7 @@ impl SettingsComponent {
         );
     }
 
-    fn projected_view(&self) -> Option<SettingsView> {
+    pub(crate) fn projected_view(&self) -> Option<SettingsView> {
         let mut view = self.view.clone()?;
         for accepted in &self.accepted {
             apply_command(&mut view, &accepted.command);
@@ -767,7 +455,7 @@ impl SettingsComponent {
             .into()
     }
 
-    fn status_text(&self, view: Option<&SettingsView>) -> String {
+    pub(crate) fn status_text(&self, view: Option<&SettingsView>) -> String {
         let Some(view) = view else {
             return tr("正在连接设置工作区…");
         };
@@ -814,7 +502,7 @@ impl SettingsComponent {
         tr("等待保存状态…")
     }
 
-    fn content(&self, key: ContentKey) -> Option<&ContentOptions> {
+    pub(crate) fn content(&self, key: ContentKey) -> Option<&ContentOptions> {
         self.view
             .as_ref()?
             .contents
@@ -822,14 +510,14 @@ impl SettingsComponent {
             .find(|content| Self::key(content) == key)
     }
 
-    fn key(content: &ContentOptions) -> ContentKey {
+    pub(crate) fn key(content: &ContentOptions) -> ContentKey {
         ContentKey {
             content: content.content_id,
             container: content.container_id,
         }
     }
 
-    fn collection_target(&self, index: usize) -> Option<Target> {
+    pub(crate) fn collection_target(&self, index: usize) -> Option<Target> {
         let content = self
             .view
             .as_ref()?
@@ -844,7 +532,7 @@ impl SettingsComponent {
         })
     }
 
-    fn apply_pending_icons(&mut self) {
+    pub(crate) fn apply_pending_icons(&mut self) {
         let Some(hwnd) = self.shared.hwnd.get() else {
             return;
         };
@@ -859,8 +547,4 @@ impl SettingsComponent {
             }
         }
     }
-}
-
-fn tr(source: &'static str) -> String {
-    pecofence_core::i18n::text(source).to_owned()
 }

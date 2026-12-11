@@ -25,6 +25,7 @@ serde_json = { workspace = true }
 pecofence-core = { path = "../core" }
 pecofence-platform = { path = "../platform" }
 pecofence-render = { path = "../render" }
+pecofence-settings-ui = { path = "../settings-ui" }
 pecofence-plugin-api = { path = "../plugin-api" }
 pecofence-plugin-kernel = { path = "../plugin-kernel" }
 pecofence-plugin-spm = { path = "../plugin-spm" }

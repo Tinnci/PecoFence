@@ -1,0 +1,21 @@
+[package]
+name = "pecofence-settings-ui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+pecofence-core = { path = "../core" }
+pecofence-platform = { path = "../platform" }
+pecofence-render = { path = "../render" }
+tracing = { workspace = true }
+uuid = { workspace = true }
+windows-core = { workspace = true }
+windows-reactor = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

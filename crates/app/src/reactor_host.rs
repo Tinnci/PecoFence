@@ -13,7 +13,7 @@ use windows_reactor::{
 };
 
 use crate::app::{self, AppCell, Args};
-use crate::settings_host::{ComponentInput as SettingsInput, SettingsComponent};
+use pecofence_settings_ui::{ComponentInput as SettingsInput, SettingsComponent};
 
 /// Commands sent from PecoFence's Win32/tray handlers to the `windows-reactor` Application root.
 pub(crate) enum ReactorCommand {

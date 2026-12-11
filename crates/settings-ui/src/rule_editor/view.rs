@@ -8,7 +8,7 @@ use windows_reactor::{
     Button, CheckBox, ComboBox, StackPanel, TextBlock, TextBox, View, ViewContext, keyed,
 };
 
-pub(in crate::settings_host) fn view(
+pub(crate) fn view(
     component: &SettingsComponent,
     projected: &SettingsView,
     context: &mut ViewContext<SettingsComponent>,

@@ -4,14 +4,15 @@
 use super::App;
 use super::visuals::{backdrop_mode_for, tray_icon_image};
 use crate::anchor::ShowDesktopBehavior;
-use crate::commands::SettingsCmd;
+use crate::commands::{Command, SettingsCmd};
 use crate::persistence::Closing;
-use crate::settings_host::SettingsHost;
-use crate::settings_view::{MonitorChoice, SettingsView, SnapshotChoice};
 use pecofence_core::ShowDesktopSetting;
 use pecofence_core::settings_protocol::{Action, Admission, Rejection, Request, SettingsCommand};
 use pecofence_platform::{desktop, monitors, shell};
 use pecofence_render::ThemeMode;
+use pecofence_settings_ui::{
+    MonitorChoice, SettingsEvent, SettingsHost, SettingsView, SnapshotChoice,
+};
 use std::cell::Cell;
 use std::rc::Rc;
 use std::result::Result;
@@ -151,11 +152,23 @@ impl App {
         // its late close/request events cannot affect the replacement.
         self.settings = None;
         self.settings_session.close();
+        let queue = self.queue.clone();
+        let on_event: Rc<dyn Fn(SettingsEvent)> = Rc::new(move |event| match event {
+            SettingsEvent::Request { source, request } => {
+                queue.push(Command::Settings(SettingsCmd::SettingsRequest {
+                    source,
+                    request,
+                }));
+            }
+            SettingsEvent::Closed { source } => {
+                queue.push(Command::Settings(SettingsCmd::SettingsClosed { source }));
+            }
+        });
         match SettingsHost::open(
-            &self.reactor_context,
+            |input| self.reactor_context.open_settings(input),
             self.theme_mode,
             self.ctx.theme.borrow().is_liquid_glass(),
-            self.queue.clone(),
+            on_event,
         ) {
             Ok(mut host) => {
                 // Caption icon: the same drawn fence glyph as the tray, at 16/32 DIP.

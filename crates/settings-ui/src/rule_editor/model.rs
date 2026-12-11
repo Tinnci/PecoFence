@@ -5,7 +5,7 @@ use pecofence_core::settings_protocol::DocumentStamp;
 use uuid::Uuid;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(in crate::settings_host) enum ConditionKind {
+pub(crate) enum ConditionKind {
     #[default]
     Type,
     Extension,
@@ -55,7 +55,7 @@ impl ConditionKind {
             Self::IdleDays => "闲置天数",
         }
     }
-    pub(in crate::settings_host) fn from_index(index: usize) -> Self {
+    pub(crate) fn from_index(index: usize) -> Self {
         Self::ALL.get(index).copied().unwrap_or_default()
     }
     pub(super) fn index(self) -> usize {
@@ -64,13 +64,13 @@ impl ConditionKind {
 }
 
 #[derive(Clone, Debug)]
-pub(in crate::settings_host) struct ConditionEntry {
+pub(crate) struct ConditionEntry {
     pub id: Uuid,
     pub condition: Cond,
 }
 
 #[derive(Clone, Debug)]
-pub(in crate::settings_host) struct ConditionForm {
+pub(crate) struct ConditionForm {
     pub kind: ConditionKind,
     pub text: String,
     pub operation: StrOp,
@@ -103,17 +103,17 @@ impl Default for ConditionForm {
 }
 
 impl ConditionForm {
-    pub(in crate::settings_host) fn reset_values(&mut self) {
+    pub(crate) fn reset_values(&mut self) {
         let kind = self.kind;
         *self = Self {
             kind,
             ..Self::default()
         };
     }
-    pub(in crate::settings_host) fn set_operation_index(&mut self, index: usize) {
+    pub(crate) fn set_operation_index(&mut self, index: usize) {
         self.operation = operation_at(index);
     }
-    pub(in crate::settings_host) fn set_origin_index(&mut self, index: usize) {
+    pub(crate) fn set_origin_index(&mut self, index: usize) {
         self.origin = match index {
             1 => Origin::PublicDesktop,
             2 => Origin::Namespace,
@@ -176,7 +176,7 @@ impl ConditionForm {
         }
         form
     }
-    pub(in crate::settings_host) fn to_condition(&self) -> Result<Cond, String> {
+    pub(crate) fn to_condition(&self) -> Result<Cond, String> {
         let split = |value: &str| {
             value
                 .split(|ch: char| ch == ',' || ch == '，' || ch.is_whitespace())
@@ -259,7 +259,7 @@ impl ConditionForm {
     }
 }
 
-pub(in crate::settings_host) struct Draft {
+pub(crate) struct Draft {
     pub token: Uuid,
     pub generation: Uuid,
     pub base: DocumentStamp,
@@ -277,7 +277,7 @@ pub(in crate::settings_host) struct Draft {
 }
 
 impl Draft {
-    pub(in crate::settings_host) fn new(base: DocumentStamp) -> Self {
+    pub(crate) fn new(base: DocumentStamp) -> Self {
         Self {
             token: Uuid::new_v4(),
             generation: Uuid::new_v4(),
@@ -295,7 +295,7 @@ impl Draft {
             priority_class: Class::Custom,
         }
     }
-    pub(in crate::settings_host) fn edit(base: DocumentStamp, rule: &Rule) -> Self {
+    pub(crate) fn edit(base: DocumentStamp, rule: &Rule) -> Self {
         Self {
             token: Uuid::new_v4(),
             generation: Uuid::new_v4(),
@@ -321,27 +321,23 @@ impl Draft {
             priority_class: rule.priority_class,
         }
     }
-    pub(in crate::settings_host) fn touch(&mut self) {
+    pub(crate) fn touch(&mut self) {
         self.dirty = true;
         self.submitted = None;
         self.generation = Uuid::new_v4();
     }
-    pub(in crate::settings_host) fn mark_submitted(
-        &mut self,
-        generation: Uuid,
-        stamp: DocumentStamp,
-    ) {
+    pub(crate) fn mark_submitted(&mut self, generation: Uuid, stamp: DocumentStamp) {
         if self.generation == generation {
             self.submitted = Some(stamp);
         } else {
             self.needs_review = true;
         }
     }
-    pub(in crate::settings_host) fn accept_creation(&mut self, id: Uuid, priority_class: Class) {
+    pub(crate) fn accept_creation(&mut self, id: Uuid, priority_class: Class) {
         self.rule_id = Some(id);
         self.priority_class = priority_class;
     }
-    pub(in crate::settings_host) fn priority_class(&self) -> Class {
+    pub(crate) fn priority_class(&self) -> Class {
         if self.rule_id.is_some() {
             return self.priority_class;
         }
@@ -352,7 +348,7 @@ impl Draft {
             .collect();
         Rule::new(&self.name, self.target.unwrap_or(Target::Inbox), conditions).priority_class
     }
-    pub(in crate::settings_host) fn upsert_condition(&mut self, condition: Cond) {
+    pub(crate) fn upsert_condition(&mut self, condition: Cond) {
         if let Some(id) = self.editing_condition.take()
             && let Some(existing) = self.conditions.iter_mut().find(|item| item.id == id)
         {
@@ -364,7 +360,7 @@ impl Draft {
             condition,
         });
     }
-    pub(in crate::settings_host) fn edit_condition(&mut self, id: Uuid) {
+    pub(crate) fn edit_condition(&mut self, id: Uuid) {
         if let Some(item) = self.conditions.iter().find(|item| item.id == id) {
             self.form = ConditionForm::from_condition(&item.condition);
             self.editing_condition = Some(id);

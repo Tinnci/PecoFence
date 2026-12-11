@@ -360,6 +360,7 @@ dependencies = [
  "pecofence-plugin-spm",
  "pecofence-plugin-widgets",
  "pecofence-render",
+ "pecofence-settings-ui",
  "pecofence-shell-contract",
  "pecofence-spm-transport",
  "serde_json",
@@ -477,6 +478,20 @@ dependencies = [
  "windows-numerics",
  "windows-text",
  "windows-time",
+]
+
+[[package]]
+name = "pecofence-settings-ui"
+version = "0.0.7"
+dependencies = [
+ "pecofence-core",
+ "pecofence-platform",
+ "pecofence-render",
+ "serde_json",
+ "tracing",
+ "uuid",
+ "windows-core 0.101.0",
+ "windows-reactor",
 ]
 
 [[package]]

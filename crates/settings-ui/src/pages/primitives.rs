@@ -17,7 +17,7 @@ pub(super) const TINT_PALETTE: &[(&str, [u8; 3])] = &[
     ("灰", [0x7A, 0x75, 0x74]),
 ];
 
-pub(in crate::settings_host) fn notice(error: bool, message: &str) -> View {
+pub(crate) fn notice(error: bool, message: &str) -> View {
     InfoBar::new()
         .title(if error {
             tr("需要检查")
@@ -92,7 +92,7 @@ pub(super) mod glyph {
 }
 
 /// A page section heading.
-pub(in crate::settings_host) fn section(title: &'static str) -> View {
+pub(crate) fn section(title: &'static str) -> View {
     TextBlock::new()
         .text(tr(title))
         .font_size(16.0)
@@ -108,7 +108,7 @@ pub(in crate::settings_host) fn section(title: &'static str) -> View {
 }
 
 /// A wrapped explanatory line under a section heading.
-pub(in crate::settings_host) fn note(text: &'static str) -> View {
+pub(crate) fn note(text: &'static str) -> View {
     supporting(tr(text))
 }
 
@@ -123,7 +123,7 @@ pub(super) fn supporting(text: impl AsRef<str>) -> View {
 }
 
 /// A Segoe Fluent Icons glyph at `size` DIP (FontIcon is fixed at 20, so it is scaled).
-pub(in crate::settings_host) fn icon(glyph: &str, size: f64) -> View {
+pub(crate) fn icon(glyph: &str, size: f64) -> View {
     windows_reactor::Viewbox::new()
         .width(size)
         .height(size)
@@ -156,7 +156,7 @@ pub(super) fn tonal_icon(glyph: &str, critical: bool) -> View {
 /// One settings row, as in Windows Settings: an optional icon, the label (with an optional
 /// description) on the left and its control on the right. Rows go into a [`group`]; a lone
 /// row converts into a standalone card.
-pub(in crate::settings_host) struct Row {
+pub(crate) struct Row {
     icon: Option<&'static str>,
     label: String,
     description: Option<String>,
@@ -259,7 +259,7 @@ impl From<Row> for View {
 }
 
 /// A section's rows as one connected list: full corners at its ends, tight ones between.
-pub(in crate::settings_host) fn group(rows: impl IntoIterator<Item = Row>) -> View {
+pub(crate) fn group(rows: impl IntoIterator<Item = Row>) -> View {
     let rows: Vec<Row> = rows.into_iter().collect();
     let last = rows.len().saturating_sub(1);
     let children: Vec<View> = rows
@@ -305,12 +305,12 @@ fn surface(content: View, corners: windows_reactor::CornerRadius) -> View {
 }
 
 /// Shorthand for a label and its control.
-pub(in crate::settings_host) fn row(label: &'static str, control: View) -> Row {
+pub(crate) fn row(label: &'static str, control: View) -> Row {
     Row::new(tr(label), Some(control))
 }
 
 /// An immediate setting: a labelled, accessible native switch in a themed settings row.
-pub(in crate::settings_host) fn switch(
+pub(crate) fn switch(
     label: &'static str,
     value: bool,
     enabled: bool,
@@ -348,7 +348,7 @@ pub(super) fn slider_row(
     )
 }
 
-pub(in crate::settings_host) fn card(content: View) -> View {
+pub(crate) fn card(content: View) -> View {
     surface(
         content,
         windows_reactor::CornerRadius::new(8.0, 8.0, 8.0, 8.0),
@@ -364,10 +364,7 @@ pub(super) fn buttons(items: Vec<View>) -> View {
         .into()
 }
 
-pub(in crate::settings_host) fn button(
-    callback: windows_reactor::Callback<()>,
-    label: &'static str,
-) -> View {
+pub(crate) fn button(callback: windows_reactor::Callback<()>, label: &'static str) -> View {
     Button::new().content(tr(label)).on_click(callback).into()
 }
 
@@ -411,7 +408,7 @@ pub(super) fn container_toggle(
     value: bool,
     enabled: bool,
     key: ContentKey,
-    field: crate::settings_host::ContainerField,
+    field: crate::ContainerField,
     context: &mut ViewContext<SettingsComponent>,
 ) -> Row {
     switch(
