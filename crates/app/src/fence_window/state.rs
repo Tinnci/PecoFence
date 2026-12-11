@@ -63,7 +63,7 @@ pub struct FenceViewState {
     pub(super) opacity: f32,
     /// Per-fence colour wash / title colour / title size.
     pub(super) style: FenceStyle,
-    /// Widget windows: span rules and the live cell (docs/WIDGET_GRID.md).
+    /// Widget windows: span rules and the live cell.
     pub(super) widget_grid: Option<WidgetGrid>,
     /// Single-widget windows draw no title bar: the widget fills the window, empty
     /// widget areas move it and the fence menu comes from a right-click.

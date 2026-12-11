@@ -9,6 +9,7 @@ mod misc;
 mod mouse;
 mod mouse_move;
 mod nc;
+mod sizemove;
 mod timers;
 
 /// Returns whether the pointer is still over `hwnd` (including across client/non-client
@@ -202,7 +203,9 @@ impl FenceWindow {
                     msg::WM_NCACTIVATE if h.behavior.backdrop.get() == BackdropMode::Acrylic => {
                         nc::on_ncactivate_acrylic(h, hwnd, wparam, lparam)
                     }
-                    msg::WM_WINDOWPOSCHANGING => nc::on_windowposchanging(h, hwnd, wparam, lparam),
+                    msg::WM_WINDOWPOSCHANGING => {
+                        sizemove::on_windowposchanging(h, hwnd, wparam, lparam)
+                    }
                     msg::WM_NCHITTEST => nc::on_nchittest(h, hwnd, wparam, lparam),
                     msg::WM_SETCURSOR => mouse::on_setcursor(h, hwnd, wparam, lparam),
                     m if m == h.di_getdragimage && m != 0 => {
@@ -229,14 +232,14 @@ impl FenceWindow {
                     msg::WM_RBUTTONDOWN => mouse::on_rbuttondown(h, hwnd, wparam, lparam),
                     msg::WM_RBUTTONUP => mouse::on_rbuttonup(h, hwnd, wparam, lparam),
                     msg::WM_MOUSEWHEEL => mouse::on_mousewheel(h, hwnd, wparam, lparam),
-                    msg::WM_SIZE => nc::on_size(h, hwnd, wparam, lparam),
-                    msg::WM_MOVE => nc::on_move(h, hwnd, wparam, lparam),
+                    msg::WM_SIZE => sizemove::on_size(h, hwnd, wparam, lparam),
+                    msg::WM_MOVE => sizemove::on_move(h, hwnd, wparam, lparam),
                     msg::WM_SHOWWINDOW => misc::on_showwindow(h, hwnd, wparam, lparam),
                     WM_APP_SET_VISIBLE => misc::on_app_set_visible(h, hwnd, wparam, lparam),
                     WM_APP_TAB_SWAP_DONE => misc::on_app_tab_swap_done(h, hwnd, wparam, lparam),
                     WM_APP_FADE_DONE => misc::on_app_fade_done(h, hwnd, wparam, lparam),
-                    msg::WM_ENTERSIZEMOVE => nc::on_entersizemove(h, hwnd, wparam, lparam),
-                    msg::WM_EXITSIZEMOVE => nc::on_exitsizemove(h, hwnd, wparam, lparam),
+                    msg::WM_ENTERSIZEMOVE => sizemove::on_entersizemove(h, hwnd, wparam, lparam),
+                    msg::WM_EXITSIZEMOVE => sizemove::on_exitsizemove(h, hwnd, wparam, lparam),
                     msg::WM_TIMER if wparam == TIMER_RENAME => {
                         timers::on_timer_rename(h, hwnd, wparam, lparam)
                     }
@@ -278,10 +281,10 @@ impl FenceWindow {
                     msg::WM_TIMER if wparam == TIMER_PEEK_CLOSE => {
                         timers::on_timer_peek_close(h, hwnd, wparam, lparam)
                     }
-                    msg::WM_SYSCOMMAND => nc::on_syscommand(h, hwnd, wparam, lparam),
-                    msg::WM_SIZING => nc::on_sizing(h, hwnd, wparam, lparam),
-                    msg::WM_MOVING => nc::on_moving(h, hwnd, wparam, lparam),
-                    msg::WM_DPICHANGED => nc::on_dpichanged(h, hwnd, wparam, lparam),
+                    msg::WM_SYSCOMMAND => sizemove::on_syscommand(h, hwnd, wparam, lparam),
+                    msg::WM_SIZING => sizemove::on_sizing(h, hwnd, wparam, lparam),
+                    msg::WM_MOVING => sizemove::on_moving(h, hwnd, wparam, lparam),
+                    msg::WM_DPICHANGED => sizemove::on_dpichanged(h, hwnd, wparam, lparam),
                     m if m == h.taskbar_created && m != 0 => {
                         misc::on_taskbar_created(h, hwnd, wparam, lparam)
                     }
