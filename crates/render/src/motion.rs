@@ -119,7 +119,8 @@ impl Motion {
     ) -> Result<comp::ScalarKeyFrameAnimation> {
         let a = self.raw.CreateScalarKeyFrameAnimation()?;
         a.InsertKeyFrameWithEasingFunction(1.0, to, &self.easing(curve)?)?;
-        a.SetDuration(timespan(dur))?;
+        a.cast::<comp::IKeyFrameAnimation>()?
+            .SetDuration(timespan(dur))?;
         Ok(a)
     }
 
@@ -131,7 +132,8 @@ impl Motion {
     ) -> Result<comp::Vector3KeyFrameAnimation> {
         let a = self.raw.CreateVector3KeyFrameAnimation()?;
         a.InsertKeyFrameWithEasingFunction(1.0, to, &self.easing(curve)?)?;
-        a.SetDuration(timespan(dur))?;
+        a.cast::<comp::IKeyFrameAnimation>()?
+            .SetDuration(timespan(dur))?;
         Ok(a)
     }
 
@@ -143,7 +145,8 @@ impl Motion {
     ) -> Result<comp::Vector2KeyFrameAnimation> {
         let a = self.raw.CreateVector2KeyFrameAnimation()?;
         a.InsertKeyFrameWithEasingFunction(1.0, to, &self.easing(curve)?)?;
-        a.SetDuration(timespan(dur))?;
+        a.cast::<comp::IKeyFrameAnimation>()?
+            .SetDuration(timespan(dur))?;
         Ok(a)
     }
 
@@ -153,10 +156,9 @@ impl Motion {
             v.set_opacity(to);
             return Ok(());
         }
-        raw_visual(v)?.StartAnimation(
-            &HSTRING::from(Prop::Opacity.name()),
-            &self.scalar(to, dur, curve)?,
-        )
+        raw_visual(v)?
+            .cast::<comp::ICompositionObject>()?
+            .StartAnimation(Prop::Opacity.name(), &self.scalar(to, dur, curve)?)
     }
 
     /// Animates `Offset` (z stays 0) from its current value to `(x, y)`.
@@ -165,10 +167,12 @@ impl Motion {
             v.set_offset(x, y, 0.0);
             return Ok(());
         }
-        raw_visual(v)?.StartAnimation(
-            &HSTRING::from(Prop::Offset.name()),
-            &self.vector3(Vector3::new(x, y, 0.0), dur, curve)?,
-        )
+        raw_visual(v)?
+            .cast::<comp::ICompositionObject>()?
+            .StartAnimation(
+                Prop::Offset.name(),
+                &self.vector3(Vector3::new(x, y, 0.0), dur, curve)?,
+            )
     }
 
     /// Animates `Size` from its current value to `(w, h)`.
@@ -177,10 +181,12 @@ impl Motion {
             v.set_size(w, h);
             return Ok(());
         }
-        raw_visual(v)?.StartAnimation(
-            &HSTRING::from(Prop::Size.name()),
-            &self.vector2(Vector2::new(w, h), dur, curve)?,
-        )
+        raw_visual(v)?
+            .cast::<comp::ICompositionObject>()?
+            .StartAnimation(
+                Prop::Size.name(),
+                &self.vector2(Vector2::new(w, h), dur, curve)?,
+            )
     }
 
     /// Animates a uniform `Scale` (about the visual's centre point, which the caller sets).
@@ -189,15 +195,19 @@ impl Motion {
             v.set_scale(Vector3::new(s, s, 1.0));
             return Ok(());
         }
-        raw_visual(v)?.StartAnimation(
-            &HSTRING::from(Prop::Scale.name()),
-            &self.vector3(Vector3::new(s, s, 1.0), dur, curve)?,
-        )
+        raw_visual(v)?
+            .cast::<comp::ICompositionObject>()?
+            .StartAnimation(
+                Prop::Scale.name(),
+                &self.vector3(Vector3::new(s, s, 1.0), dur, curve)?,
+            )
     }
 
     /// Stops a running animation on `prop`, leaving the property at its current value.
     pub fn stop(&self, v: &Visual, prop: Prop) -> Result<()> {
-        raw_visual(v)?.StopAnimation(&HSTRING::from(prop.name()))
+        raw_visual(v)?
+            .cast::<comp::ICompositionObject>()?
+            .StopAnimation(prop.name())
     }
 
     /// Sets the pivot (in the visual's own units) that [`Motion::scale_to`] scales about.
@@ -214,39 +224,49 @@ impl Motion {
     /// animates to the new value (`this.FinalValue`) instead of snapping. This is the WinUI
     /// way to animate layout changes without touching every call site.
     pub fn set_implicit(&self, v: &Visual, specs: &[(Prop, Duration, Curve)]) -> Result<()> {
-        let raw = raw_visual(v)?;
+        let raw = raw_visual(v)?.cast::<comp::ICompositionObject2>()?;
         if !self.enabled.get() || specs.is_empty() {
             return raw.SetImplicitAnimations(None::<&comp::ImplicitAnimationCollection>);
         }
-        let coll = self.raw.CreateImplicitAnimationCollection()?;
-        let expr = HSTRING::from("this.FinalValue");
+        let coll = self
+            .raw
+            .cast::<comp::ICompositor2>()?
+            .CreateImplicitAnimationCollection()?;
+        let map = coll.cast::<comp::IMap<HSTRING, comp::ICompositionAnimationBase>>()?;
+        let expr = "this.FinalValue";
         for &(prop, dur, curve) in specs {
-            let target = HSTRING::from(prop.name());
+            let target = prop.name();
             let easing = self.easing(curve)?;
             let anim: comp::ICompositionAnimationBase = match prop {
                 Prop::Opacity => {
                     let a = self.raw.CreateScalarKeyFrameAnimation()?;
-                    a.InsertExpressionKeyFrameWithEasingFunction(1.0, &expr, &easing)?;
-                    a.SetDuration(timespan(dur))?;
-                    a.SetTarget(&target)?;
+                    let kf = a.cast::<comp::IKeyFrameAnimation>()?;
+                    kf.InsertExpressionKeyFrameWithEasingFunction(1.0, expr, &easing)?;
+                    kf.SetDuration(timespan(dur))?;
+                    a.cast::<comp::ICompositionAnimation2>()?
+                        .SetTarget(target)?;
                     a.cast()?
                 }
                 Prop::Size => {
                     let a = self.raw.CreateVector2KeyFrameAnimation()?;
-                    a.InsertExpressionKeyFrameWithEasingFunction(1.0, &expr, &easing)?;
-                    a.SetDuration(timespan(dur))?;
-                    a.SetTarget(&target)?;
+                    let kf = a.cast::<comp::IKeyFrameAnimation>()?;
+                    kf.InsertExpressionKeyFrameWithEasingFunction(1.0, expr, &easing)?;
+                    kf.SetDuration(timespan(dur))?;
+                    a.cast::<comp::ICompositionAnimation2>()?
+                        .SetTarget(target)?;
                     a.cast()?
                 }
                 Prop::Offset | Prop::Scale => {
                     let a = self.raw.CreateVector3KeyFrameAnimation()?;
-                    a.InsertExpressionKeyFrameWithEasingFunction(1.0, &expr, &easing)?;
-                    a.SetDuration(timespan(dur))?;
-                    a.SetTarget(&target)?;
+                    let kf = a.cast::<comp::IKeyFrameAnimation>()?;
+                    kf.InsertExpressionKeyFrameWithEasingFunction(1.0, expr, &easing)?;
+                    kf.SetDuration(timespan(dur))?;
+                    a.cast::<comp::ICompositionAnimation2>()?
+                        .SetTarget(target)?;
                     a.cast()?
                 }
             };
-            coll.Insert(&target, &anim)?;
+            map.Insert(&HSTRING::from(target), &anim)?;
         }
         raw.SetImplicitAnimations(&coll)
     }
@@ -280,7 +300,8 @@ impl Motion {
         if !self.enabled.get() {
             return clip.SetBottomInset(to);
         }
-        clip.StartAnimation(&HSTRING::from("BottomInset"), &self.scalar(to, dur, curve)?)
+        clip.cast::<comp::ICompositionObject>()?
+            .StartAnimation("BottomInset", &self.scalar(to, dur, curve)?)
     }
 
     pub fn clear_clip(&self, v: &Visual) -> Result<()> {
@@ -312,8 +333,16 @@ impl Motion {
         let geometry = match existing {
             Some(g) => g,
             None => {
-                let g = self.raw.CreateRoundedRectangleGeometry()?;
-                visual.SetClip(&self.raw.CreateGeometricClipWithGeometry(&g)?)?;
+                let g = self
+                    .raw
+                    .cast::<comp::ICompositor5>()?
+                    .CreateRoundedRectangleGeometry()?;
+                visual.SetClip(
+                    &self
+                        .raw
+                        .cast::<comp::ICompositor6>()?
+                        .CreateGeometricClipWithGeometry(&g)?,
+                )?;
                 g
             }
         };
@@ -344,7 +373,7 @@ impl Motion {
     pub fn batch(
         &self,
         start: impl FnOnce() -> Result<()>,
-        done: impl Fn() + Send + 'static,
+        done: impl Fn() + Send + Sync + 'static,
     ) -> Result<()> {
         if !self.enabled.get() {
             start()?;

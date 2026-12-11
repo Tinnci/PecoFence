@@ -3,10 +3,7 @@ mod host;
 pub use host::{PipeIpc, PipeState};
 use pecofence_plugin_api::{ScopeId, Token};
 use spm_contracts::{ProjectQuery, Request};
-use std::sync::{
-    Arc,
-    atomic::{AtomicU8, Ordering},
-};
+use std::sync::{Arc, atomic::AtomicU8};
 use tokio::sync::mpsc;
 
 #[cfg(any(windows, test))]
@@ -28,6 +25,7 @@ pub enum ConnectionState {
 pub struct TransportHandle {
     data_sender: mpsc::Sender<Command>,
     control_sender: mpsc::UnboundedSender<Command>,
+    #[cfg_attr(not(windows), allow(dead_code))]
     state: Arc<AtomicU8>,
 }
 
@@ -74,16 +72,6 @@ impl TransportHandle {
         self.control_sender
             .send(Command::CancelOperation { local })
             .map_err(|_| DispatchError::Closed)
-    }
-
-    #[allow(dead_code)]
-    pub fn connection_state(&self) -> ConnectionState {
-        match self.state.load(Ordering::Acquire) {
-            0 => ConnectionState::Connecting,
-            1 => ConnectionState::Connected,
-            2 => ConnectionState::Reconnecting,
-            _ => ConnectionState::Disconnected,
-        }
     }
 }
 

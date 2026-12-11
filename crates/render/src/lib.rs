@@ -14,8 +14,7 @@ pub mod canvas;
     clippy::upper_case_acronyms,
     clippy::missing_transmute_annotations,
     clippy::useless_transmute,
-    dead_code,
-    unused_imports
+    dead_code
 )]
 mod comp;
 
