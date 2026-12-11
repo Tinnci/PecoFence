@@ -100,8 +100,7 @@ The local full Windows verification pipeline and real portable-package verificat
 passed. The normal release executable measured 6,225,408 bytes (5.94 MiB), below
 the then-current 6.5 MiB cap; the ZIP measured 25,158,775 bytes (23.99 MiB). Native dialog
 cancel/retirement, window close/reopen and application exit with an active modal
-passed after the narrow vendored Reactor fix. Detailed measurements and artifact
-scope are in [SETTINGS_NATIVE_VALIDATION.md](SETTINGS_NATIVE_VALIDATION.md).
+passed after the narrow vendored Reactor fix.
 
 These results are implementation and automated-workflow evidence, not proof of
 full feature parity or release acceptance. In particular, real keyboard/UIA and

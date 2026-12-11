@@ -7,7 +7,7 @@
 # Usage:
 #   scripts/packaging/dev-install-local.sh [--release] [--verify-ui] [--target-dir DIR] [package ...]
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 
 PROFILE="release-fast"
 VERIFY_UI=0

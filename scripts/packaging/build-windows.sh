@@ -9,7 +9,7 @@
 # CARGO_TARGET_*_LINKER env only, so the Windows CI (link.exe) is unaffected.
 # crt-static is applied by .cargo/config.toml (shared with the Windows CI).
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 
 TRIPLE=x86_64-pc-windows-msvc
 PROFILE="${1:-release}"

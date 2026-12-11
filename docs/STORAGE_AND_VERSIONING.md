@@ -38,8 +38,7 @@ one write at a time and coalesces intervening changes. Completion carries a tick
 with workspace activation and revision; an old result cannot acknowledge a newer
 document. ConfigStore validates the document, writes and syncs a same-directory
 staging file, rotates the prior primary and replaces the primary. Primary-save
-failure and optional backup degradation have different outcomes. See
-[persistence](PERSISTENCE.md) for exit and failure handling.
+failure and optional backup degradation have different outcomes.
 
 This coordinates writes within the application. Workspace-level cooperative
 writer locking and external-file-change CAS remain future work. A CLI that edits

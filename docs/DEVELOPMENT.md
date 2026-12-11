@@ -114,9 +114,8 @@ can increase total compute even when Quick provides earlier feedback.
 Required source and headless/synthetic protocol tests cannot silently skip
 failures behind feature gates. Live private-daemon integration is a separate
 authorized private workflow; public test success does not prove it was run.
-Packaging/immutable installation and build receipts are
-described in [PACKAGING.md](PACKAGING.md). [ADR-007](decisions/ADR-007-native-settings.md)
-records the decision and migration history for native Settings.
+Packaging/immutable installation and build receipts are covered in
+[RELEASING.md](RELEASING.md).
 
 Some platform tests use real Windows APIs and a desktop session. They are not a
 substitute for testing native menus, multiple monitors and supported Windows builds.
@@ -156,7 +155,7 @@ the run and expects them to be unchanged.
 | `crates/platform` | Win32, shell, desktop integration and display-language detection |
 | `crates/render` | Direct2D/Composition drawing, motion and glass |
 | `crates/app` | Native windows, input, application state and Settings UI |
-| `crates/watchdog` | Records a crash in the session record and restores desktop icons after an abnormal app exit ([LIFECYCLE.md](LIFECYCLE.md)) |
+| `crates/watchdog` | Records a crash in the session record and restores desktop icons after an abnormal app exit |
 | `tools/bindgen` | Regenerates Win32/WinRT bindings into `platform`, `render` and `shell-extension` |
 | `vendor/windows-reactor` | Patched WinUI 3 Reactor host framework for native Settings (excluded sub-workspace) |
 | `vendor/windows-composition` | Patched `windows-composition` wrapper exposing raw Visual/Compositor accessors |

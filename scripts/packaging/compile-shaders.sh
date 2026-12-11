@@ -3,7 +3,7 @@
 # Writes crates/render/shaders/<name>.cso and <name>.hlsl.fnv (the source hash a unit test
 # compares against the source, so an edited shader cannot ship with a stale binary).
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 
 SDK_ROOT="${PFW_SDK_ROOT:-/mnt/c/Program Files (x86)/Windows Kits/10}"
 SDK_VER="${PFW_WINDOWS_SDK_VER:-10.0.26100.0}"

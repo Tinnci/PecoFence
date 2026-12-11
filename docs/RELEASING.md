@@ -35,8 +35,8 @@ manual step. It does not imply Store or winget publication.
 
 Tag packaging requires clean source and selects exactly the current version's
 ZIP/checksum, not a wildcard collection of possibly stale versions.
-See [PACKAGING.md](PACKAGING.md) for receipt validation, deterministic ZIPs,
-per-user installation, nested runtime extraction and shared MSIX payloads.
+Receipt validation, deterministic ZIPs, per-user installation, nested runtime
+extraction and shared MSIX payloads are handled by `scripts/packaging/`.
 
 The product website, its builder and its hosting workflows have been removed.
 Desktop CI and tag releases do not build or deploy a website. Other distribution steps remain separate:
@@ -62,15 +62,14 @@ separate authorized private workflow and must not be claimed from public CI
 results. See [SPM_BOUNDARY.md](SPM_BOUNDARY.md).
 
 Action pins are updated by hand on `main`, covering both workflows and the local
-composite action. See [DEPENDENCIES.md](DEPENDENCIES.md).
+composite action.
 
 Other credentials are independent: `GH_TOKEN`/`contents: write` creates the
 draft release; `WINGET_TOKEN` opens the winget PR. No website hosting credentials
 are required by the remaining workflows.
 
 The independent edition leaves unknown publishing identities unset rather than
-reusing upstream ones. See [INDEPENDENCE.md](INDEPENDENCE.md) for the configuration
-checklist and the separate product-name/data-migration decision.
+reusing upstream ones.
 
 winget updates require `ENABLE_WINGET_PUBLISH=true`, your own registered
 `WINGET_PACKAGE_IDENTIFIER`, and `WINGET_TOKEN`. The first package version must
@@ -142,4 +141,4 @@ Current portable packaging is x64 and unsigned. ARM64 is not configured.
 The ZIP includes `LICENSE`, `NOTICE` and third-party notices. Optional winget
 updates run from `.github/workflows/winget.yml` only after configuration and opt-in.
 After obtaining your own Partner Center identity, the Microsoft Store package can
-be built locally with `./scripts/packaging/make-msix.ps1` and uploaded there; see [STORE.md](STORE.md).
+be built locally with `./scripts/packaging/make-msix.ps1` and uploaded there.

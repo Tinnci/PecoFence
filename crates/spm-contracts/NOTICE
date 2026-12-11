@@ -8,7 +8,6 @@ Upstream declared license: Apache-2.0
 
 The runtime-independent src/*.rs implementation is unchanged.
 Cargo.toml was modified to use explicit package metadata and public dependencies.
-Only generic protocol tests and fixtures are retained; additional fictional
-protocol cases are documented in docs/SPM_CONTRACT_PROVENANCE.md in PecoFence.
+Only generic protocol tests and fixtures are retained in this package.
 No copyright ownership claim is added by this notice.
 The Apache License, Version 2.0 is included in LICENSE in this package.

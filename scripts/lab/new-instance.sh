@@ -11,7 +11,7 @@
 # the repo target/ trees, and run-manifest.json records the exact provenance
 # (independent commits, public contract provenance, SHA256 of deployed files).
 # All copies are performed by WSL, so every file lands on NTFS as plaintext
-# (DLP only encrypts Windows-process writes; see docs/ENVIRONMENT.md).
+# (DLP only encrypts Windows-process writes).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 

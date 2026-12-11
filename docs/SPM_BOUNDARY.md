@@ -36,7 +36,7 @@ backend installation; the daemon is not distributed here.
 Private data, credentials, configuration and operational artifacts stay private.
 Retain all applicable licenses, `NOTICE` and upstream/third-party attribution.
 
-The crate and [provenance review](SPM_CONTRACT_PROVENANCE.md) are included here.
+The crate and provenance review are included here.
 `scripts/checks/check-public-dependencies.py` checks manifests, the lockfile, workflow
 credential references and, with `--resolved`, Cargo's actual dependency graph.
 It rejects other Git sources, mutable refs, alternate URLs, package names or
@@ -57,11 +57,11 @@ verification results.
 The public contracts crate is the single mutable source of wire types and
 serialization rules. PecoFence uses its workspace path dependency. The private
 backend must consume the same public implementation at an immutable Git commit
-containing crate version 0.1.0 (or an explicitly reviewed successor).
+containing crate version 0.2.0 (or an explicitly reviewed successor).
 Do not leave a duplicate independently mutable contracts implementation in SPM.
 
 Cargo crate version and **wire protocol major** are different identifiers.
-Version 0.1.0 does not mean protocol major 0 or 1. Preserve the existing protocol
+Version 0.2.0 does not mean protocol major 0 or 1. Preserve the existing protocol
 major and encoding behavior from the extraction; a protocol-major change needs
 an explicit compatibility/migration decision and paired validation.
 
@@ -75,7 +75,7 @@ When `Tinnci/spm` is attached and the maintainer authorizes backend edits:
    Do not substitute a branch, floating tag or invented/pending SHA.
 2. In the backend workspace dependency source of truth, replace the local
    contracts dependency with `git = "https://github.com/Tinnci/PecoFence.git"`,
-   `rev = "<verified public commit SHA>"`, and `version = "=0.1.0"`.
+   `rev = "<verified public commit SHA>"`, and `version = "=0.2.0"`.
    Backend member crates should inherit that workspace dependency rather than
    define different pins. Update/review its lockfile and dependency graph.
    Do not claim remote availability until the commit is actually published.
@@ -113,9 +113,8 @@ into a green result. Record which tests ran; native Windows, browser, protocol
 and live integration results are distinct evidence.
 
 A public build/test result never establishes that the private backend was
-migrated, published or tested live. See [DEVELOPMENT.md](DEVELOPMENT.md),
-[DEPENDENCIES.md](DEPENDENCIES.md) and [RELEASING.md](RELEASING.md) for the
-public workflow and release gates.
+migrated, published or tested live. See [DEVELOPMENT.md](DEVELOPMENT.md) and
+[RELEASING.md](RELEASING.md) for the public workflow and release gates.
 
 ## Windows daemon availability and diagnostics (2026-10-20)
 
