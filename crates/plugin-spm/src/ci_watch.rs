@@ -40,22 +40,34 @@ pub struct Config {
     pub demo: bool,
     #[serde(default = "timezone")]
     pub timezone: String,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub navigation_origins: crate::navigation::NavigationOrigins,
 }
 fn timezone() -> String {
     "Asia/Shanghai".into()
 }
-pub fn demo_config() -> (u16, serde_json::Value) {
+pub fn demo_config() -> (u16, Config) {
     (
         1,
-        serde_json::json!({"demo":true,"timezone":"Asia/Shanghai"}),
+        Config {
+            seed_demo: false,
+            monitor: false,
+            demo: true,
+            timezone: timezone(),
+            navigation_origins: Default::default(),
+        },
     )
 }
-pub fn live_config() -> (u16, serde_json::Value) {
+pub fn live_config() -> (u16, Config) {
     (
         1,
-        serde_json::json!({"demo":false,"timezone":"Asia/Shanghai"}),
+        Config {
+            seed_demo: false,
+            monitor: false,
+            demo: false,
+            timezone: timezone(),
+            navigation_origins: Default::default(),
+        },
     )
 }
 pub fn demo_snapshot() -> CiWatchSnapshot {

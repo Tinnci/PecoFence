@@ -46,6 +46,7 @@ mod panel;
 mod view;
 
 pub use panel::{SpmPanel, SpmPlugin};
+pub use project_setup::UnselectedConfig;
 pub use view::{
     PanelTokens, PanelView, RecordBinding, RecordPart, SnapshotCursor, ViewNode,
     build_presentation_view, build_view, hit_test, layout_snapshot,

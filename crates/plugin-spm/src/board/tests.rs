@@ -137,7 +137,6 @@ fn harness_with(theme: Option<ThemeSnapshot>) -> Harness {
         navigation: Some(capability::<dyn NavigationService>(m(), &scope, &mut keep)),
     };
     let (_, config) = demo_config();
-    let config: BoardConfig = serde_json::from_value(config).unwrap();
     let now = Instant::now();
     let mut panel = BoardPanel::new(ctx, KEY, config, now).unwrap();
     panel

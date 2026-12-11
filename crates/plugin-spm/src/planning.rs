@@ -29,15 +29,27 @@ pub struct Selection {
     pub delivery_scope_id: DeliveryScopeId,
     pub plan_id: String,
 }
-pub fn live_config() -> (u16, serde_json::Value) {
-    (1, serde_json::json!({"selection":null}))
+pub fn live_config() -> (u16, Config) {
+    (
+        1,
+        Config {
+            demo: false,
+            selection: None,
+        },
+    )
 }
 pub fn demo_snapshot() -> DeliveryPlanView {
     serde_json::from_str(demo_fixture!("../fixtures/planning-demo.json"))
         .expect("synthetic plan fixture")
 }
-pub fn demo_config() -> (u16, serde_json::Value) {
-    (1, serde_json::json!({"selection":null,"demo":true}))
+pub fn demo_config() -> (u16, Config) {
+    (
+        1,
+        Config {
+            demo: true,
+            selection: None,
+        },
+    )
 }
 pub struct PlanningPlugin;
 impl PanelProvider for PlanningPlugin {

@@ -409,6 +409,8 @@ impl App {
                 ["new-planning", x, y, w, h] => {
                     let p = |s: &str| s.parse::<i32>().unwrap_or(0);
                     let (version, config) = pecofence_plugin_spm::planning::demo_config();
+                    let config =
+                        serde_json::to_value(config).expect("planning demo config serializes");
                     if self
                         .state
                         .new_panel_fence(
@@ -434,12 +436,14 @@ impl App {
                     let (x, y, w, h) = (p(x), p(y), p(w), p(h));
                     let (version, mut config) = pecofence_plugin_spm::ci_watch::demo_config();
                     if source == ["live"] {
-                        config["demo"] = serde_json::json!(false);
+                        config.demo = false;
                     }
                     if source == ["seed"] {
                         // The first run: an empty demo watchlist, offering its seeds.
-                        config["seed_demo"] = serde_json::json!(true);
+                        config.seed_demo = true;
                     }
+                    let config =
+                        serde_json::to_value(config).expect("ci watch demo config serializes");
                     if self
                         .state
                         .new_panel_fence(
@@ -476,8 +480,10 @@ impl App {
                     let (x, y, w, h) = (p(x), p(y), p(w), p(h));
                     let (version, mut config) = pecofence_plugin_spm::board::demo_config();
                     if source == ["live"] {
-                        config["source"] = serde_json::json!("spm");
+                        config.source = pecofence_plugin_spm::board::BoardSource::Spm;
                     }
+                    let config =
+                        serde_json::to_value(config).expect("board demo config serializes");
                     if self
                         .state
                         .new_panel_fence(

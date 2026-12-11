@@ -298,11 +298,11 @@ fn navigation_opens_only_through_a_configured_origin() {
 fn config_with_an_unsafe_navigation_origin_is_rejected() {
     let config = |base: &str| PanelConfig {
         version: 2,
-        bytes: serde_json::to_vec(&serde_json::json!({
-            "project_id": "p",
-            "delivery_scope_id": "s",
-            "navigation_origins": { "meegle-acme": base },
-        }))
+        bytes: serde_json::to_vec(&SpmConfig {
+            project_id: ProjectId::new("p").unwrap(),
+            delivery_scope_id: DeliveryScopeId::new("s").unwrap(),
+            navigation_origins: [("meegle-acme".into(), base.into())].into_iter().collect(),
+        })
         .unwrap()
         .into(),
     };

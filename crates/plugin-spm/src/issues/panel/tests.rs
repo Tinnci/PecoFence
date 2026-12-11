@@ -95,7 +95,7 @@ fn harness(paper: PaperStyle, hc: bool) -> (Panel, Vec<Rc<dyn std::any::Any>>) {
         id: 7,
         activation: 1,
     };
-    let mut panel = Panel::new(ctx, key, serde_json::from_value(demo_config().1).unwrap()).unwrap();
+    let mut panel = Panel::new(ctx, key, demo_config().1).unwrap();
     panel.mount = Some(MountKey {
         instance: key,
         generation: 1,

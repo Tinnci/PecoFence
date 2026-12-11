@@ -4,23 +4,50 @@ use pecofence_plugin_api::{
     scene::{NodeStyle, Scene, SceneNode},
     *,
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::{rc::Rc, sync::Arc};
 
-#[derive(Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct ExplicitNull;
+
+impl Serialize for ExplicitNull {
+    fn serialize<S: serde::Serializer>(
+        &self,
+        serializer: S,
+    ) -> std::result::Result<S::Ok, S::Error> {
+        serializer.serialize_unit()
+    }
+}
+
+impl<'de> Deserialize<'de> for ExplicitNull {
+    fn deserialize<D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> std::result::Result<Self, D::Error> {
+        let () = Deserialize::deserialize(deserializer)?;
+        Ok(Self)
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Unselected {
-    selection: Option<()>,
+pub struct UnselectedConfig {
+    selection: ExplicitNull,
 }
 
 pub fn unselected(bytes: &[u8]) -> bool {
     // Require the explicit marker; malformed configured panels must still fail.
-    serde_json::from_slice::<serde_json::Value>(bytes).is_ok_and(|v| v.get("selection").is_some())
-        && serde_json::from_slice::<Unselected>(bytes).is_ok_and(|v| v.selection.is_none())
+    serde_json::from_slice::<UnselectedConfig>(bytes).is_ok()
 }
 
-pub fn live_config() -> (u16, serde_json::Value) {
-    (1, serde_json::json!({"selection": null}))
+pub fn live_config() -> (u16, UnselectedConfig) {
+    (1, UnselectedConfig::default())
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(untagged)]
+enum SelectedConfig {
+    Board(crate::board::BoardConfig),
+    Issues(crate::issues::Config),
 }
 
 #[derive(Clone, Copy)]
@@ -29,7 +56,7 @@ pub enum Kind {
     Issues,
 }
 impl Kind {
-    fn config(self, text: &str) -> Result<serde_json::Value> {
+    fn config(self, text: &str) -> Result<SelectedConfig> {
         let ids: Vec<_> = text.split_whitespace().collect();
         if ids.len()
             != match self {
@@ -47,9 +74,18 @@ impl Kind {
             Self::Board => {
                 let scope = spm_contracts::DeliveryScopeId::new(ids[1])
                     .map_err(|e| Error::Invalid(e.to_string()))?;
-                serde_json::json!({"project_id": project, "delivery_scope_id": scope, "source": "spm"})
+                SelectedConfig::Board(crate::board::BoardConfig {
+                    project_id: project,
+                    delivery_scope_id: scope,
+                    source: crate::board::BoardSource::Spm,
+                    navigation_origins: Default::default(),
+                })
             }
-            Self::Issues => serde_json::json!({"project_id": project, "demo": false}),
+            Self::Issues => SelectedConfig::Issues(crate::issues::Config {
+                demo: false,
+                project_id: project.to_string(),
+                navigation_origins: Default::default(),
+            }),
         })
     }
 }
@@ -294,10 +330,25 @@ mod tests {
     }
     #[test]
     fn selection_builds_live_configs_and_validates_identifiers() {
-        let board = Kind::Board.config("project-a scope-a").unwrap();
-        assert_eq!(board["source"], "spm");
-        assert_eq!(board["project_id"], "project-a");
-        assert_eq!(Kind::Issues.config("project-a").unwrap()["demo"], false);
+        assert_eq!(
+            serde_json::to_string(&live_config().1).unwrap(),
+            r#"{"selection":null}"#
+        );
+        match Kind::Board.config("project-a scope-a").unwrap() {
+            SelectedConfig::Board(board) => {
+                assert_eq!(board.source, crate::board::BoardSource::Spm);
+                assert_eq!(board.project_id.as_str(), "project-a");
+                assert_eq!(board.delivery_scope_id.as_str(), "scope-a");
+            }
+            SelectedConfig::Issues(_) => panic!("expected board config"),
+        }
+        match Kind::Issues.config("project-a").unwrap() {
+            SelectedConfig::Issues(issues) => {
+                assert!(!issues.demo);
+                assert_eq!(issues.project_id, "project-a");
+            }
+            SelectedConfig::Board(_) => panic!("expected issues config"),
+        }
         assert!(Kind::Board.config("project-a").is_err());
         assert!(Kind::Issues.config("a b").is_err());
     }

@@ -21,23 +21,27 @@ pub const PROVIDER_ID: &str = "pecofence.spm.issues";
 /// From this logical width on, the panel lays out the three-pane workspace.
 pub const WORKSPACE_WIDTH: f32 = 900.0;
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
     #[serde(default)]
     pub demo: bool,
     #[serde(default)]
     pub project_id: String,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub navigation_origins: crate::navigation::NavigationOrigins,
 }
-pub fn demo_config() -> (u16, serde_json::Value) {
+pub fn demo_config() -> (u16, Config) {
     (
         1,
-        serde_json::json!({"demo": true, "project_id": "orion-ir"}),
+        Config {
+            demo: true,
+            project_id: "orion-ir".into(),
+            navigation_origins: Default::default(),
+        },
     )
 }
-pub fn live_config() -> (u16, serde_json::Value) {
+pub fn live_config() -> (u16, crate::project_setup::UnselectedConfig) {
     crate::project_setup::live_config()
 }
 

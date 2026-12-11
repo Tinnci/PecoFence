@@ -308,35 +308,51 @@ impl App {
         y: i32,
         near: Option<ContainerId>,
     ) {
-        let (title, provider, (version, config), w, h) = match kind {
-            SpmPanel::CiCd => (
-                "CI/CD",
-                pecofence_plugin_spm::ci_watch::PROVIDER_ID,
-                pecofence_plugin_spm::ci_watch::live_config(),
-                480.0,
-                780.0,
-            ),
-            SpmPanel::Planning => (
-                "交付计划",
-                pecofence_plugin_spm::planning::PROVIDER_ID,
-                pecofence_plugin_spm::planning::live_config(),
-                720.0,
-                780.0,
-            ),
-            SpmPanel::Board => (
-                "交付看板",
-                pecofence_plugin_spm::board::PROVIDER_ID,
-                pecofence_plugin_spm::board::live_config(),
-                1120.0,
-                760.0,
-            ),
-            SpmPanel::Issues => (
-                "我的问题",
-                pecofence_plugin_spm::issues::PROVIDER_ID,
-                pecofence_plugin_spm::issues::live_config(),
-                480.0,
-                780.0,
-            ),
+        let (title, provider, version, config, w, h) = match kind {
+            SpmPanel::CiCd => {
+                let (v, c) = pecofence_plugin_spm::ci_watch::live_config();
+                (
+                    "CI/CD",
+                    pecofence_plugin_spm::ci_watch::PROVIDER_ID,
+                    v,
+                    serde_json::to_value(c).expect("CI watch config serializes"),
+                    480.0,
+                    780.0,
+                )
+            }
+            SpmPanel::Planning => {
+                let (v, c) = pecofence_plugin_spm::planning::live_config();
+                (
+                    "交付计划",
+                    pecofence_plugin_spm::planning::PROVIDER_ID,
+                    v,
+                    serde_json::to_value(c).expect("planning config serializes"),
+                    720.0,
+                    780.0,
+                )
+            }
+            SpmPanel::Board => {
+                let (v, c) = pecofence_plugin_spm::board::live_config();
+                (
+                    "交付看板",
+                    pecofence_plugin_spm::board::PROVIDER_ID,
+                    v,
+                    serde_json::to_value(c).expect("board config serializes"),
+                    1120.0,
+                    760.0,
+                )
+            }
+            SpmPanel::Issues => {
+                let (v, c) = pecofence_plugin_spm::issues::live_config();
+                (
+                    "我的问题",
+                    pecofence_plugin_spm::issues::PROVIDER_ID,
+                    v,
+                    serde_json::to_value(c).expect("issues config serializes"),
+                    480.0,
+                    780.0,
+                )
+            }
         };
         let rect = self.place_new_fence_dip(w, h, x, y, near);
         if self
@@ -359,6 +375,7 @@ impl App {
     /// reads once it is mounted, so the fence never starts on the wrong tab.
     pub(in crate::app) fn new_timeline_near(&mut self, x: i32, y: i32, near: Option<ContainerId>) {
         let (version, config) = pecofence_plugin_spm::board::live_config();
+        let config = serde_json::to_value(config).expect("board config serializes");
         let rect = self.place_new_fence_dip(1120.0, 760.0, x, y, near);
         let Some(content) = self.state.new_panel_fence(
             pecofence_core::i18n::text("交付时间线"),

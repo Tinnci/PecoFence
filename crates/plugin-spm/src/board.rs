@@ -67,15 +67,17 @@ pub struct BoardConfig {
     pub navigation_origins: crate::navigation::NavigationOrigins,
 }
 
-/// Panel configuration for the demo board (version, JSON).
-pub fn demo_config() -> (u16, serde_json::Value) {
+/// Panel configuration for the demo board (version, config).
+pub fn demo_config() -> (u16, BoardConfig) {
     (
         CONFIG_VERSION,
-        serde_json::json!({
-            "project_id": "orion",
-            "delivery_scope_id": "orion-ir-2026-11",
-            "source": "demo",
-        }),
+        BoardConfig {
+            project_id: ProjectId::new("orion").expect("valid demo project id"),
+            delivery_scope_id: DeliveryScopeId::new("orion-ir-2026-11")
+                .expect("valid demo delivery scope id"),
+            source: BoardSource::Demo,
+            navigation_origins: Default::default(),
+        },
     )
 }
 

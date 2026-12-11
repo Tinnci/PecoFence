@@ -113,12 +113,12 @@ impl App {
     /// CI fence is open.
     pub(super) fn start_ci_monitor(&mut self) {
         let (version, mut config) = ci_watch::live_config();
-        config["monitor"] = true.into();
+        config.monitor = true;
         let spec = pecofence_core::PanelSpec {
             provider: ci_watch::PROVIDER_ID.into(),
             instance_id: uuid::Uuid::from_u128(MONITOR_ID),
             config_version: version,
-            config,
+            config: serde_json::to_value(config).expect("CI monitor config serializes"),
         };
         if let Err(error) = self.panel_manager.borrow_mut().open_panel(&spec) {
             tracing::warn!(%error, "CI monitor unavailable");
