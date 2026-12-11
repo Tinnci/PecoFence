@@ -273,7 +273,6 @@ impl<'a> Builder<'a> {
         );
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn text(
         &mut self,
         key: String,
@@ -373,7 +372,6 @@ impl<'a> Builder<'a> {
     }
 
     /// A labelled control with an optional leading glyph. Returns its width.
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn button(
         &mut self,
         key: &str,
@@ -829,7 +827,6 @@ pub(super) fn section(b: &mut Builder, key: &str, label: &str, x: f32, y: f32, w
 }
 
 /// A label column and a value that wraps. Returns the next y.
-#[allow(clippy::too_many_arguments)]
 pub(super) fn row(
     b: &mut Builder,
     key: &str,

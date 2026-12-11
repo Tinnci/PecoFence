@@ -819,7 +819,6 @@ impl MonthMotion {
     };
 }
 
-#[allow(clippy::too_many_arguments)]
 fn build_calendar(
     frame: &mut WidgetFrame,
     config: WidgetConfig,
@@ -843,7 +842,6 @@ fn build_calendar(
     );
 }
 
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn build_calendar_with_data(
     frame: &mut WidgetFrame,
     config: WidgetConfig,

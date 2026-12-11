@@ -22,7 +22,6 @@ pub struct Builder<'a, T> {
     pub bottom: f32,
 }
 impl<T> Builder<'_, T> {
-    #[allow(clippy::too_many_arguments)]
     pub fn node(
         &mut self,
         key: &str,

@@ -59,7 +59,7 @@ pub fn live_config() -> (u16, serde_json::Value) {
     )
 }
 pub fn demo_snapshot() -> CiWatchSnapshot {
-    serde_json::from_str(demo_fixture!("../../fixtures/ci-watch-demo.json"))
+    serde_json::from_str(demo_fixture!("../fixtures/ci-watch-demo.json"))
         .expect("verified deterministic CI fixture")
 }
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

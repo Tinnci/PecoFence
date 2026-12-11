@@ -1,7 +1,6 @@
 use super::*;
 
 /// The workspace: scope switch, KPIs, stage columns, release lanes, job health and triage.
-#[allow(clippy::too_many_arguments)]
 pub(super) fn workspace(
     b: &mut Builder<'_, Target>,
     s: &CiWatchSnapshot,

@@ -1,6 +1,5 @@
 use super::*;
 
-#[allow(clippy::too_many_arguments)]
 pub(super) fn timeline(
     b: &mut Builder,
     card: &BoardCard,

@@ -253,7 +253,6 @@ pub(super) fn stage_columns(w: f32) -> (f32, f32) {
     let col = (inner - 15.0) / 6.0;
     (col, 3.0 + col)
 }
-#[allow(clippy::too_many_arguments)]
 pub fn build(
     snapshot: Option<&CiWatchSnapshot>,
     suggestions: &CiSuggestions,
