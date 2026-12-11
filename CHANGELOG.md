@@ -2,8 +2,28 @@
 
 ## Unreleased
 
-- Move the Maon workspace app to its own repository. PecoFence no longer builds or packages it.
+- Add a Per-User NSIS installer, `latest.json` release provenance, CI-gated `cut-release` and rollback workflows, and a `release-fast` hot-update workflow.
+- Upgrade `windows-reactor` and the `windows-rs` stack to 0.101.0 (migrating to the `Application` trait) and fix WinUI 3 Settings `NavigationView` initial mount, collapsed pane width, and title overlap.
+- Preserve fences and shadows during bottom-right Peek and Windows 11 24H2 Show Desktop (`Progman` topmost promotion with retry stabilization).
+- Add an async rotating logger, flight recorder, live CLI module `EnvFilter` log-level reload, `diagnose` CLI command, and structured Settings layout observability.
+- Extract `pecofence-settings-ui` (`crates/settings-ui`) and `crates/cli`, move persistence into `crates/core`, replace untyped JSON in `plugin-spm` with typed configs, enforce SPM wire-boundary and shared-crate version gates in CI, restore independent `work-calendar` SemVer (`0.1.1`) with Unicode region validation, and tighten the `pecofence.exe` size budget to 13 MiB.
+
+## 0.0.7 — 2026-11-25 — Self-update, SPM & CI/CD fences, and CLI
+
+- Add background release update checking with portable self-update handoff, SSRF-guarded `github.akams.cn` mirror fallback, `NotificationSeverity` quiet-hours alerts, and git revision / short commit SHA in the display version.
+- Add SPM evidence Kanban board, zoomable delivery timeline with drawer and lazy evidence previews, IPD issue inbox (`我的问题`), and CI/CD pipeline/watchlist fence with tray entry, capsule segment, failure notifications, and optional global hotkey.
 - Mark the SPM panel stale when its snapshot is older than `freshness_ttl_secs`, with the data age, and name sources that report errors, partial coverage or their own expired TTL. The capsule keeps its gate counts and adds a warning marker. Historical (retained) data is therefore never shown as current.
+- Release `spm-contracts` 0.2.0 and validate the declared pin; move the Maon workspace app to its own repository so PecoFence no longer builds or packages it.
+- Add read-only `pecofence-cli` with session lifecycle tracking, always-on watchdog, organizing suggestions, and smarter sorting; support dropping files onto programs or shortcuts; add Paper theme and material shaders; regroup Settings with left-click tray Peek.
+- Upgrade Mermaid diagram layout with measured labels, capacity-aware ports and tracks, subgraphs as containers, and cached text layouts.
+- Share regional work-calendar sources (`work-calendar`), add `aarch64-pc-windows-msvc` platform build support, and extract `pecofence-mermaid`, `spm-transport`, and `canvas-test` crates.
+
+## 0.0.6 — 2026-10-20 — Default layout and paper widgets
+
+- Add a safe first-run default layout and widget presets (`docs/DEFAULT_TEMPLATE.md`). (Version bumped in `Cargo.toml` without a separate git tag.)
+- Add a dedicated widget appearance page in Settings, adapt paper widget surfaces to the desktop wallpaper, and show China holiday schedules in the calendar widget.
+- Match native note and widget text editing to paper surfaces, save open edits on exit, and fix widget roll-up height constraints and expanded geometry.
+- Restore SPM startup and summarize repeated connection failures.
 
 ## 0.0.5 — Native widgets and bounded exit
 

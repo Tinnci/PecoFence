@@ -86,6 +86,26 @@ def workspace_versioned_crates(root: Path) -> tuple[str, list[str]]:
     return version, sorted(crates)
 
 
+def changelog_has_version(changelog_text: str, version: str) -> bool:
+    pattern = re.compile(
+        rf"^##\s+(?:\[{re.escape(version)}\]|{re.escape(version)})(?:\s|$)",
+        re.MULTILINE,
+    )
+    return pattern.search(changelog_text) is not None
+
+
+def check_changelog(version: str, root: Path = ROOT) -> None:
+    changelog_path = root / "CHANGELOG.md"
+    if not changelog_path.is_file():
+        raise ValueError("Missing CHANGELOG.md")
+    changelog_text = changelog_path.read_text(encoding="utf-8")
+    if not changelog_has_version(changelog_text, version):
+        raise ValueError(
+            f"CHANGELOG.md is missing a heading for version {version} "
+            f"(expected '## {version}' or '## [{version}]')"
+        )
+
+
 def check_versions(root: Path = ROOT) -> str:
     version, crates = workspace_versioned_crates(root)
     parse_semver(version)
@@ -103,12 +123,14 @@ def check_versions(root: Path = ROOT) -> str:
             mismatches.append(f"{name}: Cargo.lock has {got!r}, expected {version!r}")
     if mismatches:
         raise ValueError("Version mismatch:\n  " + "\n  ".join(mismatches))
+    check_changelog(version, root)
     return version
 
 
 def bump_workspace(bump: str, custom: str = "", root: Path = ROOT) -> str:
     current, crates = workspace_versioned_crates(root)
     nxt = compute_next(current, bump, custom)
+    check_changelog(nxt, root)
 
     cargo_path = root / "Cargo.toml"
     cargo_text = cargo_path.read_text(encoding="utf-8")
@@ -139,7 +161,7 @@ def main() -> int:
     parser.add_argument(
         "--check",
         action="store_true",
-        help="Verify Cargo.toml and Cargo.lock workspace versions agree",
+        help="Verify Cargo.toml, Cargo.lock, and CHANGELOG.md workspace versions agree",
     )
     parser.add_argument("bump", nargs="?", choices=("patch", "minor", "major", "custom"))
     parser.add_argument("custom_version", nargs="?", default="")
