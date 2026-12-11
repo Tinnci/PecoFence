@@ -59,7 +59,7 @@ def source_keys():
             continue
         source = path.read_text(encoding="utf-8")
         patterns = [I18N_CALL, I18N_CALL_IN]
-        if "settings_host" in path.parts or path.name == "settings_host.rs":
+        if "settings-ui" in path.parts:
             if path.name == "tests.rs":
                 continue
             source = re.split(r"#\[cfg\(test\)\]\s*mod\s+tests\s*\{", source, maxsplit=1)[0]

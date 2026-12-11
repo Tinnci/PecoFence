@@ -7,7 +7,7 @@ $repoRoot = Get-PecoFenceRepoRoot $PSScriptRoot
 
 # Uses an isolated workspace and the real WinUI title-bar button. No user installation input.
 $ErrorActionPreference = 'Stop'
-# Settings pages in the navigation pane (Page::all in settings_host.rs).
+# Settings pages in the navigation pane (Page::all in crates/settings-ui/src/host.rs).
 $PageCount = 6
 if (-not $Binary) { $Binary = Join-Path $repoRoot 'target\x86_64-pc-windows-msvc\debug\pecofence.exe' }
 $source = (Resolve-Path $Binary).ProviderPath
