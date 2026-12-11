@@ -105,8 +105,11 @@ pub fn valid_region(country: &str, subdivision: Option<&str>) -> bool {
         && country.bytes().all(|c| c.is_ascii_uppercase())
         && subdivision.is_none_or(|s| {
             !s.is_empty()
-                && s.len() <= 24
-                && s.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')
+                && s.len() <= 64
+                && !s.starts_with(' ')
+                && !s.ends_with(' ')
+                && s.chars()
+                    .all(|c| c.is_alphanumeric() || c == '-' || c == ' ')
         })
 }
 pub fn bundled(country: &str, subdivision: Option<&str>, year: i32) -> Option<&'static [u8]> {
@@ -122,4 +125,112 @@ pub fn cache_directory() -> Option<PathBuf> {
         .or_else(|| std::env::var_os("XDG_STATE_HOME").map(PathBuf::from))
         .or_else(|| std::env::var_os("HOME").map(|s| PathBuf::from(s).join(".local/state")))
         .map(|p| p.join("Tinnci/calendars"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::Path;
+
+    #[test]
+    fn all_bundled_regions_pass_validation_and_load() {
+        assert!(valid_region("BR", Some("São Paulo Capital")));
+
+        let data_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("data");
+        let mut region_count = 0usize;
+        let mut file_count = 0usize;
+
+        for entry in std::fs::read_dir(&data_dir).expect("read data directory") {
+            let entry = entry.expect("read data directory entry");
+            if !entry.file_type().expect("entry file type").is_dir() {
+                continue;
+            }
+            let dir_name = entry
+                .file_name()
+                .into_string()
+                .expect("region directory name is valid UTF-8");
+            let (country, subdivision) = if dir_name == "china" {
+                ("CN", None)
+            } else if let Some((country, subdivision)) = dir_name.split_once('-') {
+                (country, Some(subdivision))
+            } else {
+                (dir_name.as_str(), None)
+            };
+
+            assert!(
+                valid_region(country, subdivision),
+                "bundled region {dir_name:?} ({country:?}, {subdivision:?}) must pass valid_region"
+            );
+            region_count += 1;
+
+            for year_entry in std::fs::read_dir(entry.path()).expect("read region directory") {
+                let year_entry = year_entry.expect("read year entry");
+                let path = year_entry.path();
+                if path.extension().and_then(|ext| ext.to_str()) != Some("json") {
+                    continue;
+                }
+                let year: i32 = path
+                    .file_stem()
+                    .and_then(|stem| stem.to_str())
+                    .expect("year filename stem")
+                    .parse()
+                    .expect("numeric year filename");
+                let bytes = bundled(country, subdivision, year)
+                    .unwrap_or_else(|| panic!("missing bundled data for {dir_name:?} year {year}"));
+                let parsed =
+                    CalendarYear::parse(bytes, country, subdivision, year).unwrap_or_else(|err| {
+                        panic!("failed to parse bundled {dir_name:?} year {year}: {err}")
+                    });
+                assert_eq!(parsed.country, country);
+                assert_eq!(parsed.subdivision.as_deref(), subdivision);
+                assert_eq!(parsed.year, year);
+                file_count += 1;
+            }
+        }
+
+        assert!(region_count > 0, "expected bundled regions in data/");
+        assert!(file_count > 0, "expected bundled calendar files in data/");
+    }
+
+    #[test]
+    fn valid_region_rejects_traversal_and_invalid_characters() {
+        for bad_country in ["", "B", "BRA", "br", "B1", "12", "../", "B/"] {
+            assert!(
+                !valid_region(bad_country, None),
+                "country {bad_country:?} should be rejected"
+            );
+        }
+
+        let too_long = "A".repeat(65);
+        for bad_subdivision in [
+            "",
+            " ",
+            " SP",
+            "SP ",
+            " SP ",
+            ".",
+            "..",
+            "../CN",
+            "..\\CN",
+            "SP/Capital",
+            "SP\\Capital",
+            "SP.Capital",
+            "SP\0",
+            "SP\n",
+            "SP\r",
+            "SP\t",
+            "SP\u{00a0}Capital",
+            "SP:Capital",
+            "SP*Capital",
+            "SP?Capital",
+            "SP<Capital>",
+            "SP|Capital",
+            too_long.as_str(),
+        ] {
+            assert!(
+                !valid_region("BR", Some(bad_subdivision)),
+                "subdivision {bad_subdivision:?} should be rejected"
+            );
+        }
+    }
 }
