@@ -96,7 +96,7 @@ process paths are additional references that can drift. A workspace hash changed
 since installation should be reported as data changed since that observation.
 Installed payload integrity is checked independently against package hashes.
 
-The current executable CI budget is **14 MiB (14,680,064 bytes)**. Runtime and total
+The current executable CI budget is **13 MiB (13,631,488 bytes)**. Runtime and total
 package sizes are measured separately. Package validation and release size-gate
 results should remain separate status fields.
 

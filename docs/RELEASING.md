@@ -20,8 +20,8 @@ and [scripts/packaging/build-and-verify.ps1](../scripts/packaging/build-and-veri
    runtime beside debug outputs, and compile/run the locked workspace tests.
 5. Compile `pecofence` and `pecofence-watchdog` once with `build-desktop.ps1`,
    stage the same audited runtime beside release outputs, and record source,
-   toolchain, executable and runtime fingerprints. The 14 MiB
-   (`14,680,064` byte) gate applies only to `pecofence.exe`; runtime/package costs
+   toolchain, executable and runtime fingerprints. The 13 MiB
+   (`13,631,488` byte) gate applies only to `pecofence.exe`; runtime/package costs
    are bounded and reported separately. Then package those exact binaries/runtime
    with `make-portable.ps1 -SkipBuild`. All Cargo dependency resolution uses `--locked`.
 

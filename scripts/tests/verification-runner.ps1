@@ -316,9 +316,9 @@ function Get-DesktopVerificationPlan {
   $plan.Add((New-VerificationCheck "release-build" "Release build" $PowerShell @(
     "-NoProfile", "-NonInteractive", "-File", "scripts/packaging/build-desktop.ps1", "-TargetDir", $TargetDir, "-Python", $Python
   ) $release $releaseReason))
-  $plan.Add((New-VerificationCheck "size" "14 MiB executable budget" $Python @(
+  $plan.Add((New-VerificationCheck "size" "13 MiB executable budget" $Python @(
     "-c",
-    "import pathlib,sys; size=pathlib.Path(sys.argv[1]).stat().st_size; print(f'pecofence.exe = {size} bytes (limit: 14680064)'); sys.exit(0 if size <= 14680064 else 1)",
+    "import pathlib,sys; size=pathlib.Path(sys.argv[1]).stat().st_size; print(f'pecofence.exe = {size} bytes (limit: 13631488)'); sys.exit(0 if size <= 13631488 else 1)",
     (Join-Path $TargetDir "release/pecofence.exe")
   ) $release $releaseReason))
   $packageArguments = @(
