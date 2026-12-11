@@ -7,7 +7,7 @@
 //!    implicit animations and run on DWM's compositor thread at display refresh, with zero
 //!    work in this process once started. This is how WinUI / Explorer move things. The
 //!    `windows-composition` wrapper exposes only part of that API, so this module reaches the
-//!    rest through the generated [`crate::comp`] bindings (via the vendored `as_raw()`).
+//!    rest through the generated [`crate::comp_bindings`] bindings (via the vendored `as_raw()`).
 //! 2. **Client tweens** ([`Tween`]) for values that are rasterised *inside* a Direct2D
 //!    surface — a hover highlight's alpha, the scroll offset of a list. The app redraws the
 //!    surface each frame while a tween runs, ticked by the compositor clock
@@ -21,7 +21,7 @@
 //! `Common_themeresources` tokens): 83 / 167 / 250 / 333 ms, decelerate `(0,0,0,1)`,
 //! accelerate `(1,0,1,1)`, point-to-point `(0.55,0.55,0,1)`, collapse `(1,1,0,1)`.
 
-use crate::comp;
+use crate::comp_bindings as comp;
 use crate::stack::RenderStack;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;

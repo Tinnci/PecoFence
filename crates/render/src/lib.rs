@@ -16,7 +16,7 @@ pub mod canvas;
     clippy::useless_transmute,
     dead_code
 )]
-mod comp;
+mod comp_bindings;
 
 #[cfg(windows)]
 pub mod backdrop;

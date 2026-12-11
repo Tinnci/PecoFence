@@ -1,4 +1,4 @@
---out crates/render/src/comp.rs
+--out crates/render/src/comp_bindings.rs
 --dead-code
 
 // Windows.UI.Composition members that the `windows-composition` wrapper does not expose.

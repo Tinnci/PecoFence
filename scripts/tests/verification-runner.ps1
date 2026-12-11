@@ -290,7 +290,7 @@ function Get-DesktopVerificationPlan {
   $plan.Add((New-VerificationCheck "bindings-diff" "Bindings match source" "git" @(
     "diff", "--exit-code", "--", "crates/platform/src/bindings.rs",
     "crates/platform/src/uia_bindings.rs",
-    "crates/render/src/comp.rs", "crates/render/src/gpu_bindings.rs",
+    "crates/render/src/comp_bindings.rs", "crates/render/src/gpu_bindings.rs",
     "crates/shell-extension/src/bindings.rs"
   ) $full $fullReason))
   $plan.Add((New-VerificationCheck "runtime-debug" "Stage debug Windows App SDK runtime" $Python @(
