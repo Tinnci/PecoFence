@@ -2,10 +2,12 @@ param(
   [Parameter(Mandatory = $true)][string]$TestBinary,
   [string]$OutputDirectory
 )
+. (Join-Path (Split-Path -Parent $PSScriptRoot) "repo-root.ps1")
+$repoRoot = Get-PecoFenceRepoRoot $PSScriptRoot
 
 # Only interacts with the isolated test process, never the installed desktop app.
 $ErrorActionPreference = 'Stop'
-if (-not $OutputDirectory) { $OutputDirectory = Join-Path $PSScriptRoot '..\..\target\modern-menu-tests' }
+if (-not $OutputDirectory) { $OutputDirectory = Join-Path $repoRoot 'target\modern-menu-tests' }
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing
 Add-Type @'
 using System;
@@ -23,7 +25,7 @@ $stage = Join-Path $env:TEMP ('pecofence-menu-runtime-' + [guid]::NewGuid().ToSt
 New-Item -ItemType Directory -Path $stage | Out-Null
 $stagedBinary = Join-Path $stage 'pecofence-menu-test.exe'
 Copy-Item -LiteralPath $sourceBinary -Destination $stagedBinary
-$runtimeManifest = Get-Content -Raw -Encoding UTF8 (Join-Path $PSScriptRoot '..\..\third_party\winappsdk\runtime-manifest.json') | ConvertFrom-Json
+$runtimeManifest = Get-Content -Raw -Encoding UTF8 (Join-Path $repoRoot 'third_party\winappsdk\runtime-manifest.json') | ConvertFrom-Json
 foreach ($entry in $runtimeManifest.files) {
   $destination = Join-Path $stage $entry.path
   New-Item -ItemType Directory -Force -Path (Split-Path -Parent $destination) | Out-Null

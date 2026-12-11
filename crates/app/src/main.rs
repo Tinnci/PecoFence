@@ -23,8 +23,6 @@ mod settings_ui;
 mod shadow;
 use pecofence_spm_transport as spm_transport;
 mod state;
-#[allow(dead_code)]
-mod update_check;
 
 use pecofence_platform::window;
 use pecofence_shell_contract::{ShellAction, ShellCommand};

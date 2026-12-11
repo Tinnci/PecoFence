@@ -1,7 +1,11 @@
 param(
-  [string]$Binary = (Join-Path $PSScriptRoot '..\..\target\x86_64-pc-windows-msvc\debug\pecofence.exe'),
-  [string]$ReportDirectory = (Join-Path $PSScriptRoot '..\..\.cache\display-layout-audit')
+  [string]$Binary = "",
+  [string]$ReportDirectory = ""
 )
+. (Join-Path (Split-Path -Parent $PSScriptRoot) "repo-root.ps1")
+$repoRoot = Get-PecoFenceRepoRoot $PSScriptRoot
+if (-not $Binary) { $Binary = Join-Path $repoRoot 'target\x86_64-pc-windows-msvc\debug\pecofence.exe' }
+if (-not $ReportDirectory) { $ReportDirectory = Join-Path $repoRoot '.cache\display-layout-audit' }
 $ErrorActionPreference = 'Stop'
 $instance = 'display-layout-' + [guid]::NewGuid().ToString('N').Substring(0, 12)
 $stage = Join-Path $env:TEMP $instance
@@ -21,7 +25,7 @@ try {
   $env:LOCALAPPDATA = Join-Path $stage 'local-appdata'
   $env:APPDATA = Join-Path $stage 'roaming-appdata'
   $env:RUST_LOG = 'info'
-  $fixture = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\fixtures\input-lifecycle.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+  $fixture = Get-Content -LiteralPath (Join-Path $repoRoot 'scripts\fixtures\input-lifecycle.json') -Raw -Encoding UTF8 | ConvertFrom-Json
   $fixture.settings.desktopPath = $desktop
   $fixture.settings.language = 'en'
   $fixture.settings.peek.dim = $false
@@ -43,7 +47,7 @@ try {
   [IO.File]::WriteAllText((Join-Path $configDir 'workspace.v2.json'), ($fixture | ConvertTo-Json -Depth 40), $utf8)
   $stagedBinary = Join-Path $stage 'pecofence.exe'
   Copy-Item -LiteralPath $binaryPath -Destination $stagedBinary
-  $runtime = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\..\third_party\winappsdk\runtime-manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+  $runtime = Get-Content -LiteralPath (Join-Path $repoRoot 'third_party\winappsdk\runtime-manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json
   foreach ($entry in $runtime.files) {
     $destination = Join-Path $stage $entry.path
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $destination) | Out-Null

@@ -1,3 +1,5 @@
+. (Join-Path (Split-Path -Parent $PSScriptRoot) "repo-root.ps1")
+$repoRoot = Get-PecoFenceRepoRoot $PSScriptRoot
 param([Parameter(Mandatory = $true)][string]$Binary)
 $ErrorActionPreference = 'Stop'
 $binaryPath = (Resolve-Path $Binary).ProviderPath
@@ -9,7 +11,7 @@ $passed = $false
 try {
     New-Item -ItemType Directory $stage | Out-Null
     Copy-Item $binaryPath (Join-Path $stage 'pecofence.exe')
-    $manifest = Get-Content (Join-Path $PSScriptRoot '..\..\third_party\winappsdk\runtime-manifest.json') -Raw | ConvertFrom-Json
+    $manifest = Get-Content (Join-Path $repoRoot 'third_party\winappsdk\runtime-manifest.json') -Raw | ConvertFrom-Json
     foreach ($entry in $manifest.files) {
         $destination = Join-Path $stage $entry.path
         New-Item -ItemType Directory -Force (Split-Path $destination) | Out-Null

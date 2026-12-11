@@ -1,11 +1,14 @@
-param(
-  [string]$Binary = (Join-Path $PSScriptRoot '..\..\target\x86_64-pc-windows-msvc\debug\pecofence.exe'),
-  [string]$ReportDirectory = (Join-Path $PSScriptRoot '..\..\.cache\accessibility-audit'),
+﻿param(
+  [string]$Binary = "",
+  [string]$ReportDirectory = "",
   [string]$RepositoryRoot = ""
 )
-$ErrorActionPreference = 'Stop'
 . (Join-Path (Split-Path -Parent $PSScriptRoot) "repo-root.ps1")
-if (-not $RepositoryRoot) { $RepositoryRoot = Get-PecoFenceRepoRoot $PSScriptRoot }
+$repoRoot = Get-PecoFenceRepoRoot $PSScriptRoot
+if (-not $Binary) { $Binary = Join-Path $repoRoot 'target\x86_64-pc-windows-msvc\debug\pecofence.exe' }
+if (-not $ReportDirectory) { $ReportDirectory = Join-Path $repoRoot '.cache\accessibility-audit' }
+$ErrorActionPreference = 'Stop'
+if (-not $RepositoryRoot) { $RepositoryRoot = $repoRoot }
 $instance = 'accessibility-' + [guid]::NewGuid().ToString('N').Substring(0, 12)
 $stage = Join-Path $env:TEMP $instance
 $previous = @{}
@@ -29,7 +32,7 @@ try {
     $fileName = if ($index -eq 0) { 'Fixture-00-中文.txt' } else { 'Fixture-{0:D2}.txt' -f $index }
     Set-Content -LiteralPath (Join-Path $files $fileName) -Value 'owned accessibility fixture'
   }
-  $fixture = Get-Content -LiteralPath (Join-Path $RepositoryRoot 'scripts\..\fixtures\input-lifecycle.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+  $fixture = Get-Content -LiteralPath (Join-Path $RepositoryRoot 'scripts\fixtures\input-lifecycle.json') -Raw -Encoding UTF8 | ConvertFrom-Json
   $fixture.settings.desktopPath = $desktop
   foreach ($content in $fixture.layouts[0].contents) { if ($content.content.kind -eq 'folderPortal') { $content.content.root = $files } }
   $utf8 = New-Object Text.UTF8Encoding($false)

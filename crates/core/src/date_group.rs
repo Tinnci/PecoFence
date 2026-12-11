@@ -68,6 +68,38 @@ pub fn date_bucket(item: CivilDate, today: CivilDate) -> DateBucket {
     }
 }
 
+/// A contiguous run of the (already sorted) items shown as one section: under a dated header,
+/// or — for the leading namespace items (Recycle Bin …) that have no date — under none.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GroupSpan {
+    pub first: usize,
+    pub len: usize,
+    pub bucket: Option<DateBucket>,
+}
+
+impl GroupSpan {
+    pub fn has_header(&self) -> bool {
+        self.bucket.is_some()
+    }
+}
+
+/// Splits the items into runs of equal bucket, in delivered order (`reverse` may flip the
+/// sort, so runs are detected rather than assumed descending). Empty input = no spans.
+pub fn group_spans(buckets: impl IntoIterator<Item = Option<DateBucket>>) -> Vec<GroupSpan> {
+    let mut spans: Vec<GroupSpan> = Vec::new();
+    for (i, bucket) in buckets.into_iter().enumerate() {
+        match spans.last_mut() {
+            Some(last) if last.bucket == bucket => last.len += 1,
+            _ => spans.push(GroupSpan {
+                first: i,
+                len: 1,
+                bucket,
+            }),
+        }
+    }
+    spans
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -167,5 +199,44 @@ mod tests {
         let date = CivilDate::new((y + i64::from(m <= 2)) as i32, m, d);
         assert_eq!(date.day_number(), z - 719_468);
         date
+    }
+
+    #[test]
+    fn group_spans_splits_contiguous_runs() {
+        assert!(group_spans([]).is_empty());
+        let spans = group_spans([
+            None,
+            Some(DateBucket::Today),
+            Some(DateBucket::Today),
+            Some(DateBucket::Earlier),
+            Some(DateBucket::Today),
+        ]);
+        assert_eq!(
+            spans,
+            vec![
+                GroupSpan {
+                    first: 0,
+                    len: 1,
+                    bucket: None
+                },
+                GroupSpan {
+                    first: 1,
+                    len: 2,
+                    bucket: Some(DateBucket::Today)
+                },
+                GroupSpan {
+                    first: 3,
+                    len: 1,
+                    bucket: Some(DateBucket::Earlier)
+                },
+                GroupSpan {
+                    first: 4,
+                    len: 1,
+                    bucket: Some(DateBucket::Today)
+                },
+            ]
+        );
+        assert!(!spans[0].has_header());
+        assert!(spans[1].has_header());
     }
 }

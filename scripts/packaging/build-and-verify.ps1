@@ -17,7 +17,7 @@ $ErrorActionPreference = "Stop"
 . (Join-Path (Split-Path -Parent $PSScriptRoot) "repo-root.ps1")
 $root = Get-PecoFenceRepoRoot $PSScriptRoot
 Set-Location $root
-. (Join-Path $PSScriptRoot "..\tests\verification-runner.ps1")
+. (Join-Path $root "scripts\tests\verification-runner.ps1")
 $effectiveMode = if ($SourceOnly) { "SourceOnly" } else { $Mode }
 $packages = @($TestPackage | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim() })
 $run = New-VerificationRun $effectiveMode -TestPackages $packages -SkipSourceChecks $SkipSourceChecks.IsPresent

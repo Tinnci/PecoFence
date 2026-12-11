@@ -1,6 +1,9 @@
 param(
-  [string]$Binary = (Join-Path $PSScriptRoot '..\..\target\x86_64-pc-windows-msvc\debug\pecofence.exe')
+  [string]$Binary = ""
 )
+. (Join-Path (Split-Path -Parent $PSScriptRoot) "repo-root.ps1")
+$repoRoot = Get-PecoFenceRepoRoot $PSScriptRoot
+if (-not $Binary) { $Binary = Join-Path $repoRoot 'target\x86_64-pc-windows-msvc\debug\pecofence.exe' }
 
 $ErrorActionPreference = 'Stop'
 $binaryPath = (Resolve-Path $Binary).ProviderPath
@@ -19,7 +22,7 @@ $env:APPDATA = Join-Path $stage 'roaming-appdata'
 $env:RUST_LOG = 'info'
 New-Item -ItemType Directory -Force -Path $stage, $env:LOCALAPPDATA, $env:APPDATA | Out-Null
 Copy-Item -Path $binaryPath -Destination $stagedBinary
-$runtimeManifest = Get-Content -Raw -Encoding UTF8 (Join-Path $PSScriptRoot '..\..\third_party\winappsdk\runtime-manifest.json') | ConvertFrom-Json
+$runtimeManifest = Get-Content -Raw -Encoding UTF8 (Join-Path $repoRoot 'third_party\winappsdk\runtime-manifest.json') | ConvertFrom-Json
 foreach ($entry in $runtimeManifest.files) {
   $destination = Join-Path $stage $entry.path
   New-Item -ItemType Directory -Force -Path (Split-Path -Parent $destination) | Out-Null

@@ -15,10 +15,11 @@ pub mod rules;
 pub mod session;
 pub mod settings_protocol;
 pub mod suggest;
+pub mod update;
 pub mod workspace;
 
 pub use config_store::{BackupStatus, ConfigStore, FreshReason, LoadOutcome, SaveReceipt};
-pub use date_group::{CivilDate, DateBucket, date_bucket};
+pub use date_group::{CivilDate, DateBucket, GroupSpan, date_bucket, group_spans};
 pub use model::*;
 pub use rules::{Cond, Decision, ItemFacts, Rule, RuleSet, StrOp, Target, TypeCategory};
 pub use workspace::{TabDetach, Transition, Workspace, WorkspaceError};

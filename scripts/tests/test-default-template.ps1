@@ -63,7 +63,7 @@ try {
   $env:APPDATA=Join-Path $stage 'roaming'
   $env:RUST_LOG='info'
   $utf8=New-Object Text.UTF8Encoding($false)
-  $fixture=Get-Content (Join-Path $RepositoryRoot 'scripts\..\fixtures\input-lifecycle.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+  $fixture=Get-Content (Join-Path $RepositoryRoot 'scripts\fixtures\input-lifecycle.json') -Raw -Encoding UTF8 | ConvertFrom-Json
   $fixture.settings.language='en'
   $fixture.settings.theme='dark'
   $fixture.settings | Add-Member -NotePropertyName widgetPaperStyle -NotePropertyValue 'dark' -Force

@@ -1,17 +1,8 @@
-//! Background release update check and portable self-update handoff.
+//! Pure release-manifest parsing, semver comparison, mirror sanitization, and update alerts.
 
-use pecofence_platform::http;
-use std::path::{Path, PathBuf};
-use std::process::Command;
-
-const MAX_MANIFEST_BYTES: usize = 256 * 1024;
-const MAX_HTML_BYTES: usize = 128 * 1024;
-const MAX_SCRIPT_BYTES: usize = 2 * 1024 * 1024;
+const GITHUB_OWNER_REPO: &str = "Tinnci/PecoFence";
 const MAX_CHUNKS: usize = 16;
 const MAX_NODES: usize = 10;
-const GITHUB_OWNER_REPO: &str = "Tinnci/PecoFence";
-const AKAMS_HOST: &str = "github.akams.cn";
-const DEFAULT_MIRRORS: &[&str] = &["ghproxy.net", "gh-proxy.com"];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReleaseInfo {
@@ -182,117 +173,6 @@ pub fn extract_akams_nodes(text: &str) -> Vec<String> {
     out
 }
 
-fn discover_akams_mirrors() -> Vec<String> {
-    let mut out = Vec::new();
-    let Ok(html_bytes) = http::get_https(AKAMS_HOST, "/", MAX_HTML_BYTES) else {
-        return out;
-    };
-    let html = String::from_utf8_lossy(&html_bytes);
-    for host in extract_akams_nodes(&html) {
-        if !out.contains(&host) {
-            out.push(host);
-        }
-    }
-    for chunk in extract_akams_chunks(&html) {
-        if out.len() >= MAX_NODES {
-            break;
-        }
-        if let Ok(bytes) = http::get_https(AKAMS_HOST, &chunk, MAX_SCRIPT_BYTES) {
-            let text = String::from_utf8_lossy(&bytes);
-            for host in extract_akams_nodes(&text) {
-                if !out.contains(&host) {
-                    out.push(host);
-                    if out.len() >= MAX_NODES {
-                        break;
-                    }
-                }
-            }
-        }
-    }
-    out
-}
-
-pub fn check_latest_release(current_version: &str) -> Result<Option<ReleaseInfo>, String> {
-    let path = format!("/{GITHUB_OWNER_REPO}/releases/latest/download/latest.json");
-    let mirror_path = format!("/https://github.com{path}");
-    let mut last_err = match http::get_https("github.com", &path, MAX_MANIFEST_BYTES) {
-        Ok(bytes) => {
-            let info = parse_latest_manifest(&bytes, host_platform_key())
-                .ok_or_else(|| "invalid or untrusted release manifest".to_owned())?;
-            return Ok(is_newer_version(current_version, &info.version).then_some(info));
-        }
-        Err(error) => format!("release check failed: {error}"),
-    };
-
-    for host in DEFAULT_MIRRORS {
-        if let Ok(bytes) = http::get_https(host, &mirror_path, MAX_MANIFEST_BYTES)
-            && let Some(info) = parse_latest_manifest(&bytes, host_platform_key())
-        {
-            return Ok(is_newer_version(current_version, &info.version).then_some(info));
-        }
-    }
-
-    for host in discover_akams_mirrors() {
-        if let Ok(bytes) = http::get_https(&host, &mirror_path, MAX_MANIFEST_BYTES)
-            && let Some(info) = parse_latest_manifest(&bytes, host_platform_key())
-        {
-            return Ok(is_newer_version(current_version, &info.version).then_some(info));
-        }
-        last_err = format!("release check failed via {host}");
-    }
-
-    Err(last_err)
-}
-
-fn find_updater_script(exe_dir: &Path) -> Option<PathBuf> {
-    let sibling = exe_dir.join("update-portable-pair.ps1");
-    if sibling.is_file() {
-        return Some(sibling);
-    }
-    let repo_script = exe_dir.join("scripts").join("update-portable-pair.ps1");
-    repo_script.is_file().then_some(repo_script)
-}
-
-/// Launches a verified Per-User NSIS installer silently (`/S`) for in-place upgrades.
-pub fn trigger_installer_update(setup_exe: &Path) -> std::io::Result<()> {
-    Command::new(setup_exe).arg("/S").spawn()?;
-    Ok(())
-}
-
-/// Launches the existing `update-portable-pair.ps1` script detached against a verified ZIP.
-pub fn trigger_portable_self_update(
-    pecofence_zip: &Path,
-    spm_zip: Option<&Path>,
-) -> std::io::Result<()> {
-    let exe = std::env::current_exe()?;
-    let exe_dir = exe
-        .parent()
-        .ok_or_else(|| std::io::Error::other("missing executable directory"))?;
-    let script = find_updater_script(exe_dir).ok_or_else(|| {
-        std::io::Error::new(std::io::ErrorKind::NotFound, "updater script missing")
-    })?;
-    let build_cmd = |shell: &str| {
-        let mut cmd = Command::new(shell);
-        cmd.arg("-NoProfile")
-            .arg("-ExecutionPolicy")
-            .arg("Bypass")
-            .arg("-File")
-            .arg(&script)
-            .arg("-InstallRoot")
-            .arg(exe_dir)
-            .arg("-PecoFenceZip")
-            .arg(pecofence_zip);
-        if let Some(spm) = spm_zip {
-            cmd.arg("-SpmZip").arg(spm);
-        }
-        cmd
-    };
-    build_cmd("pwsh")
-        .spawn()
-        .or_else(|_| build_cmd("powershell.exe").spawn())?;
-    Ok(())
-}
-
 /// Format a concise title and body for a PecoFence tray/toast update notification.
 pub fn format_update_notification(info: &ReleaseInfo) -> (String, String) {
     let title = format!("PecoFence v{} available", info.version);
@@ -304,15 +184,6 @@ pub fn format_update_notification(info: &ReleaseInfo) -> (String, String) {
         .map(|s| s.lines().next().unwrap_or(s).to_owned())
         .unwrap_or_else(|| "A newer release package is ready to install.".to_owned());
     (title, body)
-}
-
-/// Check for a newer release and return a ready-to-display notification tuple when available.
-pub fn check_and_format_notification(
-    current_version: &str,
-) -> Option<(String, String, ReleaseInfo)> {
-    let info = check_latest_release(current_version).ok().flatten()?;
-    let (title, body) = format_update_notification(&info);
-    Some((title, body, info))
 }
 
 #[cfg(test)]

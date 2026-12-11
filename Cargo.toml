@@ -104,6 +104,15 @@ opt-level = "s"
 [profile.release.package.pecofence-mermaid]
 opt-level = "s"
 
+[profile.release.package.pecofence-plugin-spm]
+opt-level = "s"
+
+[profile.release.package.spm-contracts]
+opt-level = "s"
+
+[profile.release.package.pecofence-spm-transport]
+opt-level = "s"
+
 [profile.dev]
 opt-level = 1
 # Tests inherit this profile. Keep local builds small; enable symbols/incremental

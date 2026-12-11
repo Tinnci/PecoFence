@@ -8,6 +8,8 @@ param(
   [string]$CandidatePecoFenceZip = "",
   [string]$CandidateSpmZip = ""
 )
+. (Join-Path (Split-Path -Parent $PSScriptRoot) "repo-root.ps1")
+$repoRoot = Get-PecoFenceRepoRoot $PSScriptRoot
 $ErrorActionPreference = "Stop"
 if ([bool]$CandidatePecoFenceZip -ne [bool]$CandidateSpmZip) {
   throw "Both candidate ZIP paths are required together"
@@ -21,7 +23,7 @@ try {
   foreach ($file in @("pecofence.exe", "pecofence-watchdog.exe")) {
     Copy-Item (Join-Path $PecoFenceBinDir $file) (Join-Path $root $file)
   }
-  $runtimeManifest = Get-Content -Raw -Encoding UTF8 (Join-Path $PSScriptRoot '..\..\third_party\winappsdk\runtime-manifest.json') | ConvertFrom-Json
+  $runtimeManifest = Get-Content -Raw -Encoding UTF8 (Join-Path $repoRoot 'third_party\winappsdk\runtime-manifest.json') | ConvertFrom-Json
   foreach ($entry in $runtimeManifest.files) {
     $destination = Join-Path $root $entry.path
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $destination) | Out-Null
@@ -97,7 +99,7 @@ internal static class FailedCandidate {
       }
       if ($Persistent) { $updateArguments.DbPath = $database }
       else { $updateArguments.Fixture = $fixture }
-      & (Join-Path $PSScriptRoot "..\packaging\update-portable-pair.ps1") @updateArguments
+      & (Join-Path $repoRoot "scripts\packaging\update-portable-pair.ps1") @updateArguments
     } catch { $failed = $true }
     if (-not $failed -or (Test-Path (Join-Path $root "active.json"))) {
       throw "failed candidate was activated"
@@ -128,7 +130,7 @@ internal static class FailedCandidate {
   }
   if ($Persistent) { $updateArguments.DbPath = $database }
   else { $updateArguments.Fixture = $fixture }
-  & (Join-Path $PSScriptRoot "..\packaging\update-portable-pair.ps1") @updateArguments
+  & (Join-Path $repoRoot "scripts\packaging\update-portable-pair.ps1") @updateArguments
   $active = Get-Content (Join-Path $root "active.json") -Raw | ConvertFrom-Json
   if (-not (Test-Path $active.pecofence) -or -not (Test-Path $active.spmd)) {
     throw "active pointer is incomplete"
@@ -137,7 +139,7 @@ internal static class FailedCandidate {
   $oldFence.Refresh()
   if (-not $oldDaemon.HasExited -or -not $oldFence.HasExited) { throw "old pair still running" }
   $first = $active
-  & (Join-Path $PSScriptRoot "..\packaging\update-portable-pair.ps1") @updateArguments
+  & (Join-Path $repoRoot "scripts\packaging\update-portable-pair.ps1") @updateArguments
   $active = Get-Content (Join-Path $root "active.json") -Raw | ConvertFrom-Json
   if ($active.pecofence -eq $first.pecofence -or $active.spmd -eq $first.spmd) {
     throw "second update did not switch both versioned binaries"

@@ -2,12 +2,14 @@ param(
   [string]$Binary,
   [ValidateRange(1, 20)][int]$Rounds = 6
 )
+. (Join-Path (Split-Path -Parent $PSScriptRoot) "repo-root.ps1")
+$repoRoot = Get-PecoFenceRepoRoot $PSScriptRoot
 
 # Uses an isolated workspace and the real WinUI title-bar button. No user installation input.
 $ErrorActionPreference = 'Stop'
 # Settings pages in the navigation pane (Page::all in settings_host.rs).
 $PageCount = 6
-if (-not $Binary) { $Binary = Join-Path $PSScriptRoot '..\..\target\x86_64-pc-windows-msvc\debug\pecofence.exe' }
+if (-not $Binary) { $Binary = Join-Path $repoRoot 'target\x86_64-pc-windows-msvc\debug\pecofence.exe' }
 $source = (Resolve-Path $Binary).ProviderPath
 $stage = Join-Path $env:TEMP ('pecofence-navigation-' + [guid]::NewGuid().ToString('N'))
 $previous = @{}
@@ -94,7 +96,7 @@ try {
   New-Item -ItemType Directory -Force -Path $stage, $env:LOCALAPPDATA, $env:APPDATA | Out-Null
   $stagedBinary = Join-Path $stage 'pecofence.exe'
   Copy-Item -LiteralPath $source -Destination $stagedBinary
-  $runtime = Get-Content -Raw -Encoding UTF8 (Join-Path $PSScriptRoot '..\..\third_party\winappsdk\runtime-manifest.json') | ConvertFrom-Json
+  $runtime = Get-Content -Raw -Encoding UTF8 (Join-Path $repoRoot 'third_party\winappsdk\runtime-manifest.json') | ConvertFrom-Json
   foreach ($entry in $runtime.files) {
     $destination = Join-Path $stage $entry.path
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $destination) | Out-Null

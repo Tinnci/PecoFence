@@ -1,6 +1,6 @@
 param(
   # A debug build: the demo board is created through the test script.
-  [string]$Binary = (Join-Path $PSScriptRoot '..\..\target\x86_64-pc-windows-msvc\debug\pecofence.exe'),
+  [string]$Binary = "",
   [ValidateSet('dark', 'light')][string]$Theme = 'dark',
   # Text scale in percent for this instance only (debug builds); the system setting is not changed.
   [int]$TextScale = 0,
@@ -13,6 +13,9 @@ param(
 # Interactive:  pwsh scripts/dev/demo-board.ps1 [-Theme light]
 # Screenshots:  pwsh scripts/dev/demo-board.ps1 -Out C:\temp\board-shots [-Tour tour|scaled|live]
 $ErrorActionPreference = 'Stop'
+. (Join-Path (Split-Path -Parent $PSScriptRoot) "repo-root.ps1")
+$repoRoot = Get-PecoFenceRepoRoot $PSScriptRoot
+if (-not $Binary) { $Binary = Join-Path $repoRoot 'target\x86_64-pc-windows-msvc\debug\pecofence.exe' }
 Add-Type -AssemblyName System.Drawing
 Add-Type @'
 using System;
@@ -59,7 +62,7 @@ $config = Join-Path $stage 'config'
 New-Item -ItemType Directory -Force -Path $stage, $env:LOCALAPPDATA, $env:APPDATA, $config | Out-Null
 $staged = Join-Path $stage 'pecofence.exe'
 Copy-Item -LiteralPath $source -Destination $staged
-$runtime = Get-Content -Raw -Encoding UTF8 (Join-Path $PSScriptRoot '..\..\third_party\winappsdk\runtime-manifest.json') | ConvertFrom-Json
+$runtime = Get-Content -Raw -Encoding UTF8 (Join-Path $repoRoot 'third_party\winappsdk\runtime-manifest.json') | ConvertFrom-Json
 foreach ($entry in $runtime.files) {
   $destination = Join-Path $stage $entry.path
   New-Item -ItemType Directory -Force -Path (Split-Path -Parent $destination) | Out-Null
