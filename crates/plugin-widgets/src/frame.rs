@@ -651,9 +651,6 @@ pub(crate) fn build_panel_header(
     }
 }
 
-/// Time and date strings for the clock; the 12-hour marker leads the date line so
-/// the numerals stay one clean run.
-
 #[cfg(test)]
 pub(crate) fn test_frame(
     frame_revision: u64,
