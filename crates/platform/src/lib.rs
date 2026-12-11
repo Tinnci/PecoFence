@@ -1,8 +1,10 @@
 //! Thin, safe-ish wrappers over the Win32 / DWM / OLE / shell APIs PecoFence needs.
 //!
-//! All `unsafe` in the project lives in this crate and in `pecofence-render`. Every
-//! unsafe block carries a `// SAFETY:` note. The generated `bindings` module is private;
-//! other crates use the wrappers exported here.
+//! Most `unsafe` in the project lives in this crate and in `pecofence-render`, with
+//! intentional exceptions in `crates/shell-extension` (COM DLL), `crates/cli/src/process.rs`
+//! (lightweight Win32 process/window control), and `crates/app` (`lparam` message decoding
+//! and `testscript` crash trigger). Every unsafe block carries a `// SAFETY:` note. The
+//! generated `bindings` module is private; other crates use the wrappers exported here.
 
 #![cfg(windows)]
 #![allow(clippy::missing_safety_doc)]
@@ -14,7 +16,6 @@
     clippy::upper_case_acronyms,
     clippy::missing_transmute_annotations,
     clippy::useless_transmute,
-    clippy::too_many_arguments,
     dead_code,
     unused_imports
 )]

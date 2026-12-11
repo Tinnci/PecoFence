@@ -51,7 +51,6 @@ chrono = "0.4"
 unsafe_op_in_unsafe_fn = "warn"
 
 [workspace.lints.clippy]
-undocumented_unsafe_blocks = "allow"
 too_many_arguments = "allow"
 manual_range_contains = "allow"
 type_complexity = "allow"

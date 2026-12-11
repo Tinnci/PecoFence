@@ -15,7 +15,6 @@ use windows_core::Result;
 
 impl FenceChrome {
     /// Draws the item grid into a content surface of `width` x `height` DIPs (origin 0,0).
-    #[allow(clippy::too_many_arguments)]
     pub fn draw_content(
         &self,
         session: &DrawingSession<'_>,

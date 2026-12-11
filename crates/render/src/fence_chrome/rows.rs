@@ -16,7 +16,6 @@ impl FenceChrome {
     /// Draws the List / Details rows into a content surface of `width` x `height` DIPs. The
     /// header (if any) is fixed at the top; `rows` are already offset by the scroll position
     /// and positioned below the header.
-    #[allow(clippy::too_many_arguments)]
     pub fn draw_rows(
         &self,
         session: &DrawingSession<'_>,

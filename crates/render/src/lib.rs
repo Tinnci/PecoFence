@@ -14,7 +14,6 @@ pub mod canvas;
     clippy::upper_case_acronyms,
     clippy::missing_transmute_annotations,
     clippy::useless_transmute,
-    clippy::too_many_arguments,
     dead_code,
     unused_imports
 )]
@@ -34,7 +33,6 @@ pub mod fence_chrome;
     clippy::upper_case_acronyms,
     clippy::missing_transmute_annotations,
     clippy::useless_transmute,
-    clippy::too_many_arguments,
     dead_code,
     unused_imports
 )]

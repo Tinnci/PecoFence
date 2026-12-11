@@ -202,7 +202,6 @@ pub(super) fn draw_contrast_outline(
 /// surface recedes rather than darkens); a selected item shows only its selection while
 /// pressed (SelectedPressed = Selected); a hovered selected item lifts its selection fill
 /// (SelectedPointerOver / LISS_HOTSELECTED), riding the 83 ms hover fade.
-#[allow(clippy::too_many_arguments)]
 pub(super) fn draw_item_state(
     session: &DrawingSession<'_>,
     theme: &Theme,
@@ -357,7 +356,6 @@ pub(super) fn draw_insert_caret(
 /// Icon box of an item: the bitmap (aspect-preserved inside `size`), cross-faded over the
 /// loading tile while `icon_alpha` < 1; a generic document glyph when extraction failed;
 /// the tile alone while the icon is still pending. `alpha` fades the whole thing.
-#[allow(clippy::too_many_arguments)]
 pub(super) fn draw_item_icon(
     session: &DrawingSession<'_>,
     theme: &Theme,

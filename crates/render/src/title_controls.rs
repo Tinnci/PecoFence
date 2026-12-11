@@ -37,7 +37,6 @@ pub struct TitleControl {
 }
 
 impl TitleControl {
-    #[allow(clippy::too_many_arguments)]
     pub fn layout(
         width: f32,
         height: f32,

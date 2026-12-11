@@ -28,7 +28,6 @@ impl FenceChrome {
     /// `rolled_up` is the state the fence is rolling to (or resting in) and `roll_t` the roll
     /// progress 0 (expanded) ..= 1 (rolled) that turns the chevron. `bitmaps` holds the
     /// uploaded wallpaper crop and the acrylic noise tile across frames.
-    #[allow(clippy::too_many_arguments)]
     pub fn draw(
         &self,
         session: &DrawingSession<'_>,
@@ -741,7 +740,6 @@ impl FenceChrome {
 
     /// Windows 11 caption buttons: 46-wide full-height boxes with Segoe Fluent chrome
     /// glyphs. Hover is the subtle wash; Close turns red (#C42B1C) with white ink.
-    #[allow(clippy::too_many_arguments)]
     fn draw_caption_buttons(
         &self,
         session: &DrawingSession<'_>,
@@ -799,7 +797,6 @@ impl FenceChrome {
         Ok(())
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn draw_panel_chrome(
         &self,
         session: &DrawingSession<'_>,
