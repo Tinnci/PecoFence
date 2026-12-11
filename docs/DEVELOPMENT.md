@@ -52,7 +52,7 @@ the tradeoffs are less detailed debugger/backtrace information and slower rebuil
 Release builds retain line-table symbols for crash diagnosis. Only `pecofence-core`
 and `pecofence-plugin-widgets` use size optimization (`opt-level = "s"`);
 renderer/platform/application keep performance optimization. The `pecofence.exe`
-gate is 15 MiB (15,728,640 bytes);
+gate is 14 MiB (14,680,064 bytes);
 the 59,158,503-byte SDK runtime inventory is measured and bounded separately.
 
 For a debugger session, temporarily set `CARGO_PROFILE_DEV_DEBUG=2` (or

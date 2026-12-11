@@ -113,7 +113,7 @@ in your selected language. Windows desktop icons are restored when you exit.
   so users do not need a separate Windows App SDK runtime installation. This runtime
   increases deployment and resource cost. The Windows SDK mentioned for source builds
   is a development toolchain, not the packaged runtime. Full Windows CI enforces a
-  15 MiB (15,728,640-byte) executable cap; final release measurements are pending.
+  14 MiB (14,680,064-byte) executable cap; final release measurements are pending.
   No startup or memory improvement is claimed.
 - Keep `pecofence-watchdog.exe` beside the app for desktop-icon recovery.
 - Configuration lives in `%APPDATA%\PecoFence\workspace.v2.json`. Launch with
