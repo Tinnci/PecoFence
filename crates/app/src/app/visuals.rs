@@ -1,7 +1,8 @@
 //! Theme / accent / backdrop / icon-variant / shadow / tray-glyph helpers and visual refresh.
 
+use super::App;
 use super::fences::work_areas;
-use super::{App, Args};
+use crate::cli::Args;
 use crate::commands::WM_APP_WALLPAPER;
 use crate::fence_window::{BackdropMode, BackdropSets};
 use crate::icons::IconVariant;
@@ -440,26 +441,9 @@ impl App {
     }
 
     pub(super) fn refresh_visuals(&mut self, force: bool) {
-        let mode = self.theme_override.unwrap_or_else(|| {
-            pick_theme_mode(
-                self.state.config.settings.theme,
-                &Args {
-                    light: false,
-                    dark: false,
-                    wallpaper_override: None,
-                    portable: false,
-                    config_dir: None,
-                    no_hide_icons: false,
-                    exit_after_ms: None,
-                    dump_stats: false,
-                    open_settings: false,
-                    shell_action: None,
-                    portal: None,
-                    #[cfg(feature = "test-script")]
-                    test_script: None,
-                },
-            )
-        });
+        let mode = self
+            .theme_override
+            .unwrap_or_else(|| pick_theme_mode(self.state.config.settings.theme, &Args::default()));
         let accent = systheme::accent_palette();
         let accent_changed = accent != self.accent;
         let style = self.state.config.settings.theme_style;

@@ -404,7 +404,7 @@ impl App {
             .fence(active)
             .is_some_and(|f| !f.content.is_files())
         {
-            // Widgets have their own grid: whole fence icon cells (docs/WIDGET_GRID.md).
+            // Widgets have their own grid: whole fence icon cells.
             self.apply_widget_grid(id);
             return;
         }

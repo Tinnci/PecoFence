@@ -1,19 +1,17 @@
 //! PecoFence — open-source Fences-style desktop organizer for Windows 11.
 // GUI subsystem: no console window when launched from Explorer. Logs go to a file (see
-// `init_logging`); stderr is still used when a console is attached (e.g. `cargo run`).
+// `logging::init`); stderr is still used when a console is attached (e.g. `cargo run`).
 #![cfg_attr(not(test), windows_subsystem = "windows")]
 
 mod anchor;
 mod app;
+mod cli;
 mod commands;
 mod fence_window;
-mod holiday_updates;
 mod icons;
 mod layout;
 mod lifecycle;
 mod logging;
-mod modern_menu;
-mod persistence;
 mod reactor_host;
 mod rename;
 mod shadow;
@@ -21,102 +19,27 @@ use pecofence_spm_transport as spm_transport;
 mod state;
 
 use pecofence_platform::window;
-use pecofence_shell_contract::{ShellAction, ShellCommand};
+use pecofence_shell_contract::ShellCommand;
 use windows_core::Result;
 
-fn parse_args() -> app::Args {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let has = |name: &str| args.iter().any(|a| a == name);
-    let value = |name: &str| -> Option<String> {
-        args.iter()
-            .position(|a| a == name)
-            .and_then(|i| args.get(i + 1))
-            .cloned()
-    };
-    let shell_action = value("--shell-command")
-        .and_then(|name| ShellAction::from_cli_name(&name))
-        .map(|action| {
-            let point = value("--shell-x")
-                .and_then(|x| x.parse::<i32>().ok())
-                .zip(value("--shell-y").and_then(|y| y.parse::<i32>().ok()))
-                .unwrap_or_else(|| {
-                    let point = window::cursor_pos();
-                    (point.x, point.y)
-                });
-            ShellCommand::new(action, point.0, point.1)
-        });
-    app::Args {
-        light: has("--light"),
-        dark: has("--dark"),
-        wallpaper_override: value("--wallpaper"),
-        portable: has("--portable"),
-        config_dir: value("--config-dir").map(std::path::PathBuf::from),
-        no_hide_icons: has("--no-hide-icons"),
-        exit_after_ms: value("--exit-after").and_then(|v| v.parse().ok()),
-        dump_stats: has("--dump-stats"),
-        open_settings: has("--open-settings"),
-        shell_action,
-        portal: value("--portal"),
-        #[cfg(feature = "test-script")]
-        test_script: value("--test-script"),
+fn try_deliver_shell_action(action: ShellCommand) -> bool {
+    match window::send_shell_action(action) {
+        window::ShellDelivery::Delivered => true,
+        window::ShellDelivery::Uncertain => {
+            tracing::warn!(
+                "shell action delivery timed out or was rejected; avoiding duplicate execution"
+            );
+            true
+        }
+        window::ShellDelivery::NoInstance => false,
     }
-}
-
-fn init_logging() {
-    logging::init();
-}
-
-/// Panics inside a window procedure or COM callback abort the process (GUI subsystem: no
-/// console to print to), so the message and a backtrace go to the log first.
-fn install_panic_hook() {
-    std::panic::set_hook(Box::new(|info| {
-        let location = info
-            .location()
-            .map(|l| format!("{}:{}", l.file(), l.line()))
-            .unwrap_or_default();
-        let bt = std::backtrace::Backtrace::force_capture();
-        tracing::error!(%location, "PANIC: {info}
-{bt}");
-    }));
 }
 
 fn main() -> Result<()> {
-    let mut arguments = std::env::args_os().skip(1);
-    if arguments.next().as_deref() == Some(std::ffi::OsStr::new("--validate-workspace")) {
-        let path = arguments.next().ok_or_else(|| {
-            windows_core::Error::new(
-                windows_core::HRESULT(0x80070057u32 as i32),
-                "workspace path required",
-            )
-        })?;
-        return pecofence_core::ConfigStore::parse_file(std::path::Path::new(&path))
-            .map(|_| ())
-            .map_err(|error| {
-                windows_core::Error::new(windows_core::HRESULT(0x80070057u32 as i32), error)
-            });
+    if let Some(result) = cli::try_run_early_command() {
+        return result;
     }
-    if std::env::args().any(|arg| arg == "--probe-spm") {
-        let to_win_err = |error: std::io::Error| {
-            windows_core::Error::new(
-                windows_core::HRESULT(0x80004005u32 as i32),
-                error.to_string(),
-            )
-        };
-        let identity = spm_contracts::EndpointIdentity {
-            user_sid: pecofence_platform::named_pipe::current_user_sid().map_err(to_win_err)?,
-            windows_session_id: pecofence_platform::named_pipe::current_windows_session_id()
-                .map_err(to_win_err)?,
-            instance: pecofence_core::brand::var("PECOFENCE_INSTANCE").ok(),
-        };
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .map_err(to_win_err)?;
-        return runtime
-            .block_on(spm_transport::probe(&identity))
-            .map_err(to_win_err);
-    }
-    let args = parse_args();
+    let args = cli::parse_args();
     let instance_name = pecofence_core::brand::var("PECOFENCE_INSTANCE").ok();
     let main_instance = instance_name
         .as_deref()
@@ -124,17 +47,9 @@ fn main() -> Result<()> {
 
     if let Some(action) = args.shell_action
         && main_instance
+        && try_deliver_shell_action(action)
     {
-        match window::send_shell_action(action) {
-            window::ShellDelivery::Delivered => return Ok(()),
-            window::ShellDelivery::Uncertain => {
-                tracing::warn!(
-                    "shell action delivery timed out or was rejected; avoiding duplicate execution"
-                );
-                return Ok(());
-            }
-            window::ShellDelivery::NoInstance => {}
-        }
+        return Ok(());
     }
 
     window::set_process_dpi_awareness_v2();
@@ -149,15 +64,8 @@ fn main() -> Result<()> {
         {
             for _ in 0..20 {
                 std::thread::sleep(std::time::Duration::from_millis(50));
-                match window::send_shell_action(action) {
-                    window::ShellDelivery::Delivered => return Ok(()),
-                    window::ShellDelivery::Uncertain => {
-                        tracing::warn!(
-                            "shell action delivery timed out or was rejected; avoiding duplicate execution"
-                        );
-                        return Ok(());
-                    }
-                    window::ShellDelivery::NoInstance => {}
+                if try_deliver_shell_action(action) {
+                    return Ok(());
                 }
             }
         }
@@ -170,8 +78,8 @@ fn main() -> Result<()> {
     };
     // Only the instance that holds the lock owns the log and the session record: a second
     // launch (a Start-menu click while running) must not truncate or overwrite them.
-    init_logging();
-    install_panic_hook();
+    logging::init();
+    logging::install_panic_hook();
     if let Some(dir) = lifecycle::local_dir() {
         let instance =
             pecofence_core::brand::var("PECOFENCE_INSTANCE").unwrap_or_else(|_| "main".into());

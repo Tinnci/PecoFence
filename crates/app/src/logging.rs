@@ -257,3 +257,16 @@ pub(crate) fn init() {
     }));
     builder.finish().init();
 }
+
+/// Panics inside a window procedure or COM callback abort the process (GUI subsystem: no
+/// console to print to), so the message and a backtrace go to the log first.
+pub(crate) fn install_panic_hook() {
+    std::panic::set_hook(Box::new(|info| {
+        let location = info
+            .location()
+            .map(|l| format!("{}:{}", l.file(), l.line()))
+            .unwrap_or_default();
+        let bt = std::backtrace::Backtrace::force_capture();
+        tracing::error!(%location, "PANIC: {info}\n{bt}");
+    }));
+}

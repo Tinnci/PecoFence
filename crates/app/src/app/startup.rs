@@ -10,19 +10,20 @@ use super::visuals::{
 };
 use super::wallpaper_refresh::BackdropCache;
 use super::{
-    App, AppCell, Args, FrameRun, PanelManager, TIMER_DESKTOP_ID, TIMER_EXIT, TIMER_HOUSEKEEPING,
+    App, AppCell, FrameRun, PanelManager, TIMER_DESKTOP_ID, TIMER_EXIT, TIMER_HOUSEKEEPING,
     TIMER_WALLPAPER_POLL, TRAY_ID, control_window, work_areas,
 };
 use crate::anchor::{self, DesktopAnchor, ShowDesktopBehavior, ZMode};
+use crate::cli::Args;
 use crate::commands::{
     Command, CommandQueue, DesktopCmd, FenceCmd, SettingsCmd, WM_APP_FRAME, WM_APP_FS_CHANGED,
     WM_APP_SHELL_CHANGED, WM_APP_TRAY, WM_APP_WALLPAPER,
 };
 use crate::fence_window::{BackdropSets, Behavior, FenceContext};
 use crate::icons::IconCache;
-use crate::persistence::Writer;
 use crate::shadow::ShadowWindow;
 use crate::state::AppState;
+use pecofence_core::persistence::Writer;
 use pecofence_core::{ShowDesktopSetting, ZOrderSetting};
 use pecofence_platform::frameclock::FrameClock;
 use pecofence_platform::shell;
@@ -133,7 +134,7 @@ impl App {
         }
 
         let theme_mode = pick_theme_mode(state.config.settings.theme, &args);
-        let menu_renderer = crate::modern_menu::install(&reactor_context, theme_mode);
+        let menu_renderer = super::menus::modern_menu::install(&reactor_context, theme_mode);
         let accent = systheme::accent_palette();
         let theme = theme_for(
             theme_mode,
@@ -301,7 +302,7 @@ impl App {
                 .to_path_buf(),
         );
 
-        let holiday_updates = crate::holiday_updates::Updater::start(
+        let holiday_updates = super::holiday_updates::Updater::start(
             pecofence_plugin_widgets::holidays::shared_cache_directory().unwrap_or_else(|| {
                 state
                     .config_path()

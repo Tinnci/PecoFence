@@ -507,11 +507,11 @@ impl AppState {
         self.document.dirty()
     }
 
-    pub fn prepare_save(&self) -> Option<crate::persistence::SavePlan> {
+    pub fn prepare_save(&self) -> Option<pecofence_core::persistence::SavePlan> {
         if !self.is_dirty() || !self.save_allowed {
             return None;
         }
-        Some(crate::persistence::SavePlan {
+        Some(pecofence_core::persistence::SavePlan {
             stamp: self.document_stamp(),
             replace: self.pending_explicit_replacement.is_some(),
             config: self.config.clone(),
@@ -520,7 +520,10 @@ impl AppState {
 
     /// Only the application's coordinator may deliver a verified terminal receipt.
     /// An old activation still has an accounted write, but cannot acknowledge this document.
-    pub fn apply_save_result(&mut self, result: crate::persistence::WriteResult) -> Option<bool> {
+    pub fn apply_save_result(
+        &mut self,
+        result: pecofence_core::persistence::WriteResult,
+    ) -> Option<bool> {
         if result.ticket.stamp.workspace != self.document_stamp().workspace
             || result.ticket.stamp.revision > self.document_stamp().revision
         {
@@ -562,8 +565,8 @@ impl AppState {
         } else {
             self.store.save(&plan.config)
         };
-        self.apply_save_result(crate::persistence::WriteResult {
-            ticket: crate::persistence::Ticket {
+        self.apply_save_result(pecofence_core::persistence::WriteResult {
+            ticket: pecofence_core::persistence::Ticket {
                 id: 0,
                 stamp: plan.stamp,
                 replace: plan.replace,

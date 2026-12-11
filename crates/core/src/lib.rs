@@ -9,6 +9,7 @@ pub mod geometry;
 pub mod i18n;
 pub mod model;
 pub mod order;
+pub mod persistence;
 pub mod portal;
 pub mod ports;
 pub mod rules;

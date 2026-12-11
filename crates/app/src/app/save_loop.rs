@@ -2,7 +2,7 @@
 
 use super::App;
 use crate::commands::WM_APP_FS_CHANGED;
-use crate::persistence::{Closing, WriteResult};
+use pecofence_core::persistence::{Closing, WriteResult};
 use pecofence_platform::window;
 
 pub(super) const TIMER_PERSISTENCE: usize = 53;

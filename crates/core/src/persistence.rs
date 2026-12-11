@@ -1,8 +1,8 @@
 //! One bounded writer for the application, independent of windows and page lifetimes.
 //! The coordinator owns accepted writes until their terminal result, including after import.
 
-use pecofence_core::settings_protocol::DocumentStamp;
-use pecofence_core::{Config, ConfigStore, SaveReceipt};
+use crate::settings_protocol::DocumentStamp;
+use crate::{Config, ConfigStore, SaveReceipt};
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, SyncSender, TryRecvError, TrySendError};
 
@@ -231,8 +231,8 @@ impl Writer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pecofence_core::BackupStatus;
-    use pecofence_core::settings_protocol::DocumentClock;
+    use crate::BackupStatus;
+    use crate::settings_protocol::DocumentClock;
     use std::time::{Duration, Instant};
 
     fn plan(stamp: DocumentStamp, replace: bool) -> SavePlan {
@@ -477,7 +477,7 @@ mod tests {
             })
             .unwrap();
         assert!(receive(&mut writer).outcome.is_ok());
-        let pecofence_core::LoadOutcome::Primary(loaded) = ConfigStore::new(&dir).load() else {
+        let crate::LoadOutcome::Primary(loaded) = ConfigStore::new(&dir).load() else {
             panic!("primary missing")
         };
         assert_eq!(loaded.settings.icon_size, 64);

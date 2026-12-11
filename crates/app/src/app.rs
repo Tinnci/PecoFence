@@ -6,8 +6,8 @@ mod panel_commands;
 use crate::anchor::AnchorCell;
 use crate::commands::{Command, CommandQueue, DesktopCmd, SettingsCmd};
 use crate::fence_window::{FenceContext, FenceWindow};
-use crate::persistence::{Closing, SaveCoordinator, Writer};
 use crate::state::AppState;
+use pecofence_core::persistence::{Closing, SaveCoordinator, Writer};
 use pecofence_core::{ContainerId, ContentId, ItemId, PeekHotkey};
 use pecofence_platform::shell_notify::ShellChangeWatch;
 use pecofence_platform::theme as systheme;
@@ -16,7 +16,6 @@ use pecofence_platform::watcher::{DirWatcher, FsEvent};
 use pecofence_platform::window::{self, Window, WindowClass};
 use pecofence_render::ThemeMode;
 use pecofence_settings_ui::SettingsHost;
-use pecofence_shell_contract::ShellCommand;
 use peek::PeekOverlay;
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
@@ -31,6 +30,7 @@ mod dnd;
 mod fence_options;
 mod fences;
 pub(crate) mod fileops;
+mod holiday_updates;
 mod housekeeping;
 mod items;
 mod menus;
@@ -44,8 +44,6 @@ mod startup;
 mod suggestions;
 mod sync;
 mod tabs;
-#[cfg(test)]
-mod tests;
 #[cfg(feature = "test-script")]
 mod testscript;
 mod visuals;
@@ -104,43 +102,12 @@ struct PendingRoute {
     rename: bool,
 }
 
-pub struct Args {
-    pub light: bool,
-    pub dark: bool,
-    pub wallpaper_override: Option<String>,
-    pub portable: bool,
-    pub config_dir: Option<std::path::PathBuf>,
-    pub no_hide_icons: bool,
-    pub exit_after_ms: Option<u32>,
-    pub dump_stats: bool,
-    pub open_settings: bool,
-    pub shell_action: Option<ShellCommand>,
-    /// `--portal <folder>`: create (or reveal) a folder-portal fence for this folder at start.
-    pub portal: Option<String>,
-    /// `--test-script <file>`: drive the app from a script (see `testscript.rs`).
-    #[cfg(feature = "test-script")]
-    pub test_script: Option<String>,
-}
-
-impl Args {
-    fn is_test_script(&self) -> bool {
-        #[cfg(feature = "test-script")]
-        {
-            self.test_script.is_some()
-        }
-        #[cfg(not(feature = "test-script"))]
-        {
-            false
-        }
-    }
-}
-
 pub struct App {
     shell_port: Arc<dyn pecofence_core::ports::ShellPort>,
     clipboard_port: Arc<dyn pecofence_core::ports::ClipboardPort>,
     state: AppState,
     writer: Writer,
-    _holiday_updates: crate::holiday_updates::Updater,
+    _holiday_updates: holiday_updates::Updater,
     persistence: SaveCoordinator,
     save_notice: Option<(pecofence_core::settings_protocol::DocumentStamp, String)>,
     portal_reader: pecofence_platform::portal_reader::PortalReader,

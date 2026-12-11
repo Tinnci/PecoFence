@@ -2,8 +2,8 @@
 
 use super::App;
 use crate::icons::IconCache;
-use crate::persistence::Closing;
 use pecofence_core::FenceId;
+use pecofence_core::persistence::Closing;
 use pecofence_platform::shell;
 use pecofence_platform::watcher::FsEvent;
 use std::path::PathBuf;

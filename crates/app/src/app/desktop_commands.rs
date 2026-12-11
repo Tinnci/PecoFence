@@ -2,7 +2,7 @@
 
 use super::{App, TIMER_SAVE};
 use crate::commands::{DesktopCmd, WM_APP_UPDATE_QUIT};
-use crate::persistence::Closing;
+use pecofence_core::persistence::Closing;
 use pecofence_platform::{shell, window};
 use pecofence_shell_contract::ShellAction;
 

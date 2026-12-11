@@ -45,7 +45,7 @@ pub(super) fn test_state() -> AppState {
 
 #[test]
 fn asynchronous_receipt_covers_only_its_snapshot_and_replacement_barrier() {
-    use crate::persistence::{Ticket, WriteResult};
+    use pecofence_core::persistence::{Ticket, WriteResult};
     let mut state = test_state();
     state.pending_explicit_replacement = Some(state.document_stamp());
     let plan = state.prepare_save().unwrap();
@@ -73,7 +73,7 @@ fn asynchronous_receipt_covers_only_its_snapshot_and_replacement_barrier() {
 
 #[test]
 fn old_activation_success_or_failure_cannot_acknowledge_or_poison_a_replacement() {
-    use crate::persistence::{Ticket, WriteResult};
+    use pecofence_core::persistence::{Ticket, WriteResult};
     let mut state = test_state();
     let previous = state.prepare_save().unwrap().stamp;
     state.persistence_issue = Some("previous workspace failure".into());
@@ -104,7 +104,7 @@ fn old_activation_success_or_failure_cannot_acknowledge_or_poison_a_replacement(
 
 #[test]
 fn newer_same_activation_replacement_survives_an_older_replace_receipt() {
-    use crate::persistence::{Ticket, WriteResult};
+    use pecofence_core::persistence::{Ticket, WriteResult};
     let mut state = test_state();
     state.pending_explicit_replacement = Some(state.document_stamp());
     let older = state.prepare_save().unwrap();
@@ -129,7 +129,7 @@ fn newer_same_activation_replacement_survives_an_older_replace_receipt() {
 
 #[test]
 fn failed_primary_retains_dirty_and_explicit_replacement_until_a_real_receipt() {
-    use crate::persistence::{Ticket, WriteResult};
+    use pecofence_core::persistence::{Ticket, WriteResult};
     let mut state = test_state();
     state.replace_config(Config::default()).unwrap();
     let stamp = state.prepare_save().unwrap().stamp;

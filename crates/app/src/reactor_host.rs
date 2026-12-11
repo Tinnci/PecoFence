@@ -12,7 +12,8 @@ use windows_reactor::{
     LocalSender, Menu, ScreenPoint,
 };
 
-use crate::app::{self, AppCell, Args};
+use crate::app::{self, AppCell};
+use crate::cli::Args;
 use pecofence_settings_ui::{ComponentInput as SettingsInput, SettingsComponent};
 
 /// Commands sent from PecoFence's Win32/tray handlers to the `windows-reactor` Application root.
@@ -26,7 +27,7 @@ pub(crate) enum ReactorCommand {
     Exit,
 }
 
-/// Cloneable handle held by `App` and `modern_menu` to open WinUI windows, show transient
+/// Cloneable handle held by `App` and `app::menus::modern_menu` to open WinUI windows, show transient
 /// `MenuFlyout` popups, or request clean WinUI application shutdown.
 #[derive(Clone)]
 pub(crate) struct ReactorBridge {
