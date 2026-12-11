@@ -4,7 +4,8 @@ import unittest
 from pathlib import Path
 
 SPEC = importlib.util.spec_from_file_location(
-    "readme_translations", Path(__file__).resolve().parents[1] / "checks" / "check-readme-translations.py"
+    "readme_translations",
+    Path(__file__).resolve().parents[1] / "checks" / "check-readme-translations.py",
 )
 CHECKER = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(CHECKER)

@@ -247,7 +247,9 @@ def load_receipt(
 ) -> dict:
     path = release / "build-receipt.json"
     if not path.is_file():
-        raise ValueError("missing build receipt; run scripts/packaging/build-desktop.ps1 before -SkipBuild")
+        raise ValueError(
+            "missing build receipt; run scripts/packaging/build-desktop.ps1 before -SkipBuild"
+        )
     receipt_bytes = path.read_bytes()
     receipt = json.loads(receipt_bytes.decode("utf-8"))
     if (

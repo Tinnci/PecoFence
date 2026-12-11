@@ -5,7 +5,8 @@ import unittest
 from pathlib import Path
 
 SPEC = importlib.util.spec_from_file_location(
-    "public_dependencies", Path(__file__).resolve().parents[1] / "checks" / "check-public-dependencies.py"
+    "public_dependencies",
+    Path(__file__).resolve().parents[1] / "checks" / "check-public-dependencies.py",
 )
 POLICY = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(POLICY)

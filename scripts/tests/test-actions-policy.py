@@ -89,7 +89,9 @@ class CiActionContractTests(unittest.TestCase):
         )
 
     def test_git_cache_is_exactly_scoped_and_validated_around_fetch(self):
-        source_preflight = self.action_text.index("./scripts/packaging/build-and-verify.ps1 -SourceOnly")
+        source_preflight = self.action_text.index(
+            "./scripts/packaging/build-and-verify.ps1 -SourceOnly"
+        )
         cache_start = self.action_text.index(
             "- name: Restore pinned public windows-rs Git object database"
         )
