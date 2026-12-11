@@ -1,17 +1,17 @@
 # Agent CLI 使用与设计约定
 
-PecoFence 本体是 Windows GUI，不把启动参数伪装成查询 API。Agent 的打包/验证入口是 `scripts/package_desktop.py`。
+PecoFence 本体是 Windows GUI，不把启动参数伪装成查询 API。Agent 的打包/验证入口是 `scripts/packaging/package_desktop.py`。
 
 ```sh
-python scripts/package_desktop.py verify --archive release.zip --sha256 <trusted-sha256> --summary --json
-python scripts/package_desktop.py install --archive release.zip --sha256 <trusted-sha256> --destination versions --dry-run --json
+python scripts/packaging/package_desktop.py verify --archive release.zip --sha256 <trusted-sha256> --summary --json
+python scripts/packaging/package_desktop.py install --archive release.zip --sha256 <trusted-sha256> --destination versions --dry-run --json
 ```
 
 每个子命令说明本地副作用。`--json` 提供版本化成功/错误信封；错误在 stderr，参数错误退出 2，操作失败退出 1。
 不加 `--json` 保留原有输出。`verify --summary` 只返回版本、文件数和校验值。
 install 预演仍读取并验证归档，但不创建目录、不解压、不启动打包的程序；capture/record-build 会运行本地构建工具并写记录。
 校验值必须来自可信渠道；不能把校验失败当成可自动重试的安装指令。
-验证：`python scripts/test-cli-guidance.py` 和 `python scripts/test-package-desktop.py`。
+验证：`python scripts/tests/test-cli-guidance.py` 和 `python scripts/tests/test-package-desktop.py`。
 
 ## 工作区查询与整理建议：`pecofence-cli`
 

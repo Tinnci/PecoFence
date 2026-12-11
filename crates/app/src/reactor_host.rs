@@ -14,14 +14,10 @@ use windows_reactor::{
 
 use crate::app::{self, AppCell, Args};
 use crate::settings_host::{ComponentInput as SettingsInput, SettingsComponent};
-#[cfg(debug_assertions)]
-use crate::workspace_spike::{Input as SpikeInput, Spike};
 
 /// Commands sent from PecoFence's Win32/tray handlers to the `windows-reactor` Application root.
 pub(crate) enum ReactorCommand {
     OpenSettings(SettingsInput),
-    #[cfg(debug_assertions)]
-    OpenSpike(SpikeInput),
     ShowMenu {
         position: ScreenPoint,
         menu: Menu,
@@ -44,18 +40,6 @@ impl ReactorBridge {
         } else {
             Err(windows_core::Error::new(
                 windows_core::HRESULT(-2147467259), // E_FAIL
-                "WinUI application host is closed",
-            ))
-        }
-    }
-
-    #[cfg(debug_assertions)]
-    pub(crate) fn open_spike(&self, input: SpikeInput) -> Result<()> {
-        if self.sender.send(ReactorCommand::OpenSpike(input)) {
-            Ok(())
-        } else {
-            Err(windows_core::Error::new(
-                windows_core::HRESULT(-2147467259),
                 "WinUI application host is closed",
             ))
         }
@@ -119,8 +103,6 @@ impl Drop for NativeLifetime {
 pub(crate) struct PecoApplication {
     lifetime: Option<NativeLifetime>,
     settings_input: Option<SettingsInput>,
-    #[cfg(debug_assertions)]
-    spike_input: Option<SpikeInput>,
 }
 
 impl Application for PecoApplication {
@@ -149,8 +131,6 @@ impl Application for PecoApplication {
             Ok(lifetime) => Self {
                 lifetime: Some(lifetime),
                 settings_input: None,
-                #[cfg(debug_assertions)]
-                spike_input: None,
             },
             Err(error) => {
                 *input.startup_error.borrow_mut() = Some(error);
@@ -158,8 +138,6 @@ impl Application for PecoApplication {
                 Self {
                     lifetime: None,
                     settings_input: None,
-                    #[cfg(debug_assertions)]
-                    spike_input: None,
                 }
             }
         }
@@ -170,11 +148,6 @@ impl Application for PecoApplication {
             ReactorCommand::OpenSettings(input) => {
                 self.settings_input = Some(input);
                 context.show_window("settings");
-            }
-            #[cfg(debug_assertions)]
-            ReactorCommand::OpenSpike(input) => {
-                self.spike_input = Some(input);
-                context.show_window("spike");
             }
             ReactorCommand::ShowMenu {
                 position,
@@ -215,10 +188,6 @@ impl Application for PecoApplication {
         let mut view = ApplicationView::new().keep_alive(self.lifetime.is_some());
         if let Some(input) = &self.settings_input {
             view = view.window::<SettingsComponent>("settings", input.clone());
-        }
-        #[cfg(debug_assertions)]
-        if let Some(input) = &self.spike_input {
-            view = view.window::<Spike>("spike", input.clone());
         }
         view
     }

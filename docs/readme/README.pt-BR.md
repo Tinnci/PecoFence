@@ -156,7 +156,7 @@ cargo build --locked --release
 Para gerar um ZIP portátil distribuível:
 
 ```powershell
-./scripts/make-portable.ps1
+./scripts/packaging/make-portable.ps1
 ```
 
 O workspace está organizado em `crates/` para o aplicativo Rust, `locales/` para as traduções

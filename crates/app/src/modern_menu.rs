@@ -167,7 +167,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "opens isolated WinUI menus; run scripts/test-modern-menu.ps1 with staged runtime"]
+    #[ignore = "opens isolated WinUI menus; run scripts/tests/test-modern-menu.ps1 with staged runtime"]
     fn live_menu_selection_submenu_and_cancellation() {
         use std::sync::{
             Arc,

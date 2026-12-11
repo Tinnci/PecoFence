@@ -25,8 +25,6 @@ use pecofence_spm_transport as spm_transport;
 mod state;
 #[allow(dead_code)]
 mod update_check;
-#[cfg(debug_assertions)]
-mod workspace_spike;
 
 use pecofence_platform::window;
 use pecofence_shell_contract::{ShellAction, ShellCommand};

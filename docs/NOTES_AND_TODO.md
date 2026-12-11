@@ -94,5 +94,5 @@ provider 为 `pecofence.note`，配置版本 1，格式为 `{ "text": "..." }`�
 - 便笺配置与多行换行/Unicode/长度边界测试。
 - 原生隐藏 EDIT 控件测试：多行 Enter 插入换行，单行 Enter 不插入。
 - Shell action 既有编号与新编号往返；Windows COM 子菜单枚举与 GUID 顺序。
-- `scripts/test-todo-widget.ps1`：隔离工作区的待办操作、多行便笺提交/撤销、打开并取消原生编辑框、重启后的正文和几何恢复。
+- `scripts/tests/test-todo-widget.ps1`：隔离工作区的待办操作、多行便笺提交/撤销、打开并取消原生编辑框、重启后的正文和几何恢复。
 - 自动化不替代真实鼠标、IME、屏幕阅读器和多显示器视觉验收。

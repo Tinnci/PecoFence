@@ -18,9 +18,9 @@ runs:
     - name: Validate sources without private credentials
       shell: pwsh
       run: |
-        python scripts/check-actions.py --online
+        python scripts/checks/check-actions.py --online
         if ($LASTEXITCODE -ne 0) { throw "Direct action runtime verification failed." }
-        ./scripts/build-and-verify.ps1 -SourceOnly -ReportPath target/source-verification.json
+        ./scripts/packaging/build-and-verify.ps1 -SourceOnly -ReportPath target/source-verification.json
     - uses: dtolnay/rust-toolchain@89b12181fb390509a0842a86cc55eeb8eb928c1d # stable
       with:
         components: rustfmt, clippy
@@ -51,7 +51,7 @@ runs:
       shell: pwsh
       run: |
         $databaseRoot = Join-Path $env:CARGO_HOME "git/db"
-        python scripts/check-public-git-cache.py --database-root $databaseRoot --allow-empty
+        python scripts/checks/check-public-git-cache.py --database-root $databaseRoot --allow-empty
         if ($LASTEXITCODE -ne 0) { throw "Restored public Cargo Git cache is invalid; refusing to use it." }
     - name: Fetch locked public dependencies without Git credentials
       shell: pwsh
@@ -67,7 +67,7 @@ runs:
         cargo fetch --locked
         if ($LASTEXITCODE -ne 0) { throw "Public dependency fetch failed." }
         $databaseRoot = Join-Path $env:CARGO_HOME "git/db"
-        python scripts/check-public-git-cache.py --database-root $databaseRoot
+        python scripts/checks/check-public-git-cache.py --database-root $databaseRoot
         if ($LASTEXITCODE -ne 0) { throw "Fetched public Cargo Git object database failed validation." }
     - name: Save validated public windows-rs Git object database
       if: success() && steps.windows-rs-git-db.outputs.cache-hit != 'true'
@@ -105,7 +105,7 @@ runs:
         if ($env:VERIFICATION_MODE -cnotin @('Quick', 'ReleaseOnly', 'Full')) {
           throw "verification-mode must be Quick, ReleaseOnly, or Full."
         }
-        ./scripts/build-and-verify.ps1 -Mode $env:VERIFICATION_MODE -TargetDir target -SkipSourceChecks -ReportPath target/verification.json -RequireCleanSource:($env:REQUIRE_CLEAN_SOURCE -eq 'true')
+        ./scripts/packaging/build-and-verify.ps1 -Mode $env:VERIFICATION_MODE -TargetDir target -SkipSourceChecks -ReportPath target/verification.json -RequireCleanSource:($env:REQUIRE_CLEAN_SOURCE -eq 'true')
     - name: Save Rust dependency build cache (trusted refs only)
       if: success() && github.event_name != 'pull_request' && steps.cargo-target-cache.outputs.cache-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

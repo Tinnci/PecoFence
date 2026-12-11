@@ -19,7 +19,7 @@ Windows CI separately pins Python 3.14 for repeatable worker setup. If the syste
 `python` is older, use `uv` without replacing it:
 
 ```powershell
-uv run --no-project --python ">=3.14" python scripts/check-locales.py
+uv run --no-project --python ">=3.14" python scripts/checks/check-locales.py
 ```
 
 The same prefix works for other Python scripts. `setup-toolchain.ps1` resolves
@@ -29,7 +29,7 @@ a compatible Python through `uv` and updates Rust stable, rustfmt and Clippy.
 
 ```powershell
 cargo build --locked
-uv run --no-project --python ">=3.14" python scripts/stage-winappsdk-runtime.py `
+uv run --no-project --python ">=3.14" python scripts/packaging/stage-winappsdk-runtime.py `
   stage --target-dir target --profile debug
 ./target/debug/pecofence.exe
 ```
@@ -72,10 +72,10 @@ set `RUST_LOG=warn` to reduce log output, or `RUST_LOG=debug` when diagnosing is
 ## Verification
 
 ```powershell
-./scripts/build-and-verify.ps1 -Mode SourceOnly
-./scripts/build-and-verify.ps1 -Mode Quick
-./scripts/build-and-verify.ps1 -Mode Quick -TestPackage "PACKAGE_NAME"
-./scripts/build-and-verify.ps1 -Mode Full
+./scripts/packaging/build-and-verify.ps1 -Mode SourceOnly
+./scripts/packaging/build-and-verify.ps1 -Mode Quick
+./scripts/packaging/build-and-verify.ps1 -Mode Quick -TestPackage "PACKAGE_NAME"
+./scripts/packaging/build-and-verify.ps1 -Mode Full
 ```
 
 Replace `PACKAGE_NAME` with an exact Cargo workspace package name. It narrows
@@ -121,7 +121,7 @@ records the decision and migration history for native Settings.
 Some platform tests use real Windows APIs and a desktop session. They are not a
 substitute for testing native menus, multiple monitors and supported Windows builds.
 
-`powershell -File scripts/test-display-layout.ps1` runs an isolated debug instance
+`powershell -File scripts/tests/test-display-layout.ps1` runs an isolated debug instance
 and switches monitor-specific layouts through the display-change handler without
 changing the OS displays. It checks recreated clock/note windows, a retained
 collection window, retained-window recovery, per-layout quick-hide exclusions,
@@ -129,7 +129,7 @@ windows created during Peek and restoring current visibility policy afterwards. 
 the passing report are written under `.cache/display-layout-audit/`. This is a
 native window regression check, not physical monitor hot-plug coverage.
 
-After building the package binaries, `python scripts/test-language-smoke.py`
+After building the package binaries, `python scripts/tests/test-language-smoke.py`
 opens an isolated portable Settings window, changes the configured languages
 through the typed Settings application handler, and checks saved preferences and
 preservation of names/autostart. It requires an interactive Windows desktop and

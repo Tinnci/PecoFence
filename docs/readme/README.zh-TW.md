@@ -141,7 +141,7 @@ cargo build --locked --release
 產生免安裝版發行套件：
 
 ```powershell
-./scripts/make-portable.ps1
+./scripts/packaging/make-portable.ps1
 ```
 
 Rust 應用程式位於 `crates/`，翻譯在 `locales/`，驗證與打包指令碼在 `scripts/`。設定採用

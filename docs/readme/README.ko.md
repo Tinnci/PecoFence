@@ -149,7 +149,7 @@ cargo build --locked --release
 배포용 포터블 ZIP 만들기:
 
 ```powershell
-./scripts/make-portable.ps1
+./scripts/packaging/make-portable.ps1
 ```
 
 워크스페이스는 Rust 앱의 `crates/`, 번역의 `locales/`, 검증 및 패키징 스크립트의

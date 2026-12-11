@@ -148,7 +148,7 @@ cargo build --locked --release
 配布用のポータブル ZIP を作成するには：
 
 ```powershell
-./scripts/make-portable.ps1
+./scripts/packaging/make-portable.ps1
 ```
 
 ワークスペースは、Rust アプリの `crates/`、翻訳の `locales/`、検証とパッケージ用スクリプトの

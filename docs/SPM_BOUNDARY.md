@@ -5,14 +5,14 @@
 PecoFence builds from this repository and public sources. The Rust dependency
 boundary is this checkout, crates.io, and exactly one immutable Microsoft Windows
 Rust SDK Git source: `https://github.com/microsoft/windows-rs` at revision
-`2672e615d9cc0771448a781f3b2fe34e7fd08c6a`. The only allowed package names
-from that source, all at version `0.100.0`, are `windows-collections`,
+`0ac578e045b59c383da5a27d6e28a3332ba9cb5c`. The only allowed package names
+from that source, all at version `0.101.0`, are `windows-collections`,
 `windows-core`, `windows-future`, `windows-implement`, `windows-interface`,
 `windows-link`, `windows-reference`, `windows-result`, `windows-strings`,
 `windows-threading` and `windows-time`. The lockfile must record the same
 commit for those 11 packages.
 
-`windows-reactor` remains crate version `0.100.0` and is the sole vendored SDK
+`windows-reactor` remains crate version `0.101.0` and is the sole vendored SDK
 exception. `vendor/windows-reactor` is imported from the same immutable commit
 (crate tree `0f27b6f95eb2177098543dd9bad6b6e84d9ad997`) with one focused
 content-dialog shutdown fix. Its manifest keeps the exact crate identity and
@@ -23,7 +23,7 @@ generation continues to include it.
 
 The shared wire contracts live in the public
 workspace crate `crates/spm-contracts`, version
-**0.1.0**, extracted from the exact previously pinned SPM revision
+**0.2.0**, extracted from the exact previously pinned SPM revision
 `e0dd3e058d40ef1c4623c12dba2f0715d2011a1b`. This is a contracts extraction,
 not a publication or migration of the SPM backend.
 
@@ -37,7 +37,7 @@ Private data, credentials, configuration and operational artifacts stay private.
 Retain all applicable licenses, `NOTICE` and upstream/third-party attribution.
 
 The crate and [provenance review](SPM_CONTRACT_PROVENANCE.md) are included here.
-`scripts/check-public-dependencies.py` checks manifests, the lockfile, workflow
+`scripts/checks/check-public-dependencies.py` checks manifests, the lockfile, workflow
 credential references and, with `--resolved`, Cargo's actual dependency graph.
 It rejects other Git sources, mutable refs, alternate URLs, package names or
 versions, same-version Git/registry Windows type duplicates, and Cargo source
@@ -121,7 +121,7 @@ public workflow and release gates.
 
 A missing `spmd` process is an installation/startup fault, not a rendering failure. A saved deployment PID is only historical metadata: inspect the actual executable path and use the installed Windows daemon's `--probe` against the matching instance. Keep the original explicit database path; do not initialize a replacement database to make a probe pass.
 
-`scripts/start-spm-daemon.ps1` is a background launcher for a separately installed daemon. It requires an existing executable/database and the trusted executable SHA-256, creates one timestamped stdout/stderr log pair, and waits for the child. It can be invoked by an owned current-user login entry with a hidden Windows launcher; it does not register startup entries or infer a database itself. Launch from the Windows shell or a persistent Windows host, rather than relying on the lifetime of a WSL command. An existing startup entry must be inspected before replacement. Current-user startup is sufficient; a denied scheduled-task registration does not justify requesting elevated rights.
+`scripts/dev/start-spm-daemon.ps1` is a background launcher for a separately installed daemon. It requires an existing executable/database and the trusted executable SHA-256, creates one timestamped stdout/stderr log pair, and waits for the child. It can be invoked by an owned current-user login entry with a hidden Windows launcher; it does not register startup entries or infer a database itself. Launch from the Windows shell or a persistent Windows host, rather than relying on the lifetime of a WSL command. An existing startup entry must be inspected before replacement. Current-user startup is sufficient; a denied scheduled-task registration does not justify requesting elevated rights.
 
 Transport retries continue with their existing backoff. The first or changed connection error is logged immediately; unchanged errors are summarized at most every five minutes with a suppressed count. Opening a connection resets suppression. State transitions are logged separately so recovery is visible. This diagnostic policy does not replace starting the daemon and does not treat an open pipe as a successful protocol handshake.
 

@@ -16,7 +16,7 @@ applied last. National defaults are a baseline; choose the applicable state and 
 schedule for local delivery commitments. BR uses São Paulo time as a display default;
 projects in other timezones can override it.
 
-Run `uv run scripts/update-work-calendars.py` from the repository root to regenerate the
+Run `uv run scripts/fixtures/update-work-calendars.py` from the repository root to regenerate the
 snapshots. `--cached-china` reuses downloaded annual notices. Public JSON under `data/`
 is usable by Python, Rust and JavaScript; `CalendarYear::visualizer()` exports the existing
 `work_calendars` shape used by visualizer-cli. Shared runtime cache:

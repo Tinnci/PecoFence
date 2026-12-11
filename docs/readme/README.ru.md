@@ -152,7 +152,7 @@ cargo build --locked --release
 Собрать портативный ZIP для распространения:
 
 ```powershell
-./scripts/make-portable.ps1
+./scripts/packaging/make-portable.ps1
 ```
 
 Рабочее пространство разделено на `crates/` — приложение на Rust, `locales/` — переводы и

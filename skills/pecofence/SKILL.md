@@ -1,12 +1,12 @@
 ---
 name: pecofence
-description: "Inspect and operate the PecoFence Windows desktop organizer with pecofence-cli: whether it is running, why it closed or crashed, closing it gracefully for a restart or upgrade, fence listings, sort previews and organizing suggestions. Also build, verify and install its packages with scripts/package_desktop.py. Start read-only; quit is the one command with a side effect."
+description: "Inspect and operate the PecoFence Windows desktop organizer with pecofence-cli: whether it is running, why it closed or crashed, closing it gracefully for a restart or upgrade, fence listings, sort previews and organizing suggestions. Also build, verify and install its packages with scripts/packaging/package_desktop.py. Start read-only; quit is the one command with a side effect."
 ---
 
 # PecoFence
 
 PecoFence is a Windows GUI. Agents use `pecofence-cli` for the app and its workspace, and
-`scripts/package_desktop.py` in the checkout for packages. Use neither tool to change notes,
+`scripts/packaging/package_desktop.py` in the checkout for packages. Use neither tool to change notes,
 TODOs or fences.
 
 **Find the CLI.** It sits beside the running app's executable

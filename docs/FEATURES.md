@@ -54,7 +54,7 @@ Settings 已由 Reactor 承载原生 WinUI 3 控件，实现五个任务页和�
 | 状态过渡 | 自动 | 悬停 / 选中底色 83 ms 线性淡入淡出（悬停 SubtleFillColorSecondary、按下即时换成更浅的 SubtleFillColorTertiary，已选中项按下只显示选中底色，选中 + 悬停选中底色加深）；选中 / 悬停 / 焦点按项目身份跨排序、重排、重命名、文件夹刷新保留并随 250 ms 布局滑动；点击激活立即显示强调色；跟随系统「动画效果」开关，关闭即瞬切；每次只重绘变化的那一层 |
 | 图标着色 | 设置 → 图标着色（颜色 + 强度） | 所有图标染色 |
 | Chameleon | 设置 → 图标融入背景 | 图标降饱和、降不透明度 |
-| 玻璃调参 | 环境变量 `PECOFENCE_ACRYLIC="不透明度,亮度锁定,模糊半径[,饱和度]"` | 仅影响 Fluent；两种风格的材质与四角可离屏对比：`cargo run -p pecofence-render --example fence_material_preview -- .cache/materials [缩放] [--builtin]`（`--builtin` 渲染回退效果）；修改 `crates/render/shaders/*.hlsl` 后运行 `scripts/compile-shaders.sh` |
+| 玻璃调参 | 环境变量 `PECOFENCE_ACRYLIC="不透明度,亮度锁定,模糊半径[,饱和度]"` | 仅影响 Fluent；两种风格的材质与四角可离屏对比：`cargo run -p pecofence-render --example fence_material_preview -- .cache/materials [缩放] [--builtin]`（`--builtin` 渲染回退效果）；修改 `crates/render/shaders/*.hlsl` 后运行 `scripts/packaging/compile-shaders.sh` |
 
 ## 3. 标签页栅栏
 

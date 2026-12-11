@@ -9,8 +9,8 @@ Before submitting a change:
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
-python scripts/check-locales.py
-python scripts/check-readme-translations.py
+python scripts/checks/check-locales.py
+python scripts/checks/check-readme-translations.py
 ```
 
 For settings changes, run `node scripts/test-settings-ui.mjs`, open the local

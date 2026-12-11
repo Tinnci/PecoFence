@@ -695,7 +695,7 @@ mod tests {
             assert_eq!(
                 fnv(source),
                 recorded.trim(),
-                "a shader changed: run scripts/compile-shaders.sh"
+                "a shader changed: run scripts/packaging/compile-shaders.sh"
             );
             assert_eq!(&kind.shader[..4], b"DXBC");
         }

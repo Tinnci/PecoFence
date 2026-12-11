@@ -1,5 +1,5 @@
 ; PecoFence Per-User NSIS Installer (no UAC elevation required).
-; Built by scripts/make-nsis.ps1 from the verified package_desktop.py stage-nsis payload.
+; Built by scripts/packaging/make-nsis.ps1 from the verified package_desktop.py stage-nsis payload.
 
 Unicode True
 !include "MUI2.nsh"

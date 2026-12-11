@@ -15,7 +15,7 @@ value on each update.
 Persistent or live daemon example (use the **existing** database absolute path):
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts/update-portable-pair.ps1 `
+powershell -ExecutionPolicy Bypass -File scripts/packaging/update-portable-pair.ps1 `
   -InstallRoot 'C:\Apps\PecoFence' `
   -PecoFenceZip 'C:\Downloads\pecofence-0.0.3-x64.zip' `
   -SpmZip 'C:\Downloads\spm-0.1.0-x64.zip' `
@@ -57,7 +57,7 @@ consecutive switches. `-FailNewFence -Persistent` injects a bad candidate to
 exercise SQLite rollback:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts/test-update-portable-pair.ps1 `
+powershell -ExecutionPolicy Bypass -File scripts/tests/test-update-portable-pair.ps1 `
   -PecoFenceBinDir <Windows build directory> -SpmBinDir <Windows build directory> `
   -FixtureDir <spm/crates/spmd/tests/fixtures directory>
 # Add -FailNewFence -Persistent to test a failed candidate with SQLite rollback.

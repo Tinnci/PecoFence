@@ -14,7 +14,7 @@ checks are release criteria, not a requirement to repeat on every commit.
 | **Full** | Every existing full gate: source checks; formatting; strict Clippy; locked workspace tests that execute (including the workspace validator and Reactor shutdown tests); generated-binding consistency; one locked release build; staging the public Windows App SDK Runtime 2.5.1 package after SHA-512/SHA-256 verification and checking its exact file/PE inventory; safe portable-package creation and validation using those same release binaries; and the executable-size budget of **7 MiB (7,340,032 bytes)**. | The checked source builds and tests on the CI Windows image, the pinned local runtime and safe portable package pass automated checks, and the EXE fits the agreed CI budget. | Manual desktop behavior, feature parity, accessibility, every display/language combination, or clean-machine acceptance. |
 | **Release acceptance** | A clean source checkout at the intended stable version tag, with build provenance tying the artifact to that tag/commit, plus actual desktop workflows on Windows. Exercise Settings and representative desktop operations; verify keyboard and focus order, UI Automation, Narrator, high contrast, text scaling, all ten locales at 100%/150%/200% DPI, and the self-contained package on a clean supported Windows machine. Confirm the pinned runtime loads from the application package and no WebView2 runtime, loader, helper, UI assets, browser modules or child processes are present in the inspected release paths. Record the Windows version, package identity/hash, exact steps, results and exceptions. | The named release candidate has passed the recorded real-machine acceptance cases. | Untested Windows versions, hardware, workflows or paths; do not generalize beyond the recorded matrix. |
 
-`scripts/build-and-verify.ps1` accepts `-Mode SourceOnly`, `-Mode Quick`, or
+`scripts/packaging/build-and-verify.ps1` accepts `-Mode SourceOnly`, `-Mode Quick`, or
 `-Mode Full`; omitting `-Mode` means **Full**. The entry point requires PowerShell
 7+, Python 3.14+ and Git for local provenance and cache fixtures. SourceOnly
 does not require Rust, the Windows SDK, runtime downloads or private credentials.
@@ -32,11 +32,11 @@ that ran on every commit.
 ### Commands and results
 
 ```powershell
-./scripts/build-and-verify.ps1 -Mode SourceOnly
-./scripts/build-and-verify.ps1 -Mode Quick
-./scripts/build-and-verify.ps1 -Mode Quick -TestPackage "PACKAGE_NAME"
-./scripts/build-and-verify.ps1 -Mode Full
-./scripts/build-and-verify.ps1 -Mode Quick -ReportPath target/quick-report.json `
+./scripts/packaging/build-and-verify.ps1 -Mode SourceOnly
+./scripts/packaging/build-and-verify.ps1 -Mode Quick
+./scripts/packaging/build-and-verify.ps1 -Mode Quick -TestPackage "PACKAGE_NAME"
+./scripts/packaging/build-and-verify.ps1 -Mode Full
+./scripts/packaging/build-and-verify.ps1 -Mode Quick -ReportPath target/quick-report.json `
   -TimeoutSeconds 0
 ```
 

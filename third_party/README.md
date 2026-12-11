@@ -7,7 +7,7 @@ Settings migration; the former files remain in repository history for attributio
 
 `winappsdk/` contains the audited self-contained Windows App SDK Runtime 2.5.1
 inventory, activation manifest and redistribution license. Runtime binaries are
-downloaded and verified into ignored build output by `scripts/stage-winappsdk-runtime.py`,
+downloaded and verified into ignored build output by `scripts/packaging/stage-winappsdk-runtime.py`,
 not committed here. The pinned NuGet archive is identified by SHA-256 and SHA-512;
 the selected x64 inventory is 206 files / 59,158,503 bytes, including 200
 PE images, and excludes WebView components. Build receipts, portable ZIPs, MSIX

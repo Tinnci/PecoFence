@@ -44,8 +44,6 @@ pub use self::shell::{
     desktop, filedialog, fileinfo, portal_reader, quicklook, shell_icons, shell_menu, shell_notify,
     watcher,
 };
-#[cfg(debug_assertions)]
-pub use self::window::child_host;
 pub use self::window::{
     dialogs, dwm, edit, hotkey, layered, msg, rawinput, tooltip, tray, winevent,
 };

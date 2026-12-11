@@ -82,9 +82,9 @@ jobs:
         id: version
         shell: bash
         run: |
-          python3 scripts/bump-release.py --check
-          NEW_VER="$(python3 scripts/bump-release.py "${{ inputs.bump }}" "${{ inputs.custom_version }}")"
-          python3 scripts/bump-release.py --check
+          python3 scripts/packaging/bump-release.py --check
+          NEW_VER="$(python3 scripts/packaging/bump-release.py "${{ inputs.bump }}" "${{ inputs.custom_version }}")"
+          python3 scripts/packaging/bump-release.py --check
           NEW_TAG="v${NEW_VER}"
           if git show-ref --verify --quiet "refs/tags/$NEW_TAG"; then
             echo "::error::Tag $NEW_TAG already exists."

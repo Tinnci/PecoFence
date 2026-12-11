@@ -43,7 +43,7 @@ jobs:
           $gitSha = (git rev-parse --short=7 HEAD).Trim()
           $gitRev = (git rev-list --count HEAD).Trim()
 
-          ./scripts/make-nsis.ps1 -SkipBuild -TargetDir target -RequireCleanSource
+          ./scripts/packaging/make-nsis.ps1 -SkipBuild -TargetDir target -RequireCleanSource
           $setup = "dist/pecofence-$version-x64-setup.exe"
 
           # Real silent install + uninstall smoke test on the Windows runner.
@@ -65,7 +65,7 @@ jobs:
             throw "NSIS uninstall left behind Uninstall registry key"
           }
 
-          python scripts/package_desktop.py latest-manifest `
+          python scripts/packaging/package_desktop.py latest-manifest `
             --version $version `
             --zip "dist/pecofence-$version-x64.zip" `
             --setup $setup `

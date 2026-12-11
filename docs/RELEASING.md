@@ -5,7 +5,7 @@
 PRs, pushes to `main` and manual CI runs execute the Windows `build` job. A
 matching `v<version>` tag executes the release job against that tag's own source.
 Both use [.github/actions/build-desktop/action.yml](../.github/actions/build-desktop/action.yml)
-and [scripts/build-and-verify.ps1](../scripts/build-and-verify.ps1):
+and [scripts/packaging/build-and-verify.ps1](../scripts/packaging/build-and-verify.ps1):
 
 1. Set up latest stable Python 3 and run Python-only public source/Actions policy,
    locale and offline packaging/runtime tests.
@@ -82,8 +82,8 @@ There is no configured Store or winget channel by default.
 ## Local preparation
 
 ```powershell
-./scripts/build-and-verify.ps1
-python scripts/package-source.py
+./scripts/packaging/build-and-verify.ps1
+python scripts/packaging/package-source.py
 ```
 
 The shared script does not install tools or configure credentials on the local
@@ -142,4 +142,4 @@ Current portable packaging is x64 and unsigned. ARM64 is not configured.
 The ZIP includes `LICENSE`, `NOTICE` and third-party notices. Optional winget
 updates run from `.github/workflows/winget.yml` only after configuration and opt-in.
 After obtaining your own Partner Center identity, the Microsoft Store package can
-be built locally with `./scripts/make-msix.ps1` and uploaded there; see [STORE.md](STORE.md).
+be built locally with `./scripts/packaging/make-msix.ps1` and uploaded there; see [STORE.md](STORE.md).

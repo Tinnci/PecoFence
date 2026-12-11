@@ -60,9 +60,9 @@ required=(
   "$SPM_BIN/spm.exe"
 )
 for f in "${required[@]}"; do
-  [ -f "$f" ] || { echo "missing build artifact: $f (run scripts/build-windows.sh first)" >&2; exit 1; }
+  [ -f "$f" ] || { echo "missing build artifact: $f (run scripts/packaging/build-windows.sh first)" >&2; exit 1; }
 done
-python3 scripts/stage-winappsdk-runtime.py verify --directory "$PF_BIN"
+python3 scripts/packaging/stage-winappsdk-runtime.py verify --directory "$PF_BIN"
 
 mkdir -p "$INST"/{config,data,logs,appdata/Roaming,appdata/Local} "$LAB/fixtures"
 
@@ -81,7 +81,7 @@ if [ -n "$FIXTURE" ]; then
 fi
 
 cp "$PF_BIN/pecofence.exe" "$PF_BIN/pecofence-watchdog.exe" "$INST/"
-python3 scripts/stage-winappsdk-runtime.py copy --source "$PF_BIN" --destination "$INST"
+python3 scripts/packaging/stage-winappsdk-runtime.py copy --source "$PF_BIN" --destination "$INST"
 cp "$SPM_BIN/spmd.exe" "$SPM_BIN/spm.exe" "$INST/"
 
 SEED_NOTE="first-run defaults"
@@ -106,7 +106,7 @@ import json
 import os
 from pathlib import Path
 import sys
-sys.path.insert(0, str(Path.cwd() / 'scripts'))
+sys.path.insert(0, str(Path.cwd() / 'scripts' / 'packaging'))
 import winappsdk_runtime as runtime
 env = os.environ
 inst = Path(env['INST'])

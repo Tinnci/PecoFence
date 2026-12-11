@@ -356,12 +356,6 @@ impl FenceWindow {
         self.window.hwnd()
     }
 
-    /// The drop-shadow popup that follows this fence (hosting spike only).
-    #[cfg(debug_assertions)]
-    pub fn shadow_hwnd(&self) -> Option<HWND> {
-        self.view.borrow().as_ref().map(|state| state.shadow.hwnd())
-    }
-
     /// Fades the window out (167 ms, shrinking to 0.97) ahead of its destruction. Returns
     /// true when the fade runs — the owner must keep the `FenceWindow` alive until
     /// `Command::Desktop(DesktopCmd::FadeOutDone)` arrives for its hwnd; false = already hidden, drop it now.

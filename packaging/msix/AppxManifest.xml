@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  MSIX manifest template for the Microsoft Store build. scripts/make-msix.ps1 replaces the
+  MSIX manifest template for the Microsoft Store build. scripts/packaging/make-msix.ps1 replaces the
   double-underscore tokens. The three identity values must be copied verbatim from
   Partner Center: Product management > Product identity.
 -->

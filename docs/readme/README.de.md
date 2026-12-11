@@ -153,7 +153,7 @@ cargo build --locked --release
 Ein portables ZIP zum Weitergeben erstellen:
 
 ```powershell
-./scripts/make-portable.ps1
+./scripts/packaging/make-portable.ps1
 ```
 
 Der Workspace gliedert sich in `crates/` für die Rust-App, `locales/` für Übersetzungen

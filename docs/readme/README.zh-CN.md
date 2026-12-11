@@ -141,7 +141,7 @@ cargo build --locked --release
 生成便携发布包：
 
 ```powershell
-./scripts/make-portable.ps1
+./scripts/packaging/make-portable.ps1
 ```
 
 Rust 应用位于 `crates/`，翻译在 `locales/`，验证与打包脚本在 `scripts/`。设置采用

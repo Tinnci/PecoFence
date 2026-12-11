@@ -33,7 +33,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
-sys.path.insert(0, str(Path(os.environ['PF_REPO']).resolve() / 'scripts'))
+sys.path.insert(0, str(Path(os.environ['PF_REPO']).resolve() / 'scripts' / 'packaging'))
 import winappsdk_runtime as runtime
 if sys.version_info < (3, 14):
     raise SystemExit('VERIFY-FAILED: Python >=3.14 is required')

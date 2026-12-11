@@ -48,7 +48,7 @@ and are not rewritten by later language changes.
 
 ## Validation and adding a language
 
-Run `python scripts/check-locales.py` and the core tests after any catalog edit.
+Run `python scripts/checks/check-locales.py` and the core tests after any catalog edit.
 The checker verifies source coverage and placeholder parity in every language.
 Automated native Settings coverage exists, but does not prove the real Windows
 presentation. Long translations, accessibility and mixed-DPI live language
@@ -68,5 +68,5 @@ The root `README.md` is English. Each interface language also has a README under
 `docs/readme/README.<language>.md`, sharing the same structure and a localized hero
 image in `docs/assets/hero-<language>.png`. When the English README changes, update
 every translation in the same change, keep UI terms identical to the language's
-catalog in `locales/`, and rerun `python scripts/make-readme-media.py --stills-only`
+catalog in `locales/`, and rerun `python scripts/fixtures/make-readme-media.py --stills-only`
 if the hero text in `HERO_TEXT` changed.

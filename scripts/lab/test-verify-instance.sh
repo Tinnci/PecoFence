@@ -25,7 +25,7 @@ pf, backend, lab = root / 'public', root / 'backend', root / 'lab'
 script = pf / 'scripts/lab/verify-instance.sh'
 script.parent.mkdir(parents=True)
 shutil.copyfile(source_script, script)
-(pf / 'scripts/winappsdk_runtime.py').write_text(
+(pf / 'scripts/packaging/winappsdk_runtime.py').write_text(
     "from pathlib import Path\n"
     "PACKAGE_VERSION = '2.5.1'\n"
     "def load_runtime_manifest(): return {'synthetic': True}\n"
