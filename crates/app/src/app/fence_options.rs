@@ -6,9 +6,11 @@
 //! the fence's host window when the fence is a tab; content properties (icon size, spacing,
 //! portal flags) act on the fence itself, exactly like the menu did.
 
-use super::*;
-use crate::settings_ui::ContentOptions;
-use pecofence_core::{ContainerId, ContentId, FenceSnapshot};
+use super::App;
+use crate::settings_view::ContentOptions;
+use pecofence_core::{
+    ContainerId, ContentId, FenceId, FenceKind, FenceSnapshot, Spacing, TitleSize,
+};
 use std::result::Result;
 
 impl App {

@@ -1,6 +1,9 @@
 //! Frame-clock plumbing and window lifetime around fades / GPU recovery.
 
-use super::*;
+use super::{App, FrameRun, TIMER_ICONS};
+use crate::fence_window::FenceWindow;
+use pecofence_platform::window;
+use std::time::{Duration, Instant};
 
 impl App {
     /// A fence window that is no longer needed (deleted, merged into another window as a tab)

@@ -1,9 +1,16 @@
 //! Item commands: launch, inline rename, shell verbs, clipboard, moving items between fences,
 //! routing of newly created desktop items, item view builder.
 
-use crate::commands::FenceCmd;
-
-use super::*;
+use super::fileops::{FileOp, FileOpThen};
+use super::{App, PENDING_CREATION_SECS, PendingRoute};
+use crate::commands::{Command, FenceCmd, TransferMode};
+use crate::fence_window::ItemView;
+use pecofence_core::{FenceId, ItemId, ItemKey, SortMode};
+use pecofence_platform::shell_menu::ShellContextMenu;
+use pecofence_platform::{monitors, shell, window};
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+use std::time::Instant;
 
 impl App {
     pub(super) fn item_views(&self, fence: &pecofence_core::FenceSnapshot) -> Vec<ItemView> {

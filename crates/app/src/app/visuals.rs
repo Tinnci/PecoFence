@@ -1,6 +1,19 @@
 //! Theme / accent / backdrop / icon-variant / shadow / tray-glyph helpers and visual refresh.
 
-use super::*;
+use super::fences::work_areas;
+use super::{App, Args};
+use crate::commands::WM_APP_WALLPAPER;
+use crate::fence_window::{BackdropMode, BackdropSets};
+use crate::icons::IconVariant;
+use crate::shadow::ShadowStyle;
+use pecofence_core::{ContainerId, ThemeSetting, TitleSize};
+use pecofence_platform::{monitors, sysparams, theme as systheme, tray, wallpaper, window};
+use pecofence_render::fence_chrome::FenceStyle;
+use pecofence_render::{Image, MonitorBackdrop, Theme, ThemeMode, WallpaperPosition};
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::time::Instant;
+use windows_core::Result;
 
 /// The theme for `mode`, retinted with the user's accent when it could be read (WinUI
 /// AccentFillColorDefault: AccentLight2 on dark, AccentDark1 on light).

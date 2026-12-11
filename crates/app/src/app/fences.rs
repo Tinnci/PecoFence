@@ -1,7 +1,13 @@
 //! Fence windows and geometry: create / sync / resync windows, bounds, column snap, auto height,
 //! display changes, monitors, new-fence placement, roll, title rename, hwnd lookup.
 
-use super::*;
+use super::App;
+use super::visuals::{backdrop_mode_for, fence_style_for};
+use crate::fence_window::FenceWindow;
+use pecofence_core::geometry::WorkArea;
+use pecofence_core::{ContainerId, ContentId, FenceKind, ViewLayout};
+use pecofence_platform::{HWND, RECT, monitors, window};
+use std::collections::HashMap;
 
 pub(in crate::app) fn work_areas() -> Vec<WorkArea> {
     monitors::enumerate()

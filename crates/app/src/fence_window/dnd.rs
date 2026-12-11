@@ -11,7 +11,6 @@ mod tests;
 pub(in crate::fence_window) use drop_target::FenceDropHandler;
 #[cfg(test)]
 pub(in crate::fence_window) use policy::effect_for;
-pub use policy::filter_folder_paths;
 pub(in crate::fence_window) use policy::{
     drop_description, folder_effect, launch_description, launch_effect, open_with_menu,
     right_drag_choices, right_drag_menu, transfer_mode,

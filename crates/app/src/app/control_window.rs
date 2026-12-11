@@ -1,6 +1,37 @@
 //! Control window message handler: Win32 timers, tray callbacks, hotkeys, and command pump.
 
-use super::*;
+use super::ci_entry;
+use super::peek::HOTKEY_PEEK;
+use super::portals::TIMER_PORTALS;
+use super::save_loop::{TIMER_EXIT_WATCHDOG, TIMER_PERSISTENCE};
+use super::testscript::TIMER_TEST;
+use super::wallpaper_refresh::{FIRST_CHECK_MS, RefreshSchedule};
+use super::{
+    AppCell, FS_DEBOUNCE_MS, FS_STORM_MS, SPI_SETDESKWALLPAPER, SPI_SETWORKAREA, TIMER_CMD_RETRY,
+    TIMER_EXIT, TIMER_FRAME_RETRY, TIMER_FS, TIMER_HOUSEKEEPING, TIMER_ICONS, TIMER_PANEL_WAKE,
+    TIMER_PLUGIN_RETRY, TIMER_REACTOR_EXIT, TIMER_SAVE, TIMER_WALLPAPER, TIMER_WORKAREA,
+};
+use crate::commands::{
+    Command, CommandQueue, DesktopCmd, WM_APP_COMMAND, WM_APP_FRAME, WM_APP_FS_CHANGED,
+    WM_APP_PEEK_FOCUSED, WM_APP_PLUGIN_EVENT, WM_APP_SHELL_CHANGED, WM_APP_TRAY,
+    WM_APP_UPDATE_QUIT, WM_APP_WALLPAPER,
+};
+use crate::icons::WM_APP_ICON_READY;
+use pecofence_platform::shell_notify::ShellChangeWatch;
+use pecofence_platform::window::{self, MessageHandler};
+use pecofence_platform::{HWND, monitors, msg, tray, wallpaper};
+use pecofence_shell_contract::{ShellAction, ShellCommand};
+use std::cell::Cell;
+use std::rc::Rc;
+use std::time::{Duration, Instant};
+use windows_core::Result;
+
+/// Retry a completed Peek focus handoff if the App is temporarily borrowed.
+const TIMER_PEEK_FOCUS_RETRY: usize = 49;
+/// Low-frequency safety net for changes that did not produce a wallpaper notification.
+pub(super) const TIMER_WALLPAPER_POLL: usize = 50;
+/// Read only the 16-byte desktop identity, never images/COM, while otherwise idle.
+pub(super) const TIMER_DESKTOP_ID: usize = 51;
 
 pub(super) fn build_control_handler(
     cell: AppCell,

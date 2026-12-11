@@ -1,8 +1,12 @@
 //! Container tab transitions and native HWND/capture reconciliation.
 
-use crate::commands::FenceCmd;
-
-use super::*;
+use super::App;
+use super::visuals::fence_style_for;
+use crate::commands::{Command, FenceCmd};
+use crate::fence_window::TabView;
+use pecofence_core::{ContainerId, ContentId};
+use pecofence_platform::window;
+use pecofence_platform::{RECT, monitors, msg};
 
 impl App {
     pub(super) fn tab_views(&self, host: ContainerId) -> Vec<TabView> {

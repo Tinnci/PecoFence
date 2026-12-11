@@ -1,9 +1,19 @@
 //! Native Settings application boundary: owned projections, typed decisions,
 //! config adoption, import / export / restore and settings diff application.
 
-use super::*;
-use crate::settings_ui::{MonitorChoice, SettingsView, SnapshotChoice};
+use super::App;
+use super::visuals::{backdrop_mode_for, tray_icon_image};
+use crate::anchor::ShowDesktopBehavior;
+use crate::commands::SettingsCmd;
+use crate::persistence::Closing;
+use crate::settings_host::SettingsHost;
+use crate::settings_view::{MonitorChoice, SettingsView, SnapshotChoice};
+use pecofence_core::ShowDesktopSetting;
 use pecofence_core::settings_protocol::{Action, Admission, Rejection, Request, SettingsCommand};
+use pecofence_platform::{desktop, monitors, shell};
+use pecofence_render::ThemeMode;
+use std::cell::Cell;
+use std::rc::Rc;
 use std::result::Result;
 
 /// Keep the publication gate balanced even if a command unwinds.
@@ -720,6 +730,28 @@ impl App {
             window.redraw();
         }
         self.push_settings_state();
+    }
+
+    pub(super) fn handle_settings(&mut self, cmd: SettingsCmd) {
+        match cmd {
+            SettingsCmd::OpenSettings => self.open_settings(),
+            SettingsCmd::OpenOptionsForFence(fence) => self.open_fence_options(fence),
+            SettingsCmd::SettingsClosed { source } => {
+                if self.settings.as_ref().is_some_and(|h| h.source() == source) {
+                    self.settings = None;
+                    self.settings_session.close();
+                }
+            }
+            SettingsCmd::SettingsRequest { source, request } => {
+                if self
+                    .settings
+                    .as_ref()
+                    .is_some_and(|host| host.source() == source && host.is_alive())
+                {
+                    self.on_settings_request(*request);
+                }
+            }
+        }
     }
 }
 

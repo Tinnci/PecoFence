@@ -1,6 +1,13 @@
 //! Desktop-folder synchronisation: fs-watcher batches, availability-guarded sync, manual refresh.
 
-use super::*;
+use super::App;
+use crate::icons::IconCache;
+use crate::persistence::Closing;
+use pecofence_core::FenceId;
+use pecofence_platform::shell;
+use pecofence_platform::watcher::FsEvent;
+use std::path::PathBuf;
+use std::time::Instant;
 
 impl App {
     pub(super) fn on_fs_changed(&mut self) {

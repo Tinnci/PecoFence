@@ -1,6 +1,14 @@
 //! Peek: hotkey registration with fallbacks, toggle / end, hotkey label helpers.
 
-use super::*;
+mod overlay;
+pub(super) use overlay::PeekOverlay;
+
+use super::App;
+use pecofence_core::PeekHotkey;
+use pecofence_platform::{HWND, hotkey};
+use std::time::{Duration, Instant};
+
+pub(super) const HOTKEY_PEEK: i32 = 1;
 
 /// `RegisterHotKey` arguments for a Peek hotkey choice.
 pub(super) fn peek_hotkey_args(h: PeekHotkey) -> (u32, u32) {

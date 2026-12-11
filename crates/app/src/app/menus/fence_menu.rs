@@ -1,5 +1,11 @@
+use super::super::App;
+use super::super::fences::SpmPanel;
+use super::super::suggestions;
 use super::*;
-use crate::commands::FenceCmd;
+use crate::commands::{Command, FenceCmd};
+use pecofence_core::{FenceId, FenceKind, SortMode, ViewLayout};
+use pecofence_platform::RECT;
+use pecofence_platform::tray::PopupMenu;
 
 impl App {
     /// Fence background / title menu. Frequent actions only; per-fence properties (appearance,

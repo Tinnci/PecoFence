@@ -599,7 +599,7 @@ fn folder_drop_filter_rejects_self_parent_and_ancestors() {
         PathBuf::from(r"C:\Users\Me\Desktop\other.txt"),       // a sibling: allowed
         PathBuf::from(r"C:\Users\Me\Desktop\Documents"),       // prefix but not ancestor
     ];
-    let kept = filter_folder_paths(paths, folder);
+    let kept = crate::app::fileops::filter_folder_paths(paths, folder);
     assert_eq!(
         kept,
         vec![

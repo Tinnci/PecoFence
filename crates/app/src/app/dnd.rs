@@ -1,6 +1,13 @@
 //! Drop handling that moves real files: transfers into portals / folder items, .lnk and .url creation.
 
-use super::*;
+use super::fileops::{FileOp, FileOpThen};
+use super::{App, PendingRoute};
+use crate::commands::TransferMode;
+use pecofence_core::FenceId;
+use pecofence_platform::shell_menu::ShellContextMenu;
+use pecofence_platform::{msg, shell, window};
+use std::path::{Path, PathBuf};
+use std::time::Instant;
 
 /// File name (without `.url`) for a dropped link: the browser's suggested title, else the URL's
 /// host and last path segment, else a generic name. Illegal characters become `-`.
@@ -106,7 +113,7 @@ impl App {
         owner_fence: FenceId,
         mode: TransferMode,
     ) {
-        let paths = crate::fence_window::filter_folder_paths(paths, &dest);
+        let paths = super::fileops::filter_folder_paths(paths, &dest);
         if paths.is_empty() {
             return;
         }

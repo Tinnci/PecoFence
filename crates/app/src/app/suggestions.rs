@@ -1,8 +1,10 @@
 //! The fence menu's 「建议」 submenu: organizing suggestions from `pecofence_core::suggest`,
 //! each applied with the same operation as the menu or drag it shortcuts.
 
-use super::*;
+use super::App;
 use pecofence_core::suggest::{Action, Suggestion};
+use pecofence_core::{FenceId, SortMode};
+use pecofence_platform::shell;
 
 /// Entries in one fence's 「建议」 submenu.
 pub(super) const MAX_FENCE_SUGGESTIONS: usize = 4;

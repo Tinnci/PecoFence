@@ -20,6 +20,7 @@ use std::path::{Path, PathBuf};
 mod defaults;
 mod fences;
 mod items;
+mod portal_runtime;
 mod portals;
 #[cfg(test)]
 mod tests;
@@ -41,7 +42,7 @@ pub struct AppState {
     portal_members: HashMap<FenceId, Vec<ItemId>>,
     /// Portal fence → subfolder it has navigated into (absent = its root folder).
     portal_cwd: HashMap<FenceId, PathBuf>,
-    pub(crate) portals: crate::portal_runtime::PortalRuntime,
+    pub(crate) portals: portal_runtime::PortalRuntime,
     portal_sources: HashMap<FenceId, ItemSourceSpec>,
     portal_layout: usize,
     pub work_areas: Vec<WorkArea>,

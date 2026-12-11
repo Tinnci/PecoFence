@@ -1,5 +1,6 @@
 //! Commands owned by the panel feature.
-use super::*;
+
+use super::App;
 use crate::commands::PanelCmd;
 
 impl App {

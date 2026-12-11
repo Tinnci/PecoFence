@@ -3,7 +3,7 @@ use super::{
     SettingsComponent, tr,
 };
 use crate::commands::{Command, SettingsCmd};
-use crate::settings_ui::{ContentOptions, SettingsView};
+use crate::settings_view::{ContentOptions, SettingsView};
 use pecofence_core::rules::{Rule, RuleSet};
 use pecofence_core::settings_protocol::{
     Action, ContainerChange, ContentChange, DocumentStamp, Receipt, Request, RuleChange,

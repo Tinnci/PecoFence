@@ -1,6 +1,13 @@
 //! UI integration of the window-free save coordinator. No filesystem writes happen here.
-use super::*;
-use crate::persistence::WriteResult;
+
+use super::App;
+use crate::commands::WM_APP_FS_CHANGED;
+use crate::persistence::{Closing, WriteResult};
+use pecofence_platform::window;
+
+pub(super) const TIMER_PERSISTENCE: usize = 53;
+pub(super) const TIMER_EXIT_WATCHDOG: usize = 58;
+const EXIT_WATCHDOG_MS: u32 = 3000;
 
 impl App {
     pub(super) fn mutations_allowed(&self) -> bool {

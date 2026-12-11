@@ -1,4 +1,10 @@
+use super::super::App;
 use super::*;
+use crate::commands::WM_APP_FS_CHANGED;
+use pecofence_core::{FenceId, ItemId};
+use pecofence_platform::shell_menu::ShellContextMenu;
+use pecofence_platform::tray::PopupMenu;
+use pecofence_platform::{POINT, msg, window};
 
 impl App {
     pub(in crate::app) fn show_item_menu(

@@ -2,49 +2,34 @@
 mod desktop_commands;
 mod fence_commands;
 mod panel_commands;
-mod settings_commands;
-
-use crate::commands::{DesktopCmd, FenceCmd, SettingsCmd};
 
 use crate::anchor::{self, AnchorCell, DesktopAnchor, ShowDesktopBehavior, ZMode};
 use crate::commands::{
-    Command, CommandQueue, TransferMode, WM_APP_COMMAND, WM_APP_FRAME, WM_APP_FS_CHANGED,
-    WM_APP_PEEK_FOCUSED, WM_APP_PLUGIN_EVENT, WM_APP_SHELL_CHANGED, WM_APP_TRAY,
-    WM_APP_UPDATE_QUIT, WM_APP_WALLPAPER,
+    Command, CommandQueue, DesktopCmd, FenceCmd, SettingsCmd, WM_APP_FRAME, WM_APP_FS_CHANGED,
+    WM_APP_SHELL_CHANGED, WM_APP_TRAY, WM_APP_WALLPAPER,
 };
-use crate::fence_window::{
-    BackdropMode, BackdropSets, Behavior, FenceContext, FenceWindow, ItemView, TabView,
-};
-use crate::icons::{IconCache, IconVariant, WM_APP_ICON_READY};
-use crate::peek::PeekOverlay;
+use crate::fence_window::{BackdropSets, Behavior, FenceContext, FenceWindow};
+use crate::icons::IconCache;
 use crate::persistence::{Closing, SaveCoordinator, Writer};
 use crate::settings_host::SettingsHost;
-use crate::shadow::{ShadowStyle, ShadowWindow};
+use crate::shadow::ShadowWindow;
 use crate::state::AppState;
-use pecofence_core::geometry::WorkArea;
 use pecofence_core::{
-    ContainerId, ContentId, FenceId, FenceKind, ItemId, ItemKey, PeekHotkey, ShowDesktopSetting,
-    SortMode, Spacing, ThemeSetting, TitleSize, ViewLayout, ZOrderSetting,
+    ContainerId, ContentId, ItemId, PeekHotkey, ShowDesktopSetting, ZOrderSetting,
 };
 use pecofence_platform::frameclock::FrameClock;
-use pecofence_platform::hotkey;
 use pecofence_platform::shell;
-use pecofence_platform::shell_menu::ShellContextMenu;
 use pecofence_platform::shell_notify::ShellChangeWatch;
 use pecofence_platform::sysparams;
-use pecofence_platform::tray::{self, PopupMenu, TrayIcon};
+use pecofence_platform::tray::{self, TrayIcon};
 use pecofence_platform::watcher::{DirWatcher, FsEvent};
-use pecofence_platform::window::{
-    self, ClassOptions, MessageHandler, Window, WindowBuilder, WindowClass, style,
-};
-use pecofence_platform::{HWND, POINT, RECT, desktop, monitors, msg, theme as systheme, wallpaper};
+use pecofence_platform::window::{self, ClassOptions, Window, WindowBuilder, WindowClass, style};
+use pecofence_platform::{HWND, desktop, monitors, theme as systheme, wallpaper};
 use pecofence_render::fence_chrome::FenceChrome;
-use pecofence_render::fence_chrome::FenceStyle;
 use pecofence_render::motion::Motion;
-use pecofence_render::{
-    BitmapCache, Image, MonitorBackdrop, RenderStack, Theme, ThemeMode, WallpaperPosition,
-};
-use pecofence_shell_contract::{ShellAction, ShellCommand};
+use pecofence_render::{BitmapCache, RenderStack, ThemeMode};
+use pecofence_shell_contract::ShellCommand;
+use peek::PeekOverlay;
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -58,14 +43,14 @@ mod control_window;
 mod dnd;
 mod fence_options;
 mod fences;
-mod fileops;
+pub(crate) mod fileops;
 mod items;
 mod menus;
 mod motion;
 mod panel_manager;
 mod peek;
-mod persistence;
 mod portals;
+mod save_loop;
 mod settings;
 mod suggestions;
 mod sync;
@@ -76,15 +61,17 @@ mod testscript;
 mod visuals;
 mod wallpaper_refresh;
 
-use fences::{SpmPanel, work_areas};
-use fileops::{FileOp, FileOpThen};
-use panel_manager::PanelManager;
-use peek::peek_hotkey_label;
+use control_window::{TIMER_DESKTOP_ID, TIMER_WALLPAPER_POLL};
+use fences::work_areas;
+use panel_manager::{PanelManager, TIMER_PANEL_WAKE};
+use portals::TIMER_PORTALS;
+use save_loop::{TIMER_EXIT_WATCHDOG, TIMER_PERSISTENCE};
+use testscript::TIMER_TEST;
 use visuals::{
-    backdrop_mode_for, build_backdrop_sets, fence_style_for, icon_variant_for, pick_theme_mode,
-    shadow_style_for, theme_for, tray_icon_image,
+    backdrop_mode_for, build_backdrop_sets, icon_variant_for, pick_theme_mode, shadow_style_for,
+    theme_for, tray_icon_image,
 };
-use wallpaper_refresh::{BackdropCache, FIRST_CHECK_MS, RefreshSchedule};
+use wallpaper_refresh::BackdropCache;
 
 const TIMER_SAVE: usize = 40;
 const TIMER_FS: usize = 41;
@@ -99,33 +86,15 @@ const TIMER_WORKAREA: usize = 45;
 const TIMER_CMD_RETRY: usize = 46;
 /// The frame message arrived while the App was borrowed (modal loop); retry shortly.
 const TIMER_FRAME_RETRY: usize = 47;
-/// `--test-script` stepper.
-const TIMER_TEST: usize = 48;
-/// Retry a completed Peek focus handoff if the App is temporarily borrowed.
-const TIMER_PEEK_FOCUS_RETRY: usize = 49;
-/// Low-frequency safety net for changes that did not produce a wallpaper notification.
-const TIMER_WALLPAPER_POLL: usize = 50;
-/// Read only the 16-byte desktop identity, never images/COM, while otherwise idle.
-const TIMER_DESKTOP_ID: usize = 51;
 /// Retry panel delivery after a modal loop temporarily borrows the App.
 const TIMER_PLUGIN_RETRY: usize = 56;
-/// Earliest one-shot wake requested by an in-process panel.
-const TIMER_PANEL_WAKE: usize = 57;
-/// Poll owned portal completions only while a read is outstanding.
-const TIMER_PORTALS: usize = 52;
-/// Poll only while a document write or normal closing is in progress.
-const TIMER_PERSISTENCE: usize = 53;
 /// Opt-in timed exit enters the same save/close gate as the tray's Quit action.
 const TIMER_EXIT: usize = 54;
 /// A modal/native handler still owns AppCell; defer WinUI exit until it unwinds.
 pub(crate) const TIMER_REACTOR_EXIT: usize = 55;
-/// WinUI enqueue/Exit success does not prove its message pump ended.
-const TIMER_EXIT_WATCHDOG: usize = 58;
-const EXIT_WATCHDOG_MS: u32 = 3000;
 const SPI_SETDESKWALLPAPER: usize = 0x0014;
 const SPI_SETWORKAREA: usize = 0x002F;
 const TRAY_ID: u32 = 1;
-const HOTKEY_PEEK: i32 = 1;
 
 /// How long a fence-menu "新建" keeps its claim on the next desktop item (plan §5.8).
 const PENDING_CREATION_SECS: u64 = 15;

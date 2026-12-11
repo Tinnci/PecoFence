@@ -225,32 +225,6 @@ pub(in crate::fence_window) fn open_with_menu(owner: HWND, pt: DragPoint, name: 
     menu.show_classic_context(owner, pt.x, pt.y) == CMD_RDRAG_OPEN
 }
 
-/// Drops paths that already live in `folder`, are `folder` itself or contain it (a folder can
-/// neither be moved into itself nor into one of its own subfolders). Namespace items (the
-/// Recycle Bin, ...) are not files and are dropped as well.
-pub fn filter_folder_paths(paths: Vec<PathBuf>, folder: &Path) -> Vec<PathBuf> {
-    let folder_key = ItemKey::from_path(&folder.to_string_lossy());
-    let Some(fk) = folder_key.as_path().map(str::to_string) else {
-        return paths;
-    };
-    paths
-        .into_iter()
-        .filter(|p| !pecofence_platform::shell::is_namespace_path(p))
-        .filter(|p| {
-            let key = ItemKey::from_path(&p.to_string_lossy());
-            let Some(k) = key.as_path() else {
-                return true;
-            };
-            if k == fk || fk.starts_with(&format!("{k}\\")) {
-                return false;
-            }
-            p.parent().is_none_or(|parent| {
-                ItemKey::from_path(&parent.to_string_lossy()).as_path() != Some(fk.as_str())
-            })
-        })
-        .collect()
-}
-
 /// The drag-image badge for a target, as Explorer's folder views describe themselves
 /// (`DROPDESCRIPTION`): "移动到 <栅栏>", "复制到 <文件夹>", "在 <标签> 中创建链接". `None`
 /// (not allowed) clears the description so the shell shows its default "no" badge.

@@ -3,9 +3,16 @@
 mod fence_menu;
 mod item_menu;
 
-use crate::commands::{DesktopCmd, FenceCmd, SettingsCmd};
-
-use super::*;
+use super::App;
+use super::fences::SpmPanel;
+use super::peek::peek_hotkey_label;
+use super::suggestions;
+use crate::commands::{Command, DesktopCmd, FenceCmd, SettingsCmd};
+use crate::persistence::Closing;
+use pecofence_core::FenceId;
+use pecofence_platform::tray::PopupMenu;
+use pecofence_platform::{RECT, window};
+use std::path::PathBuf;
 
 /// The 「新建小组件」 submenu: general widgets first, then the SPM workspace views.
 struct WidgetIds {

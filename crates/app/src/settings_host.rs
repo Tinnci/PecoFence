@@ -15,7 +15,7 @@ mod update;
 use projection::{action_confirmation_text, apply_command, confirmation_label, parse_rgb};
 
 use crate::commands::{Command, CommandQueue};
-use crate::settings_ui::{ContentOptions, SettingsView};
+use crate::settings_view::{ContentOptions, SettingsView};
 use pecofence_core::rules::Target;
 use pecofence_core::settings_protocol::{
     Action, ContainerChange, ContentChange, DocumentStamp, Receipt, Request, RuleChange,

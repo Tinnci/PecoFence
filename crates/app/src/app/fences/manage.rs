@@ -1,6 +1,10 @@
 //! Fence creation, deletion, maximization, docking, monitor swapping, and placement.
 
-use super::*;
+use super::super::App;
+use super::SpmPanel;
+use pecofence_core::geometry::WorkArea;
+use pecofence_core::{ContainerId, ContentId};
+use pecofence_platform::{HWND, RECT, shell};
 
 impl App {
     pub fn toggle_all_fences(&mut self) {

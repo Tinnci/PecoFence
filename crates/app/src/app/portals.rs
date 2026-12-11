@@ -1,6 +1,13 @@
 //! Folder-portal fences: decorations, per-portal folder watchers, creation, refresh, navigation.
 
-use super::*;
+use super::App;
+use crate::commands::WM_APP_FS_CHANGED;
+use pecofence_core::{FenceId, FenceKind};
+use pecofence_platform::watcher::DirWatcher;
+use pecofence_platform::{HWND, window};
+use std::path::PathBuf;
+
+pub(super) const TIMER_PORTALS: usize = 52;
 
 impl App {
     /// Pushes the shown fence's portal decorations (folder glyph, up button, navigate flag) and

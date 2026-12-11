@@ -6,7 +6,7 @@ use pecofence_spm_transport::{self as spm_transport, PipeIpc, PipeState};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::AtomicU64;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -15,6 +15,8 @@ const THEME: ServiceKey<dyn ThemeService> = ServiceKey::new("host", "theme", 1);
 const IPC: ServiceKey<dyn IpcService> = ServiceKey::new("host", "ipc", 1);
 const NAVIGATION: ServiceKey<dyn NavigationService> = ServiceKey::new("host", "navigation", 1);
 const CLIPBOARD: ServiceKey<dyn ClipboardService> = ServiceKey::new("host", "clipboard", 1);
+
+pub(super) const TIMER_PANEL_WAKE: usize = 57;
 
 fn spm_endpoint(
     user_sid: String,
@@ -608,14 +610,14 @@ impl PanelManager {
             .filter_map(|record| record.wake_at)
             .min()
         else {
-            pecofence_platform::window::kill_timer(self.notify_hwnd, super::TIMER_PANEL_WAKE);
+            pecofence_platform::window::kill_timer(self.notify_hwnd, TIMER_PANEL_WAKE);
             return;
         };
         let millis = next
             .saturating_duration_since(Instant::now())
             .as_millis()
             .clamp(10, u32::MAX as u128) as u32;
-        pecofence_platform::window::set_timer(self.notify_hwnd, super::TIMER_PANEL_WAKE, millis);
+        pecofence_platform::window::set_timer(self.notify_hwnd, TIMER_PANEL_WAKE, millis);
     }
 
     fn poll_wakes(&mut self) -> HashMap<InstanceKey, PanelUpdate> {

@@ -63,6 +63,8 @@ use crate::commands::Command;
 use pecofence_core::ContentId;
 #[cfg(debug_assertions)]
 use pecofence_platform::window;
+
+pub(super) const TIMER_TEST: usize = 48;
 use pecofence_platform::{RECT, desktop};
 use pecofence_plugin_api::PanelEvent;
 use std::time::{Duration, Instant};
@@ -194,11 +196,7 @@ impl App {
                     if pecofence_core::brand::var_os("PECOFENCE_UI_TEST_WINDOWS").is_some()
                         && let Ok(ms) = ms.parse::<u32>()
                     {
-                        window::set_timer(
-                            self.control.hwnd(),
-                            super::TIMER_TEST,
-                            ms.clamp(1, 1000),
-                        );
+                        window::set_timer(self.control.hwnd(), TIMER_TEST, ms.clamp(1, 1000));
                     }
                 }
                 #[cfg(debug_assertions)]

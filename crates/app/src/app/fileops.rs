@@ -6,8 +6,13 @@
 //! the control window is poked, and the folder watchers (plus a targeted portal refresh on
 //! completion) bring the items in.
 
-use super::*;
+use super::App;
+use crate::commands::WM_APP_COMMAND;
+use pecofence_core::ItemKey;
 use pecofence_platform::com::OleGuard;
+use pecofence_platform::{HWND, window};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 /// What to do on the UI thread once the operation has finished.
 pub(super) enum FileOpThen {
@@ -167,4 +172,30 @@ impl App {
             }
         }
     }
+}
+
+/// Drops paths that already live in `folder`, are `folder` itself or contain it (a folder can
+/// neither be moved into itself nor into one of its own subfolders). Namespace items (the
+/// Recycle Bin, ...) are not files and are dropped as well.
+pub(crate) fn filter_folder_paths(paths: Vec<PathBuf>, folder: &Path) -> Vec<PathBuf> {
+    let folder_key = ItemKey::from_path(&folder.to_string_lossy());
+    let Some(fk) = folder_key.as_path().map(str::to_string) else {
+        return paths;
+    };
+    paths
+        .into_iter()
+        .filter(|p| !pecofence_platform::shell::is_namespace_path(p))
+        .filter(|p| {
+            let key = ItemKey::from_path(&p.to_string_lossy());
+            let Some(k) = key.as_path() else {
+                return true;
+            };
+            if k == fk || fk.starts_with(&format!("{k}\\")) {
+                return false;
+            }
+            p.parent().is_none_or(|parent| {
+                ItemKey::from_path(&parent.to_string_lossy()).as_path() != Some(fk.as_str())
+            })
+        })
+        .collect()
 }

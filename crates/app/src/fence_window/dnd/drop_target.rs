@@ -1,6 +1,7 @@
 //! OLE `IDropTarget` implementation (`FenceDropHandler`) and drop highlight feedback.
 
 use super::*;
+use crate::app::fileops::filter_folder_paths;
 use crate::commands::FenceCmd;
 
 pub(in crate::fence_window) struct Feedback {

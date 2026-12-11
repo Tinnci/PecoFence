@@ -3,7 +3,10 @@
 //!
 //! SPM owns the data. A hidden monitor instance of the CI provider publishes snapshots to this
 //! module; the fence and the board only present them.
-use super::*;
+use super::App;
+use super::fences::SpmPanel;
+use pecofence_core::ContentId;
+use pecofence_platform::{hotkey, window};
 use pecofence_plugin_spm::{
     board,
     ci_watch::{

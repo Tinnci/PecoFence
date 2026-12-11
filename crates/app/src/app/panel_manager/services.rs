@@ -1,6 +1,14 @@
 //! Host service adapters (`RenderService`, `ThemeService`, `NavigationService`, `ClipboardService`) and `ThemeHost`.
 
-use super::*;
+use super::PanelManager;
+use crate::fence_window::PanelHandle;
+use pecofence_core::PanelSpec;
+use pecofence_plugin_api::*;
+use std::cell::RefCell;
+use std::collections::HashSet;
+use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 
 pub(super) struct HostRender {
     pub(super) pending: Arc<Mutex<HashSet<MountKey>>>,

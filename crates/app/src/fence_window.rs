@@ -15,8 +15,8 @@ use crate::layout::{
 };
 use crate::shadow::{ShadowStyle, ShadowWindow};
 use pecofence_core::{
-    CivilDate, ContainerId, ContentId, DateBucket, IconKey, ItemId, ItemKey, SortMode, Spacing,
-    ViewLayout, date_bucket,
+    CivilDate, ContainerId, ContentId, DateBucket, IconKey, ItemId, SortMode, Spacing, ViewLayout,
+    date_bucket,
 };
 use pecofence_platform::dragdrop::{
     self as dragdrop, DragImage, DragPoint, DropEffect, DropHandler, DropImage,
@@ -72,7 +72,6 @@ mod tooltip;
 mod window_drag;
 
 pub use api::{FenceWindow, FenceWindowSpec};
-pub use dnd::filter_folder_paths;
 pub(crate) use plugin_panel::PanelHandle;
 pub use state::WidgetGrid;
 
