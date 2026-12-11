@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 import tomllib
@@ -47,6 +48,11 @@ WINDOWS_RS_PACKAGES = {
     "windows-window": "0.101.0",
 }
 PRIVATE_BUILD_MARKERS = ("PRIVATE_REPO_TOKEN", "SPM_READ_TOKEN", "github.com/Tinnci/spm")
+SHARED_EXPORTED_CRATES = (
+    "crates/spm-contracts/Cargo.toml",
+    "crates/work-calendar/Cargo.toml",
+)
+SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$")
 
 
 def inside(path: Path, root: Path) -> bool:
@@ -114,12 +120,24 @@ def check(root: Path, metadata: dict | None = None) -> list[str]:
     errors = []
     manifest = tomllib.loads((root / "Cargo.toml").read_text(encoding="utf-8"))
     dependency = manifest["workspace"]["dependencies"].get("spm-contracts")
-    contract_manifest = root / "crates/spm-contracts/Cargo.toml"
-    contract_version = (
-        tomllib.loads(contract_manifest.read_text(encoding="utf-8"))["package"]["version"]
-        if contract_manifest.is_file()
-        else None
-    )
+    contract_version = None
+    for shared_manifest_rel in SHARED_EXPORTED_CRATES:
+        shared_manifest = root / shared_manifest_rel
+        if not shared_manifest.is_file():
+            errors.append(f"missing manifest: {shared_manifest_rel}")
+            continue
+        shared_package = tomllib.loads(shared_manifest.read_text(encoding="utf-8")).get(
+            "package", {}
+        )
+        shared_version = shared_package.get("version")
+        if not isinstance(shared_version, str) or not SEMVER_RE.match(shared_version):
+            errors.append(
+                f"{shared_manifest_rel}: exported shared crate must declare an explicit "
+                'string version = "x.y.z" (never version.workspace = true)'
+            )
+            continue
+        if shared_manifest_rel == "crates/spm-contracts/Cargo.toml":
+            contract_version = shared_version
     if not contract_version or dependency != {
         "version": f"={contract_version}",
         "path": "crates/spm-contracts",

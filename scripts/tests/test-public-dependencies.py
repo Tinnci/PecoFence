@@ -21,7 +21,7 @@ class BoundaryTests(unittest.TestCase):
             "Cargo.toml",
             """
 [workspace]
-members = ["crates/spm-contracts", "crates/app"]
+members = ["crates/spm-contracts", "crates/work-calendar", "crates/app"]
 exclude = ["vendor/windows-reactor"]
 [workspace.dependencies]
 spm-contracts = { version = "=0.1.0", path = "crates/spm-contracts" }
@@ -34,6 +34,14 @@ windows-reactor = { version = "=0.101.0", path = "vendor/windows-reactor" }
 [package]
 name = "spm-contracts"
 version = "0.1.0"
+""",
+        )
+        self.write(
+            "crates/work-calendar/Cargo.toml",
+            """
+[package]
+name = "work-calendar"
+version = "0.1.1"
 """,
         )
         self.write(
@@ -317,6 +325,32 @@ external = { path = "../../../private" }
         metadata["packages"][0]["manifest_path"] = str(self.root.parent / "private/Cargo.toml")
         metadata["packages"][1]["source"] = "git+https://example.com/private"
         self.assertEqual(len(POLICY.check(self.root, metadata)), 2)
+
+    def test_shared_exported_crates_require_explicit_independent_version(self):
+        self.assertEqual(POLICY.check(self.root), [])
+        for rel_path in POLICY.SHARED_EXPORTED_CRATES:
+            manifest = self.root / rel_path
+            original = manifest.read_text(encoding="utf-8")
+            for invalid_version in (
+                "version.workspace = true",
+                "version = { workspace = true }",
+                'version = "not-semver"',
+            ):
+                with self.subTest(manifest=rel_path, invalid_version=invalid_version):
+                    mutated = "\n".join(
+                        invalid_version if line.startswith("version = ") else line
+                        for line in original.splitlines()
+                    )
+                    manifest.write_text(mutated + "\n", encoding="utf-8")
+                    errors = POLICY.check(self.root)
+                    self.assertTrue(
+                        any(
+                            rel_path in error and "explicit string version" in error
+                            for error in errors
+                        ),
+                        f"expected explicit version error for {rel_path}, got {errors}",
+                    )
+            manifest.write_text(original, encoding="utf-8")
 
     def test_resolved_graph_rejects_wrong_windows_rs_revision_and_mixed_identity(self):
         metadata = {

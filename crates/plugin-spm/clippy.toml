@@ -1,0 +1,7 @@
+disallowed-types = [
+    { path = "serde_json::Value", reason = "Use typed spm-contracts wire structs instead of untyped JSON values; see docs/SPM_BOUNDARY.md" },
+]
+
+disallowed-macros = [
+    { path = "serde_json::json", reason = "Use typed spm-contracts wire structs instead of untyped JSON macros; see docs/SPM_BOUNDARY.md" },
+]

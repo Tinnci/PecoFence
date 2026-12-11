@@ -260,6 +260,8 @@ function Get-DesktopVerificationPlan {
   foreach ($item in @(
     @("public-policy-tests", "Public dependency policy tests", "tests/test-public-dependencies.py"),
     @("public-policy", "Public dependency boundary", "checks/check-public-dependencies.py"),
+    @("spm-wire-boundary-tests", "SPM wire boundary tests", "tests/test-spm-wire-boundary.py"),
+    @("spm-wire-boundary", "SPM wire boundary", "checks/check-spm-wire-boundary.py"),
     @("git-cache-tests", "Public Git cache safety tests", "tests/test-public-git-cache.py"),
     @("action-tests", "Action policy tests", "tests/test-actions-policy.py"),
     @("actions", "Action pin policy", "checks/check-actions.py"),
