@@ -2,13 +2,13 @@
 
 import io
 import stat
+import sys
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
 from unittest import mock
 
-import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "packaging"))
 import winappsdk_runtime as runtime
 

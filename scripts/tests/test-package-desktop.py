@@ -3,13 +3,13 @@
 import json
 import stat
 import struct
+import sys
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path, PurePosixPath
 from unittest.mock import patch
 
-import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "packaging"))
 import package_desktop as pkg
 

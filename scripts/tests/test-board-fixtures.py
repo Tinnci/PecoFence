@@ -1,10 +1,10 @@
 """Determinism, checked-in fixture parity, and approved delivery dates."""
 
 import json
-import unittest
-
 import sys
+import unittest
 from pathlib import Path
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "fixtures"))
 import board_demo_fixtures as demo
 

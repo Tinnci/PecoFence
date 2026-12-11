@@ -258,17 +258,17 @@ function Get-DesktopVerificationPlan {
     "scripts/tests/verification-source.py", "--out", $SourcePath
   ) -FailureKind "error" -SourcePath $SourcePath))
   foreach ($item in @(
-    @("public-policy-tests", "Public dependency policy tests", "test-public-dependencies.py"),
-    @("public-policy", "Public dependency boundary", "check-public-dependencies.py"),
-    @("git-cache-tests", "Public Git cache safety tests", "test-public-git-cache.py"),
-    @("action-tests", "Action policy tests", "test-actions-policy.py"),
-    @("actions", "Action pin policy", "check-actions.py"),
-    @("locale-tests", "Native locale scanner tests", "test-locales.py"),
-    @("locales", "Translations", "check-locales.py"),
-    @("readme-tests", "README translation tests", "test-readme-translations.py"),
-    @("readmes", "README translations", "check-readme-translations.py"),
-    @("package-tests", "Desktop packaging tests", "test-package-desktop.py"),
-    @("runtime-tests", "Windows App SDK runtime tests", "test-winappsdk-runtime.py")
+    @("public-policy-tests", "Public dependency policy tests", "tests/test-public-dependencies.py"),
+    @("public-policy", "Public dependency boundary", "checks/check-public-dependencies.py"),
+    @("git-cache-tests", "Public Git cache safety tests", "tests/test-public-git-cache.py"),
+    @("action-tests", "Action policy tests", "tests/test-actions-policy.py"),
+    @("actions", "Action pin policy", "checks/check-actions.py"),
+    @("locale-tests", "Native locale scanner tests", "tests/test-locales.py"),
+    @("locales", "Translations", "checks/check-locales.py"),
+    @("readme-tests", "README translation tests", "tests/test-readme-translations.py"),
+    @("readmes", "README translations", "checks/check-readme-translations.py"),
+    @("package-tests", "Desktop packaging tests", "tests/test-package-desktop.py"),
+    @("runtime-tests", "Windows App SDK runtime tests", "tests/test-winappsdk-runtime.py")
   )) {
     $plan.Add((New-VerificationCheck $item[0] $item[1] $Python @("scripts/$($item[2])") $source $sourceReason))
   }
