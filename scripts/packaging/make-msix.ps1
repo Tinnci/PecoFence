@@ -15,7 +15,8 @@ param(
   [switch]$TestSign
 )
 $ErrorActionPreference = "Stop"
-$root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+. (Join-Path (Split-Path -Parent $PSScriptRoot) "repo-root.ps1")
+$root = Get-PecoFenceRepoRoot $PSScriptRoot
 Set-Location $root
 
 # Validate publishing ownership before locating SDK tools or compiling anything.

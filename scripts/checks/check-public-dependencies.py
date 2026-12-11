@@ -14,7 +14,12 @@ import sys
 import tomllib
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+_SCRIPTS_DIR = Path(__file__).resolve().parents[1]
+if str(_SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_SCRIPTS_DIR))
+from repo_root import find_repo_root  # noqa: E402
+
+ROOT = find_repo_root(__file__)
 REGISTRY = "registry+https://github.com/rust-lang/crates.io-index"
 WINDOWS_RS_URL = "https://github.com/microsoft/windows-rs"
 WINDOWS_RS_REV = "0ac578e045b59c383da5a27d6e28a3332ba9cb5c"

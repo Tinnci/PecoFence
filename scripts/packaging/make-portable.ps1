@@ -8,7 +8,8 @@ param(
   [switch]$RequireCleanSource
 )
 $ErrorActionPreference = "Stop"
-Set-Location (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
+. (Join-Path (Split-Path -Parent $PSScriptRoot) "repo-root.ps1")
+Set-Location (Get-PecoFenceRepoRoot $PSScriptRoot)
 if (-not $SkipBuild) {
   & "$PSScriptRoot/build-desktop.ps1" -TargetDir $TargetDir -Python $Python
 }

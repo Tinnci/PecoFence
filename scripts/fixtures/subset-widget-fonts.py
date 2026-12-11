@@ -25,7 +25,12 @@ import sys
 
 from fontTools import subset
 
-OUT_DIR = pathlib.Path(__file__).resolve().parents[2] / "third_party" / "noto-cjk"
+_SCRIPTS_DIR = pathlib.Path(__file__).resolve().parents[1]
+if str(_SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_SCRIPTS_DIR))
+from repo_root import find_repo_root  # noqa: E402
+
+OUT_DIR = find_repo_root(__file__) / "third_party" / "noto-cjk"
 OUTPUT_NAMES = {
     "NotoSansSC-Regular": "PecoNotoSansSC-Regular.otf",
     "NotoSerifSC-SemiBold": "PecoNotoSerifSC-SemiBold.otf",

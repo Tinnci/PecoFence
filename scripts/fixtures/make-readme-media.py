@@ -7,11 +7,17 @@ One hero image is rendered per README language (see HERO_TEXT).
 
 import argparse
 import subprocess
+import sys
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-ROOT = Path(__file__).resolve().parents[2]
+_SCRIPTS_DIR = Path(__file__).resolve().parents[1]
+if str(_SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_SCRIPTS_DIR))
+from repo_root import find_repo_root  # noqa: E402
+
+ROOT = find_repo_root(__file__)
 PROMO = ROOT / "extras/pecofence-promo"
 OUTPUT = ROOT / "docs/assets"
 FONTS = Path("C:/Windows/Fonts")

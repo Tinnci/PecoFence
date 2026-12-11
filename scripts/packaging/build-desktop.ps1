@@ -2,7 +2,8 @@
 [CmdletBinding()]
 param([string]$TargetDir = "target/package", [string]$Python = "python")
 $ErrorActionPreference = "Stop"
-Set-Location (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
+. (Join-Path (Split-Path -Parent $PSScriptRoot) "repo-root.ps1")
+Set-Location (Get-PecoFenceRepoRoot $PSScriptRoot)
 $captured = Join-Path $TargetDir "build-inputs.json"
 & $Python scripts/packaging/package_desktop.py capture --out $captured
 if ($LASTEXITCODE -ne 0) { throw "Cannot capture build inputs." }

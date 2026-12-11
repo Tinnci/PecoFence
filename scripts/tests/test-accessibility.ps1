@@ -1,9 +1,11 @@
 param(
   [string]$Binary = (Join-Path $PSScriptRoot '..\..\target\x86_64-pc-windows-msvc\debug\pecofence.exe'),
   [string]$ReportDirectory = (Join-Path $PSScriptRoot '..\..\.cache\accessibility-audit'),
-  [string]$RepositoryRoot = (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
+  [string]$RepositoryRoot = ""
 )
 $ErrorActionPreference = 'Stop'
+. (Join-Path (Split-Path -Parent $PSScriptRoot) "repo-root.ps1")
+if (-not $RepositoryRoot) { $RepositoryRoot = Get-PecoFenceRepoRoot $PSScriptRoot }
 $instance = 'accessibility-' + [guid]::NewGuid().ToString('N').Substring(0, 12)
 $stage = Join-Path $env:TEMP $instance
 $previous = @{}

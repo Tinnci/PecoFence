@@ -7,11 +7,15 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "packaging"))
-import package_desktop as package
+_SCRIPTS_DIR = Path(__file__).resolve().parents[1]
+if str(_SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_SCRIPTS_DIR))
+sys.path.insert(0, str(_SCRIPTS_DIR / "packaging"))
+import package_desktop as package  # noqa: E402
+from repo_root import find_repo_root  # noqa: E402
 
 SCRIPT = Path(__file__).resolve().parents[1] / "packaging" / "package_desktop.py"
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = find_repo_root(__file__)
 
 
 class GuidanceTests(unittest.TestCase):

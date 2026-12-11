@@ -10,9 +10,15 @@ from __future__ import annotations
 
 import copy
 import json
+import sys
 from pathlib import Path
 
-OUT = Path(__file__).resolve().parents[2] / "crates/spm-contracts/fixtures/board"
+_SCRIPTS_DIR = Path(__file__).resolve().parents[1]
+if str(_SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_SCRIPTS_DIR))
+from repo_root import find_repo_root  # noqa: E402
+
+OUT = find_repo_root(__file__) / "crates/spm-contracts/fixtures/board"
 
 SESSION = "22222222-2222-4222-8222-222222222222"
 LANE = {"project": "orion", "model": "orion-ir"}

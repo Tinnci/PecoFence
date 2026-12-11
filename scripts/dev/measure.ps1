@@ -14,7 +14,8 @@ param(
     [switch]$Launch
 )
 $ErrorActionPreference = "Stop"
-$root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+. (Join-Path (Split-Path -Parent $PSScriptRoot) "repo-root.ps1")
+$root = Get-PecoFenceRepoRoot $PSScriptRoot
 
 Add-Type -Namespace OF -Name Native -MemberDefinition @'
 [DllImport("user32.dll")] public static extern uint GetGuiResources(IntPtr hProcess, uint uiFlags);

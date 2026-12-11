@@ -9,9 +9,15 @@ can compare bytes. Run from the repository root: python3 scripts/fixtures/genera
 """
 
 import json
+import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2] / "crates" / "spm-contracts" / "fixtures"
+_SCRIPTS_DIR = Path(__file__).resolve().parents[1]
+if str(_SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_SCRIPTS_DIR))
+from repo_root import find_repo_root  # noqa: E402
+
+ROOT = find_repo_root(__file__) / "crates" / "spm-contracts" / "fixtures"
 OBSERVED = "2026-10-27T06:21:00Z"
 TR5 = "2026-11-06T00:00:00Z"
 PROJECT = "orion-ir"

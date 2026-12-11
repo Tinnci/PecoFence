@@ -14,7 +14,8 @@ param(
   [Parameter(ValueFromRemainingArguments=$true)][string[]]$RemainingArguments
 )
 $ErrorActionPreference = "Stop"
-$root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+. (Join-Path (Split-Path -Parent $PSScriptRoot) "repo-root.ps1")
+$root = Get-PecoFenceRepoRoot $PSScriptRoot
 Set-Location $root
 . (Join-Path $PSScriptRoot "..\tests\verification-runner.ps1")
 $effectiveMode = if ($SourceOnly) { "SourceOnly" } else { $Mode }

@@ -9,13 +9,19 @@ import json
 import os
 import re
 import stat
+import sys
 import tempfile
 import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path, PurePosixPath
 
-ROOT = Path(__file__).resolve().parents[2]
+_SCRIPTS_DIR = Path(__file__).resolve().parents[1]
+if str(_SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_SCRIPTS_DIR))
+from repo_root import find_repo_root  # noqa: E402
+
+ROOT = find_repo_root(__file__)
 THIRD_PARTY = ROOT / "third_party" / "winappsdk"
 RUNTIME_MANIFEST = THIRD_PARTY / "runtime-manifest.json"
 RUNTIME_LIST = THIRD_PARTY / "runtime.txt"

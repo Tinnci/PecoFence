@@ -2,7 +2,8 @@
 [CmdletBinding()]
 param([string]$Python = "python")
 $ErrorActionPreference = "Stop"
-Set-Location (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
+. (Join-Path (Split-Path -Parent $PSScriptRoot) "repo-root.ps1")
+Set-Location (Get-PecoFenceRepoRoot $PSScriptRoot)
 . (Join-Path $PSScriptRoot "verification-runner.ps1")
 $shell = (Get-Process -Id $PID).Path
 $temporary = Join-Path (Get-Location) "target/verification-tests-$([guid]::NewGuid().ToString('N'))"
