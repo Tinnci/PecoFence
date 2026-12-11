@@ -1,6 +1,8 @@
 [package]
 name = "work-calendar"
-version.workspace = true
+# Shared public crate versioned independently from the PecoFence desktop app
+# (`workspace.package.version`), matching `crates/spm-contracts/Cargo.toml` (`0.2.0`).
+version = "0.1.1"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true

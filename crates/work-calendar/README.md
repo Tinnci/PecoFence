@@ -3,6 +3,11 @@
 Consumers: PecoFence widgets, SPM/Maon and visualizer-cli exports. This crate owns data and
 workday exceptions; each application keeps its own rendering and planning rules.
 
+Versioning: `work-calendar` (`0.1.1`) is a shared public crate versioned independently from
+the PecoFence desktop app (`workspace.package.version`), matching `crates/spm-contracts`
+(`0.2.0`). Keep an explicit `version` in `Cargo.toml` rather than `version.workspace = true`
+so cross-repo semver constraints do not inherit desktop app version changes.
+
 - China: https://github.com/NateScarlet/holiday-cn (MIT), annual State Council notices,
   including make-up working dates. Raw notices retain their official `papers` links.
 - India, Bangladesh, Brazil: https://github.com/vacanza/holidays (MIT), versioned public

@@ -27,6 +27,12 @@ workspace crate `crates/spm-contracts`, version
 `e0dd3e058d40ef1c4623c12dba2f0715d2011a1b`. This is a contracts extraction,
 not a publication or migration of the SPM backend.
 
+Both cross-repo shared public crates in this workspace — `crates/spm-contracts`
+(**0.2.0**) and `crates/work-calendar` (**0.1.1**) — declare explicit crate
+versions independent of the PecoFence desktop app's `workspace.package.version`
+so downstream repositories can rely on semver without inheriting desktop app
+version changes.
+
 `Tinnci/spm` remains private. No private token or SPM checkout is required to
 compile PecoFence or use ordinary desktop fences. The public Windows build needs
 unauthenticated access to GitHub for that pinned SDK revision, crates.io, and the
