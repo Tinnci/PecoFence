@@ -22,7 +22,6 @@ const TIMER_ANCHOR_CHECK: usize = 10;
 const TIMER_RETRY: usize = 11;
 const TIMER_QUICKHIDE: usize = 13;
 const QUICKHIDE_DELAY_MS: u32 = 300;
-pub const TIMER_TEST: usize = 20;
 
 const RETRY_DELAYS_MS: [u32; 6] = [50, 150, 350, 750, 1500, 1200];
 /// Retries of a failed "hide desktop icons" request (logon: Explorer's desktop not ready yet),
@@ -72,7 +71,6 @@ pub enum ShowDesktopBehavior {
 }
 
 pub type AnchorCell = Rc<RefCell<Option<DesktopAnchor>>>;
-pub type TestHook = Box<dyn FnMut(&mut DesktopAnchor) -> Option<u32>>;
 
 /// Double-click-on-empty-desktop quick hide (plan §5.4).
 #[derive(Default)]
@@ -152,11 +150,6 @@ pub struct DesktopAnchor {
     quick: QuickHide,
     icons: DesktopIcons,
     pub quick_hide_enabled: bool,
-    /// Optional test script driven by TIMER_TEST on the sentinel window.
-    pub test_hook: Option<TestHook>,
-    /// Set by the test hook / owner to request process exit.
-    #[allow(dead_code)]
-    pub quit_requested: bool,
     /// Called with the screen rectangle when the user draws a marquee on the empty desktop.
     pub on_marquee: Option<Box<dyn Fn(RECT)>>,
     /// Fence windows (as raw handles) that stay visible during quick hide.
@@ -279,8 +272,6 @@ impl DesktopAnchor {
             quick: QuickHide::default(),
             icons: DesktopIcons::new(),
             quick_hide_enabled,
-            test_hook: None,
-            quit_requested: false,
             on_marquee: None,
             quick_hide_excluded: std::collections::HashSet::new(),
             peeking: false,
@@ -316,16 +307,6 @@ impl DesktopAnchor {
         let entry = self.fences.remove(pos);
         self.fences.push(entry);
         self.reanchor("raise fence");
-    }
-
-    #[allow(dead_code)]
-    pub fn sentinel_window(&self) -> &Window {
-        &self.sentinel
-    }
-
-    #[allow(dead_code)]
-    pub fn host(&self) -> Option<IconHost> {
-        self.host
     }
 
     pub(super) fn all_windows(&self) -> Vec<HWND> {
@@ -377,24 +358,8 @@ impl DesktopAnchor {
                     }
                 }
             }
-            TIMER_TEST => {
-                self.sentinel.kill_timer(TIMER_TEST);
-                if let Some(mut hook) = self.test_hook.take() {
-                    let next = hook(self);
-                    self.test_hook = Some(hook);
-                    if let Some(ms) = next {
-                        self.sentinel.set_timer(TIMER_TEST, ms);
-                    }
-                }
-            }
             _ => {}
         }
-    }
-
-    /// Starts the test script after `delay_ms`.
-    #[allow(dead_code)]
-    pub fn start_test(&self, delay_ms: u32) {
-        self.sentinel.set_timer(TIMER_TEST, delay_ms);
     }
 
     pub fn zorder_report(&self, all_visible: bool) -> String {

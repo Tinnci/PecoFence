@@ -12,6 +12,7 @@ path = "src/main.rs"
 [features]
 default = []
 demo-data = ["pecofence-plugin-spm/demo-data"]
+test-script = []
 
 [dependencies]
 chrono.workspace = true

@@ -59,6 +59,7 @@ fn parse_args() -> app::Args {
         open_settings: has("--open-settings"),
         shell_action,
         portal: value("--portal"),
+        #[cfg(feature = "test-script")]
         test_script: value("--test-script"),
     }
 }

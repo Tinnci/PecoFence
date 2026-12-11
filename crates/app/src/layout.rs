@@ -73,9 +73,6 @@ struct Band {
 pub struct Grid {
     pub metrics: GridMetrics,
     pub columns: usize,
-    /// Rows over all groups.
-    #[allow(dead_code)]
-    pub rows: usize,
     pub content_height: f32,
     bands: Bands,
 }

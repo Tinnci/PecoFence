@@ -10,18 +10,6 @@ use pecofence_core::{ContainerId, ContentId, Settings, Spacing, TitleSize};
 use std::path::PathBuf;
 use uuid::Uuid;
 
-pub const TINT_PALETTE: &[(&str, [u8; 3])] = &[
-    ("红", [0xE7, 0x48, 0x56]),
-    ("橙", [0xF7, 0x63, 0x0C]),
-    ("黄", [0xFF, 0xB9, 0x00]),
-    ("绿", [0x10, 0x89, 0x3E]),
-    ("青", [0x00, 0xB7, 0xC3]),
-    ("蓝", [0x00, 0x78, 0xD4]),
-    ("紫", [0x87, 0x64, 0xB8]),
-    ("粉", [0xE3, 0x00, 0x8C]),
-    ("灰", [0x7A, 0x75, 0x74]),
-];
-
 #[derive(Clone, Debug)]
 pub struct SettingsView {
     /// Registration result for the CI/CD hotkey, in words (never colour alone).

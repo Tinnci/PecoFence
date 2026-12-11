@@ -285,11 +285,6 @@ impl IconCache {
         self.pending.retain(|(k, _), _| !hit(k));
         self.retry.retain(|(_, (k, _))| !hit(k));
     }
-
-    #[allow(dead_code)]
-    pub fn len(&self) -> usize {
-        self.map.len()
-    }
 }
 
 /// Decides how an item's icon is cached: per-extension for ordinary documents, per-file for

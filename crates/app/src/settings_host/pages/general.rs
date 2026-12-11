@@ -1,6 +1,5 @@
 use super::super::*;
 use super::primitives::*;
-use crate::settings_view::TINT_PALETTE;
 use pecofence_core::settings_protocol::SettingChange;
 use windows_reactor::{ComboBox, StackPanel, View, ViewContext};
 

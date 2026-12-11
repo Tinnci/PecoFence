@@ -1,6 +1,5 @@
 use super::super::*;
 use super::primitives::*;
-use crate::settings_view::TINT_PALETTE;
 use pecofence_core::settings_protocol::{ContainerChange, ContentChange, TitleColor};
 use pecofence_core::{Spacing, TitleSize};
 use windows_reactor::{Button, ComboBox, NumberBox, StackPanel, TextBox, View, ViewContext};

@@ -93,6 +93,7 @@ impl FileScene {
             .map(|index| &self.semantics[index])
     }
 
+    #[cfg(any(test, feature = "test-script"))]
     pub fn semantics(&self) -> &[SemanticNode<ItemId>] {
         &self.semantics
     }

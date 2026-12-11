@@ -86,7 +86,7 @@ fn line_height_follows_the_icon_title_font_on_the_grid() {
 fn columns_and_hit_test() {
     let g = Grid::new(GridMetrics::for_icon_size(48, 2), 320.0, 7);
     assert_eq!(g.columns, 4);
-    assert_eq!(g.rows, 2);
+    assert_eq!(g.bands.total_rows(), 2);
     let c = g.cell(4);
     assert_eq!(g.hit_test(c.x + 1.0, c.y + 1.0, 7), Some(4));
     assert_eq!(g.hit_test(1.0, 1.0, 7), None);
@@ -396,7 +396,7 @@ fn plain_grid_is_one_headerless_group() {
     );
     for g in [&plain, &one, &broken] {
         assert_eq!(g.columns, 4);
-        assert_eq!(g.rows, 2);
+        assert_eq!(g.bands.total_rows(), 2);
         assert_eq!(g.content_height, m.pad_y * 2.0 + 2.0 * m.cell_h);
         for i in 0..7 {
             assert_eq!(g.cell(i), plain.cell(i));

@@ -270,7 +270,7 @@ impl AppState {
         geometry::denormalize(&fence.geometry, &work)
     }
 
-    #[allow(dead_code)]
+    #[cfg(test)]
     pub fn toggle_rolled(&mut self, id: ContainerId) -> Option<bool> {
         let rolled = {
             let f = self.container_mut(id)?;

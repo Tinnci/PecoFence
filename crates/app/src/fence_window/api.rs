@@ -3,6 +3,7 @@
 use super::*;
 
 mod chrome;
+#[cfg(feature = "test-script")]
 mod debug;
 mod views;
 
@@ -21,7 +22,6 @@ pub struct FenceWindowSpec<'a> {
 }
 
 pub struct FenceWindow {
-    #[allow(dead_code)]
     pub id: ContainerId,
     pub(in crate::fence_window) window: Window,
     pub(in crate::fence_window) view: Rc<RefCell<Option<FenceViewState>>>,

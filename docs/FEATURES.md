@@ -132,7 +132,7 @@ Settings 已由 Reactor 承载原生 WinUI 3 控件，实现五个任务页和�
 | 恢复显示桌面图标 | 设置 → 关于 → 恢复显示桌面图标；托盘菜单 → 修复桌面图标 | 应急 |
 | 配置位置 | `%APPDATA%\PecoFence\workspace.v2.json`；`--portable` 时放 exe 旁的 `config` 目录 | 只接受 schema 2，不迁移旧文件；载入错误时打开恢复界面，不自动覆盖 |
 | 日志 | `%LOCALAPPDATA%\PecoFence\pecofence.log` | `RUST_LOG` 控制级别；panic 与未处理异常（异常码、`module+rva` 调用栈）也写在这里，崩溃同时留下 `crash-<实例>-<ticks>.dmp` |
-| 命令行 | `--portable` `--no-hide-icons` `--light` `--dark` `--open-settings` `--portal <文件夹>` `--wallpaper <图片>` `--exit-after <ms>` `--dump-stats` `--test-script <文件>` | `PECOFENCE_INSTANCE=<名字>` 可再开一个独立实例；`--test-script` 用脚本驱动测试实例（sleep / dump / quick-hide / quick-show / peek / roll / unroll / detach / merge / delete / new-fence / drop-desktop / move / transfer / create-file / delete-file / crash / exit），`dump` 把每个栅栏窗口的不透明度、淡入淡出阶段、阴影 alpha、可见性写入日志 |
+| 命令行 | `--portable` `--no-hide-icons` `--light` `--dark` `--open-settings` `--portal <文件夹>` `--wallpaper <图片>` `--exit-after <ms>` `--dump-stats` `--test-script <文件>` | `PECOFENCE_INSTANCE=<名字>` 可再开一个独立实例；`--test-script`（需 `--features test-script` 编译）用脚本驱动测试实例（sleep / dump / quick-hide / quick-show / peek / roll / unroll / detach / merge / delete / new-fence / drop-desktop / move / transfer / create-file / delete-file / crash / exit），`dump` 把每个栅栏窗口的不透明度、淡入淡出阶段、阴影 alpha、可见性写入日志 |
 
 ## 8. 明确不做
 

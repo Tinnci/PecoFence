@@ -287,6 +287,7 @@ impl ShadowWindow {
     /// Changing it re-presents the resident bitmap with the new blend alpha — no allocation,
     /// copy or re-render — so a whole-window fade can carry the shadow along frame by frame.
     /// Current constant alpha (see `set_alpha`).
+    #[cfg(feature = "test-script")]
     pub fn alpha(&self) -> u8 {
         self.alpha
     }
@@ -434,12 +435,6 @@ impl ShadowWindow {
     pub fn hide(&self) {
         self.window.hide();
     }
-}
-
-/// Class check used by hit-testing code.
-#[allow(dead_code)]
-pub fn is_shadow_class(hwnd: HWND) -> bool {
-    pecofence_platform::desktop::class_name(hwnd) == SHADOW_CLASS
 }
 
 #[cfg(test)]

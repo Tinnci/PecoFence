@@ -415,17 +415,6 @@ impl PanelManager {
             .event(PanelEvent::TextSubmitted { action, text })
     }
 
-    #[allow(dead_code)]
-    pub fn set_presentation(&mut self, id: u128, presentation: Presentation) -> Result<()> {
-        let record = self
-            .instances
-            .get(&id)
-            .ok_or_else(|| Error::Invalid("unknown panel instance".into()))?;
-        record.handle.set_presentation(presentation);
-        Ok(())
-    }
-
-    #[allow(dead_code)]
     pub fn set_exposure(&mut self, id: u128, exposure: Exposure) -> Result<()> {
         let record = self
             .instances
@@ -467,7 +456,6 @@ impl PanelManager {
         Ok(true)
     }
 
-    #[allow(dead_code)]
     pub fn attach_mount(
         &mut self,
         id: u128,
@@ -510,7 +498,6 @@ impl PanelManager {
         Ok(key)
     }
 
-    #[allow(dead_code)]
     pub fn detach_mount(&mut self, id: u128) -> Result<bool> {
         let record = self.instances.get_mut(&id).ok_or(Error::Closed)?;
         let Some(key) = record.mount_key.take() else {
@@ -531,7 +518,6 @@ impl PanelManager {
         Ok(true)
     }
 
-    #[allow(dead_code)]
     pub fn reconcile_fences(&mut self, desired: &[PanelSpec]) -> Vec<(u128, Result<PanelHandle>)> {
         let wanted: HashSet<_> = desired
             .iter()

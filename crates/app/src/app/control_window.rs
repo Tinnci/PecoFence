@@ -4,6 +4,7 @@ use super::ci_entry;
 use super::peek::HOTKEY_PEEK;
 use super::portals::TIMER_PORTALS;
 use super::save_loop::{TIMER_EXIT_WATCHDOG, TIMER_PERSISTENCE};
+#[cfg(feature = "test-script")]
 use super::testscript::TIMER_TEST;
 use super::wallpaper_refresh::{FIRST_CHECK_MS, RefreshSchedule};
 use super::{
@@ -427,6 +428,7 @@ pub(super) fn build_control_handler(
                                 }
                             }
                         }
+                        #[cfg(feature = "test-script")]
                         TIMER_TEST => {
                             if let Ok(mut guard) = cell.try_borrow_mut()
                                 && let Some(app) = guard.as_mut()

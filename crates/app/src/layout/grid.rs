@@ -131,6 +131,7 @@ impl Bands {
         }
     }
 
+    #[cfg(test)]
     pub(super) fn total_rows(&self) -> usize {
         self.groups.iter().map(|g| g.rows).sum()
     }
@@ -316,7 +317,6 @@ impl Grid {
         Self {
             metrics,
             columns,
-            rows: bands.total_rows(),
             content_height: bands.content_height,
             bands,
         }

@@ -149,6 +149,7 @@ impl PluginPanelContent {
         })
     }
 
+    #[cfg(feature = "test-script")]
     pub fn semantic_count(&self) -> usize {
         self.committed
             .as_ref()
@@ -159,7 +160,6 @@ impl PluginPanelContent {
         self.handle.key()
     }
 
-    #[allow(dead_code)]
     pub fn set_presentation(&self, presentation: Presentation) {
         self.handle.set_presentation(presentation);
     }

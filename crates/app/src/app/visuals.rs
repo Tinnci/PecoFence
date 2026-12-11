@@ -455,6 +455,7 @@ impl App {
                     open_settings: false,
                     shell_action: None,
                     portal: None,
+                    #[cfg(feature = "test-script")]
                     test_script: None,
                 },
             )
