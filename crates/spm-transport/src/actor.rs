@@ -8,7 +8,9 @@ mod tests;
 use io::jitter;
 #[cfg(windows)]
 pub use io::probe;
-use io::{read_envelope, reap_reader, spawn_reader, write_envelope};
+#[cfg(test)]
+use io::read_envelope;
+use io::{reap_reader, spawn_reader, write_envelope};
 #[cfg(test)]
 use pecofence_plugin_api::ScopeId;
 use pecofence_plugin_api::{Error, Token};
