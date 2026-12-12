@@ -204,7 +204,6 @@ impl App {
     pub(super) fn handle_settings(&mut self, cmd: SettingsCmd) {
         match cmd {
             SettingsCmd::OpenSettings => self.open_settings(),
-            SettingsCmd::OpenOptionsForFence(fence) => self.open_fence_options(fence),
             SettingsCmd::SettingsClosed { source } => {
                 if self.settings.as_ref().is_some_and(|h| h.source() == source) {
                     self.settings = None;

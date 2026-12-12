@@ -4,78 +4,7 @@ use super::layout::{Mode, Target};
 use super::model::{self, DisplayColumn, Signal};
 use super::text::{Heuristic, Lang};
 use super::*;
-use std::cell::{Cell, RefCell};
-
-#[derive(Default)]
-struct Calls {
-    subscriptions: Cell<usize>,
-    requests: Cell<usize>,
-    copied: RefCell<Vec<String>>,
-    opened: Cell<u64>,
-}
-
-struct Mock(Rc<Calls>, Option<ThemeSnapshot>);
-
-impl ScopeLease for Mock {
-    fn id(&self) -> ScopeId {
-        ScopeId(1)
-    }
-    fn generation(&self) -> u64 {
-        1
-    }
-    fn is_open(&self) -> bool {
-        true
-    }
-}
-impl IpcService for Mock {
-    fn subscribe(&self, _: &ScopeHandle, _: Query) -> Result<Token> {
-        self.0.subscriptions.set(self.0.subscriptions.get() + 1);
-        Ok(Token(1))
-    }
-    fn send(&self, _: &ScopeHandle, _: Arc<[u8]>) -> Result<Token> {
-        self.0.requests.set(self.0.requests.get() + 1);
-        Ok(Token(2))
-    }
-    fn cancel(&self, _: Token) -> Result<()> {
-        Ok(())
-    }
-}
-impl ClipboardService for Mock {
-    fn write_text(&self, _: &ScopeHandle, text: String) -> Result<Token> {
-        self.0.copied.borrow_mut().push(text);
-        Ok(Token(99))
-    }
-}
-impl NavigationService for Mock {
-    fn open(&self, _: &ScopeHandle, _: ExternalTarget) -> Result<Token> {
-        self.0.opened.set(self.0.opened.get() + 1);
-        Ok(Token(99))
-    }
-}
-impl RenderService for Mock {
-    fn measure(&self, _: &TextSpec, _: f32) -> Result<TextMetrics> {
-        Err(Error::Revoked)
-    }
-    fn invalidate(&self, _: MountKey, _: Option<RectDip>) -> Result<()> {
-        Ok(())
-    }
-}
-impl ThemeService for Mock {
-    fn snapshot(&self) -> Result<Arc<ThemeSnapshot>> {
-        self.1.clone().map(Arc::new).ok_or(Error::Revoked)
-    }
-}
-
-fn capability<S: ?Sized + 'static>(
-    service: Box<S>,
-    scope: &ScopeHandle,
-    keep: &mut Vec<Rc<dyn std::any::Any>>,
-) -> Capability<S> {
-    let cell = Rc::new(ServiceCell::new(1, service));
-    let capability = Capability::new(&cell, scope.clone());
-    keep.push(cell);
-    capability
-}
+use crate::test_support::{Calls, mock_context};
 
 const KEY: InstanceKey = InstanceKey {
     id: 7,
@@ -123,19 +52,8 @@ fn high_contrast() -> ThemeSnapshot {
 }
 
 fn harness_with(theme: Option<ThemeSnapshot>) -> Harness {
-    let calls = Rc::new(Calls::default());
-    let lease: Rc<dyn ScopeLease> = Rc::new(Mock(calls.clone(), None));
-    let scope = ScopeHandle::from_lease(&lease);
-    let mut keep: Vec<Rc<dyn std::any::Any>> = vec![Rc::new(lease)];
-    let m = || Box::new(Mock(calls.clone(), theme.clone()));
-    let ctx = PluginContext {
-        scope: scope.clone(),
-        render: capability::<dyn RenderService>(m(), &scope, &mut keep),
-        theme: capability::<dyn ThemeService>(m(), &scope, &mut keep),
-        ipc: capability::<dyn IpcService>(m(), &scope, &mut keep),
-        clipboard: Some(capability::<dyn ClipboardService>(m(), &scope, &mut keep)),
-        navigation: Some(capability::<dyn NavigationService>(m(), &scope, &mut keep)),
-    };
+    let (ctx, calls, keep) = mock_context(theme, true);
+    let scope = ctx.scope.clone();
     let (_, config) = demo_config();
     let now = Instant::now();
     let mut panel = BoardPanel::new(ctx, KEY, config, now).unwrap();
@@ -1520,7 +1438,7 @@ fn fresh_panels_wait_for_explicit_project_and_preserve_timeline_target() {
                 .any(|n| n.name.contains("Invalid project"))
         );
         assert_eq!(h.calls.subscriptions.get(), 0);
-        assert_eq!(h.calls.requests.get(), 0);
+        assert_eq!(h.calls.send_count.get(), 0);
         panel
             .event(PanelEvent::Context {
                 topic: "board.timeline".into(),

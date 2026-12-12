@@ -26,6 +26,8 @@ pub mod navigation;
 mod panel_support;
 pub mod planning;
 mod project_setup;
+#[cfg(test)]
+pub(crate) mod test_support;
 
 pub(crate) fn validate_demo(enabled: bool) -> pecofence_plugin_api::Result<()> {
     if enabled && !cfg!(any(test, feature = "demo-data")) {

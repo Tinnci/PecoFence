@@ -36,11 +36,6 @@ pub enum Language {
 }
 
 impl Language {
-    /// Existing configurations were Chinese-only; preserve their UI until changed.
-    pub fn legacy_default() -> Self {
-        Self::SimplifiedChinese
-    }
-
     pub fn from_locale(locale: &str) -> Self {
         let locale = locale.to_ascii_lowercase().replace('_', "-");
         match locale.split('-').next().unwrap_or("") {

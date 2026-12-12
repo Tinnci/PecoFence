@@ -1,96 +1,9 @@
 use super::*;
 use crate::board::text::Heuristic;
-use std::cell::{Cell, RefCell};
-#[derive(Default)]
-struct Calls {
-    copied: RefCell<Vec<String>>,
-    opened: Cell<u64>,
-}
-
-struct Mock(Rc<Calls>, Option<ThemeSnapshot>);
-
-impl ScopeLease for Mock {
-    fn id(&self) -> ScopeId {
-        ScopeId(1)
-    }
-    fn generation(&self) -> u64 {
-        1
-    }
-    fn is_open(&self) -> bool {
-        true
-    }
-}
-impl IpcService for Mock {
-    fn subscribe(&self, _: &ScopeHandle, _: Query) -> Result<Token> {
-        Ok(Token(1))
-    }
-    fn send(&self, _: &ScopeHandle, _: Arc<[u8]>) -> Result<Token> {
-        Ok(Token(2))
-    }
-    fn cancel(&self, _: Token) -> Result<()> {
-        Ok(())
-    }
-}
-impl ClipboardService for Mock {
-    fn write_text(&self, _: &ScopeHandle, text: String) -> Result<Token> {
-        self.0.copied.borrow_mut().push(text);
-        Ok(Token(99))
-    }
-}
-impl NavigationService for Mock {
-    fn open(&self, _: &ScopeHandle, _: ExternalTarget) -> Result<Token> {
-        self.0.opened.set(self.0.opened.get() + 1);
-        Ok(Token(99))
-    }
-}
-impl RenderService for Mock {
-    fn measure(&self, _: &TextSpec, _: f32) -> Result<TextMetrics> {
-        Err(Error::Revoked)
-    }
-    fn invalidate(&self, _: MountKey, _: Option<RectDip>) -> Result<()> {
-        Ok(())
-    }
-}
-impl ThemeService for Mock {
-    fn snapshot(&self) -> Result<Arc<ThemeSnapshot>> {
-        self.1.clone().map(Arc::new).ok_or(Error::Revoked)
-    }
-}
-
-fn capability<S: ?Sized + 'static>(
-    service: Box<S>,
-    scope: &ScopeHandle,
-    keep: &mut Vec<Rc<dyn std::any::Any>>,
-) -> Capability<S> {
-    let cell = Rc::new(ServiceCell::new(1, service));
-    let capability = Capability::new(&cell, scope.clone());
-    keep.push(cell);
-    capability
-}
+use crate::test_support::{mock_context, paper_theme};
 
 fn harness(paper: PaperStyle, hc: bool) -> (Panel, Vec<Rc<dyn std::any::Any>>) {
-    let mut theme = ThemeSnapshot::dark();
-    theme.paper.style = paper;
-    theme.high_contrast = hc;
-    if hc {
-        theme.surface_panel = [0.0, 0.0, 0.0, 1.0];
-        theme.text_primary = [1.0; 4];
-        theme.text_secondary = [1.0; 4];
-        theme.accent = [1.0, 1.0, 0.0, 1.0];
-    }
-    let calls = Rc::new(Calls::default());
-    let lease: Rc<dyn ScopeLease> = Rc::new(Mock(calls.clone(), None));
-    let scope = ScopeHandle::from_lease(&lease);
-    let mut keep: Vec<Rc<dyn std::any::Any>> = vec![Rc::new(lease)];
-    let m = || Box::new(Mock(calls.clone(), Some(theme.clone())));
-    let ctx = PluginContext {
-        scope: scope.clone(),
-        render: capability::<dyn RenderService>(m(), &scope, &mut keep),
-        theme: capability::<dyn ThemeService>(m(), &scope, &mut keep),
-        ipc: capability::<dyn IpcService>(m(), &scope, &mut keep),
-        clipboard: None,
-        navigation: Some(capability::<dyn NavigationService>(m(), &scope, &mut keep)),
-    };
+    let (ctx, _calls, keep) = mock_context(Some(paper_theme(paper, hc)), false);
     let key = InstanceKey {
         id: 7,
         activation: 1,

@@ -6,19 +6,6 @@ use windows_core::{Error, PCWSTR, PWSTR, Result};
 
 const SYNCHRONIZE: u32 = 0x0010_0000;
 
-/// Blocks until the process with `pid` exits. Returns immediately if it cannot be opened.
-pub fn wait_for_process_exit(pid: u32) {
-    // SAFETY: plain FFI calls; the handle is closed afterwards.
-    unsafe {
-        let h = OpenProcess(SYNCHRONIZE, false, pid);
-        if h.0.is_null() {
-            return;
-        }
-        let _ = WaitForSingleObject(h, INFINITE);
-        let _ = CloseHandle(h);
-    }
-}
-
 /// Blocks until `pid` exits and returns its exit code. `None` when the process could not be
 /// opened (already gone, or no access), so the caller cannot tell how it ended.
 pub fn wait_for_exit_code(pid: u32) -> Option<u32> {

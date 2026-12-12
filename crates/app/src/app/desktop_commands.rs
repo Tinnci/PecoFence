@@ -22,7 +22,6 @@ impl App {
                 }
             }
             DesktopCmd::DeviceLost => self.recover_device(),
-            DesktopCmd::ToggleAllFences => self.toggle_all_fences(),
             DesktopCmd::TogglePeek => self.toggle_peek(),
             DesktopCmd::EndPeek => self.end_peek(),
             DesktopCmd::ApplyRulesNow => {

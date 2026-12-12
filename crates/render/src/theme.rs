@@ -153,13 +153,6 @@ impl Theme {
         }
     }
 
-    pub const fn mica_tint(&self) -> crate::backdrop::MicaTint {
-        match self.mode {
-            ThemeMode::Dark => crate::backdrop::MicaTint::MICA_DARK,
-            ThemeMode::Light => crate::backdrop::MicaTint::MICA_LIGHT,
-        }
-    }
-
     pub const fn acrylic_tint(&self) -> crate::backdrop::MicaTint {
         // The GPU materials blur on their own: keep their wallpaper sharp and untinted.
         if self.is_liquid_glass() || self.is_paper() {
@@ -309,18 +302,6 @@ impl Theme {
     /// Material style, user mode, accent and geometry remain independent.
     pub fn over_glass(self, image: &crate::Image) -> Self {
         self.over_glass_with_appearance(image, 1.0, None)
-    }
-
-    /// Floating fences cover application content rather than wallpaper. A temporary
-    /// neutral backing prevents document text showing through file names and details.
-    pub fn with_floating_backing(mut self) -> Self {
-        if self.is_liquid_glass() {
-            self.glass_layer_fill = ColorF {
-                a: 0.94,
-                ..self.solid_fill
-            };
-        }
-        self
     }
 
     /// The solid veil used by the "more opaque" preset. Share the recipe with
@@ -492,21 +473,6 @@ mod tests {
                 .with_accent([255, 0, 0])
                 .over_glass(&crate::Image::solid(2, 2, [180; 3]));
             assert_eq!(after, base);
-        }
-    }
-
-    #[test]
-    fn floating_glass_protects_text_without_changing_the_desktop_material() {
-        for mode in [ThemeMode::Light, ThemeMode::Dark] {
-            let desktop = Theme::for_mode(mode).with_liquid_glass();
-            let floating = desktop.with_floating_backing();
-            assert!(desktop.glass_layer_fill.a < 0.02);
-            assert!(floating.glass_layer_fill.a > 0.9);
-            for gray in [0, 120, 255] {
-                let foreground = floating.over_glass(&crate::Image::solid(32, 24, [gray; 3]));
-                assert_eq!(foreground.text_primary.r < 0.5, mode == ThemeMode::Light);
-            }
-            assert_eq!(floating.corner_radius, desktop.corner_radius);
         }
     }
 

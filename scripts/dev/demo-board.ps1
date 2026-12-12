@@ -6,12 +6,12 @@ param(
   [int]$TextScale = 0,
   # With -Out, run a scripted tour and save screenshots there, then exit.
   [string]$Out = '',
-  [ValidateSet('tour', 'scaled', 'live', 'timeline', 'planning')][string]$Tour = 'tour'
+  [ValidateSet('tour', 'scaled', 'live', 'timeline', 'planning', 'ci-watch', 'ci-first-run', 'ci-capsule')][string]$Tour = 'tour'
 )
-# Evidence board demo in an isolated, portable PecoFence instance. The board uses the
+# Evidence board & CI Watch demo in an isolated, portable PecoFence instance. Uses the
 # deterministic demo source (fictional Orion data); it does not contact SPM.
-# Interactive:  pwsh scripts/dev/demo-board.ps1 [-Theme light]
-# Screenshots:  pwsh scripts/dev/demo-board.ps1 -Out C:\temp\board-shots [-Tour tour|scaled|live]
+# Interactive:  pwsh scripts/dev/demo-board.ps1 [-Theme light] [-Tour ci-watch]
+# Screenshots:  pwsh scripts/dev/demo-board.ps1 -Out C:\temp\board-shots [-Tour tour|scaled|live|ci-watch|ci-first-run|ci-capsule]
 $ErrorActionPreference = 'Stop'
 . (Join-Path (Split-Path -Parent $PSScriptRoot) "repo-root.ps1")
 $repoRoot = Get-PecoFenceRepoRoot $PSScriptRoot
@@ -38,6 +38,23 @@ public static class BoardShot {
       if (pid == (uint)process && IsWindowVisible(hwnd) && GetWindowRect(hwnd, out r)) {
         long area = (long)(r.right - r.left) * (r.bottom - r.top);
         if (area > best) { best = area; found = hwnd; }
+      }
+      return true;
+    }, IntPtr.Zero);
+    return found;
+  }
+  // A capsule-sized strip: the smallest visible window matching the height/width bounds.
+  public static IntPtr Strip(int process, int minWidth, int minHeight, int maxHeight) {
+    IntPtr found = IntPtr.Zero; long best = long.MaxValue;
+    EnumWindows(delegate(IntPtr hwnd, IntPtr value) {
+      uint pid; GetWindowThreadProcessId(hwnd, out pid);
+      Rect r;
+      if (pid == (uint)process && IsWindowVisible(hwnd) && GetWindowRect(hwnd, out r)) {
+        int w = r.right - r.left, h = r.bottom - r.top;
+        if (w >= minWidth && h >= minHeight && h <= maxHeight) {
+          long area = (long)w * h;
+          if (area < best) { best = area; found = hwnd; }
+        }
       }
       return true;
     }, IntPtr.Zero);
@@ -108,8 +125,25 @@ $steps = switch ($Tour) {
       @{ name = 'live-waiting'; lines = @(); wait = 9000 }
     )
   }
+  'ci-watch' {
+    @(
+      @{ name = 'cicd-pipeline'; lines = @() },
+      @{ name = 'cicd-release'; lines = @('input CI vk 39 0') },
+      @{ name = 'cicd-workspace'; lines = @('input CI vk 39 0') },
+      @{ name = 'cicd-watchlist'; lines = @('input CI vk 39 0') }
+    )
+  }
+  'ci-first-run' { @(@{ name = 'cicd-first-run'; lines = @() }) }
+  'ci-capsule' { @(@{ name = 'board-capsule'; lines = @('ci-monitor-demo') }) }
 }
-$create = if ($Tour -eq 'planning') { 'new-planning 40 40 920 900' } elseif ($Tour -eq 'live') { 'new-board 40 40 1200 760 live' } else { 'new-board 40 40 1460 960' }
+$create = switch ($Tour) {
+  'planning'     { 'new-planning 40 40 920 900' }
+  'live'         { 'new-board 40 40 1200 760 live' }
+  'ci-watch'     { 'new-ci-watch 40 40 480 780' }
+  'ci-first-run' { 'new-ci-watch 40 40 480 780 seed' }
+  'ci-capsule'   { 'new-board 40 40 360 48' }
+  default        { 'new-board 40 40 1460 960' }
+}
 $lines = [Collections.Generic.List[string]]::new()
 $lines.Add('sleep 2500')
 # Paper is independent of app theme when Adaptive follows the wallpaper. Set the
@@ -145,7 +179,7 @@ try {
   for ($i = 0; $i -lt $steps.Count; $i++) {
     $wait = if ($steps[$i].wait) { $steps[$i].wait } elseif ($i -eq 0) { 1500 } else { 2600 }
     Start-Sleep -Milliseconds $wait
-    $window = [BoardShot]::Largest($process.Id)
+    $window = if ($Tour -eq 'ci-capsule') { [BoardShot]::Strip($process.Id, 200, 30, 120) } else { [BoardShot]::Largest($process.Id) }
     if ($window -eq [IntPtr]::Zero) { throw 'no board window' }
     $r = New-Object BoardShot+Rect; [void][BoardShot]::GetWindowRect($window, [ref]$r)
     $bmp = New-Object System.Drawing.Bitmap ($r.right - $r.left), ($r.bottom - $r.top)

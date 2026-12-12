@@ -16,7 +16,6 @@ pub mod rules;
 pub mod session;
 pub mod settings_protocol;
 pub mod suggest;
-pub mod update;
 pub mod workspace;
 
 pub use config_store::{BackupStatus, ConfigStore, FreshReason, LoadOutcome, SaveReceipt};

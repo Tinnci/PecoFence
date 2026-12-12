@@ -265,20 +265,6 @@ impl<'a> Direct2dCanvas<'a> {
         canvas
     }
 
-    pub fn with_images(
-        session: &'a windows_canvas::DrawingSession<'a>,
-        images: &'a std::collections::HashMap<ImageId, windows_canvas::Bitmap>,
-    ) -> Self {
-        Self {
-            session,
-            clips: Vec::new(),
-            clip_guards: Vec::new(),
-            images: Some(images),
-            formats: TextFormatCache::default(),
-            shared_formats: None,
-        }
-    }
-
     /// The panel's shared cache when the host lent one, else this canvas's own.
     fn text_cache(&mut self) -> &mut TextFormatCache {
         self.shared_formats

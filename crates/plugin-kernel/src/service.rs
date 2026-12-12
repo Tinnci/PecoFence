@@ -71,7 +71,6 @@ struct Entry {
 
 /// Owns a revoked generation until every dependent consumer has crossed its drain barrier.
 pub struct RevocationBarrier {
-    identity: Identity,
     generation: u64,
     held_cell: Option<Box<dyn Any>>,
     pending_consumers: HashSet<ScopeId>,
@@ -89,12 +88,6 @@ impl RevocationBarrier {
         if self.pending_consumers.is_empty() {
             self.held_cell.take();
         }
-    }
-    pub fn is_complete(&self) -> bool {
-        self.pending_consumers.is_empty()
-    }
-    pub fn service_name(&self) -> &'static str {
-        self.identity.name
     }
 }
 
@@ -241,7 +234,6 @@ impl ServiceRegistry {
             entry.state = ServiceState::Revoking;
             (entry.revoke)();
             barriers.push(RevocationBarrier {
-                identity,
                 generation: entry.generation,
                 held_cell: Some(entry.cell),
                 pending_consumers: entry.consumers,
@@ -286,9 +278,9 @@ mod tests {
             Err(Error::Revoked)
         );
         assert_eq!(barriers.len(), 1);
-        assert!(!barriers[0].is_complete());
+        assert!(barriers[0].pending_consumers().next().is_some());
         barriers[0].acknowledge(consumer);
-        assert!(barriers[0].is_complete());
+        assert!(barriers[0].pending_consumers().next().is_none());
         let _ = LocalScope::new(ScopeId(2), 2);
     }
 }

@@ -280,29 +280,6 @@ fn enumerate_dir_into(dir: &Path, origin: EntryOrigin, out: &mut Vec<DesktopEntr
     }
 }
 
-/// Reads one entry (for watcher events). `None` if it vanished or is hidden/system.
-pub fn stat_entry(path: &Path, origin: EntryOrigin) -> Option<DesktopEntry> {
-    let meta = std::fs::metadata(path).ok()?;
-    let attrs = meta.file_attributes();
-    if attrs & (FILE_ATTRIBUTE_HIDDEN as u32 | FILE_ATTRIBUTE_SYSTEM as u32) != 0 {
-        return None;
-    }
-    let file_name = path.file_name()?.to_string_lossy().to_string();
-    if file_name.eq_ignore_ascii_case("desktop.ini") {
-        return None;
-    }
-    Some(DesktopEntry {
-        path: path.to_path_buf(),
-        file_name,
-        origin,
-        is_folder: meta.is_dir(),
-        attributes: attrs,
-        mtime: filetime_to_unix(meta.last_write_time()),
-        size: meta.file_size(),
-        created: filetime_to_unix(meta.creation_time()),
-    })
-}
-
 fn path_wide(path: &Path) -> Vec<u16> {
     use std::os::windows::ffi::OsStrExt;
     path.as_os_str()
@@ -542,24 +519,6 @@ fn fit_within(w: u32, h: u32, max_px: u32) -> Option<(u32, u32)> {
         ((w as f32 * k).round() as u32).max(1),
         ((h as f32 * k).round() as u32).max(1),
     ))
-}
-
-/// Moves files/folders into `dest` with the shell's own file operation: progress UI, collision
-/// prompts and Ctrl+Z undo in Explorer (plan §5.9 / §5.12 `IFileOperation`).
-/// Returns `Ok(false)` when the user cancelled.
-pub fn move_to_folder(paths: &[PathBuf], dest: &Path, owner: Option<HWND>) -> Result<bool> {
-    transfer_to_folder(paths, dest, owner, false, false)
-}
-
-/// Copies files/folders into `dest` (Ctrl held while dropping, like Explorer).
-pub fn copy_to_folder(paths: &[PathBuf], dest: &Path, owner: Option<HWND>) -> Result<bool> {
-    transfer_to_folder(paths, dest, owner, true, false)
-}
-
-/// Copies into `dest` renaming on collision (`FOF_RENAMEONCOLLISION`): pasting a file into its
-/// own folder yields Explorer's "name - 副本" duplicate instead of a prompt.
-pub fn duplicate_in_folder(paths: &[PathBuf], dest: &Path, owner: Option<HWND>) -> Result<bool> {
-    transfer_to_folder(paths, dest, owner, true, true)
 }
 
 /// One shell file operation (`IFileOperation`, with undo and the shell's own conflict /
@@ -810,7 +769,8 @@ mod move_tests {
         std::fs::create_dir_all(&dst_dir).unwrap();
         let file = src_dir.join("probe.txt");
         std::fs::write(&file, b"x").unwrap();
-        let ok = move_to_folder(std::slice::from_ref(&file), &dst_dir, None).expect("move");
+        let ok = transfer_to_folder(std::slice::from_ref(&file), &dst_dir, None, false, false)
+            .expect("move");
         assert!(ok);
         assert!(!file.exists());
         assert!(dst_dir.join("probe.txt").exists());

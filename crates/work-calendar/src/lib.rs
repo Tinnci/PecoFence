@@ -86,31 +86,11 @@ impl CalendarYear {
         }
         Ok(value)
     }
-    pub fn visualizer(&self) -> serde_json::Value {
-        serde_json::json!({"id": key(&self.country,self.subdivision.as_deref()), "label": key(&self.country,self.subdivision.as_deref()),
-            "region": self.country, "subdivision": self.subdivision.as_deref().unwrap_or(""), "timezone":self.timezone,
-            "weekdays":self.weekdays, "source":self.source, "source_url":self.source_url,
-            "coverage_start":format!("{}-01-01",self.year), "coverage_end":format!("{}-12-31",self.year),
-            "holidays":self.days.iter().filter(|d| d.is_off_day && d.date.starts_with(&self.year.to_string())).map(|d| serde_json::json!({"date":d.date,"name":d.name,"source":self.source,"source_url":self.source_url})).collect::<Vec<_>>(),
-            "working_dates":self.days.iter().filter(|d| !d.is_off_day && d.date.starts_with(&self.year.to_string())).map(|d| &d.date).collect::<Vec<_>>()})
-    }
 }
 pub fn key(country: &str, subdivision: Option<&str>) -> String {
     subdivision
         .filter(|s| !s.is_empty())
         .map_or_else(|| country.into(), |s| format!("{country}-{s}"))
-}
-pub fn valid_region(country: &str, subdivision: Option<&str>) -> bool {
-    country.len() == 2
-        && country.bytes().all(|c| c.is_ascii_uppercase())
-        && subdivision.is_none_or(|s| {
-            !s.is_empty()
-                && s.len() <= 64
-                && !s.starts_with(' ')
-                && !s.ends_with(' ')
-                && s.chars()
-                    .all(|c| c.is_alphanumeric() || c == '-' || c == ' ')
-        })
 }
 pub fn bundled(country: &str, subdivision: Option<&str>, year: i32) -> Option<&'static [u8]> {
     if country == "CN" && subdivision.is_none() {
@@ -134,8 +114,6 @@ mod tests {
 
     #[test]
     fn all_bundled_regions_pass_validation_and_load() {
-        assert!(valid_region("BR", Some("São Paulo Capital")));
-
         let data_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("data");
         let mut region_count = 0usize;
         let mut file_count = 0usize;
@@ -157,10 +135,6 @@ mod tests {
                 (dir_name.as_str(), None)
             };
 
-            assert!(
-                valid_region(country, subdivision),
-                "bundled region {dir_name:?} ({country:?}, {subdivision:?}) must pass valid_region"
-            );
             region_count += 1;
 
             for year_entry in std::fs::read_dir(entry.path()).expect("read region directory") {
@@ -190,47 +164,5 @@ mod tests {
 
         assert!(region_count > 0, "expected bundled regions in data/");
         assert!(file_count > 0, "expected bundled calendar files in data/");
-    }
-
-    #[test]
-    fn valid_region_rejects_traversal_and_invalid_characters() {
-        for bad_country in ["", "B", "BRA", "br", "B1", "12", "../", "B/"] {
-            assert!(
-                !valid_region(bad_country, None),
-                "country {bad_country:?} should be rejected"
-            );
-        }
-
-        let too_long = "A".repeat(65);
-        for bad_subdivision in [
-            "",
-            " ",
-            " SP",
-            "SP ",
-            " SP ",
-            ".",
-            "..",
-            "../CN",
-            "..\\CN",
-            "SP/Capital",
-            "SP\\Capital",
-            "SP.Capital",
-            "SP\0",
-            "SP\n",
-            "SP\r",
-            "SP\t",
-            "SP\u{00a0}Capital",
-            "SP:Capital",
-            "SP*Capital",
-            "SP?Capital",
-            "SP<Capital>",
-            "SP|Capital",
-            too_long.as_str(),
-        ] {
-            assert!(
-                !valid_region("BR", Some(bad_subdivision)),
-                "subdivision {bad_subdivision:?} should be rejected"
-            );
-        }
     }
 }

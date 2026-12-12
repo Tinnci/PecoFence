@@ -352,22 +352,6 @@ pub fn crop(
     crop_with_neighbors(backdrop, &[], rect, dpi_scale, optics)
 }
 
-/// A fence can straddle displays or refract pixels beyond its own display. Keep the lens
-/// geometry continuous and resolve each displaced sample in virtual-desktop coordinates.
-pub fn crop_from_monitors(
-    backdrops: &[MonitorBackdrop],
-    rect: [i32; 4],
-    dpi_scale: f32,
-    optics: GlassOptics,
-) -> Image {
-    let cx = rect[0] as f32 + rect[2] as f32 * 0.5;
-    let cy = rect[1] as f32 + rect[3] as f32 * 0.5;
-    match nearest_monitor(backdrops, cx, cy) {
-        Some(backdrop) => crop_with_neighbors(backdrop, backdrops, rect, dpi_scale, optics),
-        None => Image::default(),
-    }
-}
-
 fn nearest_monitor(backdrops: &[MonitorBackdrop], x: f32, y: f32) -> Option<&MonitorBackdrop> {
     backdrops
         .iter()
@@ -685,7 +669,8 @@ mod tests {
                 image: Image::solid(100, 100, [0, 0, 255]),
             },
         ];
-        let plate = crop_from_monitors(
+        let plate = crop_with_neighbors(
+            &monitors[0],
             &monitors,
             [-30, 10, 60, 60],
             1.5,
@@ -708,7 +693,13 @@ mod tests {
             }
         }
         // The right bezel lies on display B and bends inward into display A.
-        let plate = crop_from_monitors(&monitors, [-80, 10, 90, 60], 1.0, GlassOptics::default());
+        let plate = crop_with_neighbors(
+            &monitors[0],
+            &monitors,
+            [-80, 10, 90, 60],
+            1.0,
+            GlassOptics::default(),
+        );
         let i = (30 * 90 + 89) * 4;
         assert_eq!(&plate.bgra[i..i + 4], &[0, 0, 255, 255]);
         assert_eq!(sample_desktop(&monitors, 0.0, 30.5), [128, 0, 128, 255]);

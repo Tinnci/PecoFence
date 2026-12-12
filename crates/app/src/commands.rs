@@ -53,7 +53,6 @@ pub enum TransferMode {
 }
 
 #[derive(Debug)]
-#[allow(dead_code)]
 pub enum Command {
     Fence(FenceCmd),
     Panel(PanelCmd),
@@ -62,7 +61,6 @@ pub enum Command {
 }
 
 #[derive(Debug)]
-#[allow(dead_code)]
 pub enum FenceCmd {
     /// A fence window finished a move/resize; persist its geometry.
     FenceBoundsChanged {
@@ -240,6 +238,7 @@ pub enum FenceCmd {
         items: Vec<ItemId>,
         permanent: bool,
     },
+    #[cfg(feature = "test-script")]
     DeleteFence(ContentId),
     NewFence {
         x: i32,
@@ -260,7 +259,6 @@ pub enum FenceCmd {
 }
 
 #[derive(Debug)]
-#[allow(dead_code)]
 pub enum PanelCmd {
     AppEvent {
         topic: String,
@@ -290,11 +288,8 @@ pub enum PanelCmd {
 }
 
 #[derive(Debug)]
-#[allow(dead_code)]
 pub enum SettingsCmd {
     OpenSettings,
-    /// Settings window on the 「栅栏」 page with this fence selected.
-    OpenOptionsForFence(ContentId),
     /// Message from one native Settings activation, not an HWND that can be reused.
     SettingsRequest {
         source: uuid::Uuid,
@@ -306,14 +301,12 @@ pub enum SettingsCmd {
 }
 
 #[derive(Debug)]
-#[allow(dead_code)]
 pub enum DesktopCmd {
     /// An OLE drag out of a fence ended with a Move/Copy performed by a foreign target: resync
     /// the desktop right away instead of waiting for the watcher.
     DragOutFinished,
     /// A composition surface reported `DXGI_ERROR_DEVICE_REMOVED`: rebuild the render stack.
     DeviceLost,
-    ToggleAllFences,
     /// Peek hotkey: float all fences above the current windows (again = end).
     TogglePeek,
     EndPeek,

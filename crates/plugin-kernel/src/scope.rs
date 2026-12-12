@@ -2,7 +2,7 @@ use pecofence_plugin_api::{Error, Result, ScopeHandle, ScopeId, ScopeLease};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use crate::{DrainReport, TaskSupervisor};
 
@@ -37,8 +37,6 @@ pub struct LocalScope {
     phase: Cell<RuntimePhase>,
     closing: Cell<bool>,
     undos: RefCell<Vec<Undo>>,
-    destroy_lifo: RefCell<Vec<Undo>>,
-    errors: RefCell<Vec<Error>>,
 }
 
 impl ScopeLease for LocalScope {
@@ -61,8 +59,6 @@ impl LocalScope {
             phase: Cell::new(RuntimePhase::Open),
             closing: Cell::new(false),
             undos: RefCell::new(Vec::new()),
-            destroy_lifo: RefCell::new(Vec::new()),
-            errors: RefCell::new(Vec::new()),
         })
     }
 
@@ -88,29 +84,6 @@ impl LocalScope {
         }
     }
 
-    pub fn defer_destroy(&self, destroy: Undo) -> Result<()> {
-        if self.phase.get() == RuntimePhase::Open {
-            self.destroy_lifo.borrow_mut().push(destroy);
-            Ok(())
-        } else {
-            let result = destroy();
-            result.and(Err(Error::Closed))
-        }
-    }
-
-    /// Creates a resource under a local guard and atomically transfers its inverse to this scope.
-    pub fn acquire_and_track<T>(
-        &self,
-        acquire: impl FnOnce() -> Result<T>,
-        release: impl FnOnce(T) -> Result<()> + 'static,
-    ) -> Result<()>
-    where
-        T: 'static,
-    {
-        let resource = acquire()?;
-        self.defer(Box::new(move || release(resource)))
-    }
-
     pub fn mark_stopping(&self) {
         if self.phase.get() == RuntimePhase::Open {
             self.phase.set(RuntimePhase::Stopping);
@@ -130,9 +103,7 @@ impl LocalScope {
         self.mark_stopping();
         let mut undos = std::mem::take(&mut *self.undos.borrow_mut());
         while let Some(undo) = undos.pop() {
-            if let Err(error) = undo() {
-                self.errors.borrow_mut().push(error);
-            }
+            let _ = undo();
         }
         self.phase.set(RuntimePhase::Draining);
         self.closing.set(false);
@@ -142,12 +113,6 @@ impl LocalScope {
         if self.phase.get() == RuntimePhase::Disposed {
             return;
         }
-        let mut destroys = std::mem::take(&mut *self.destroy_lifo.borrow_mut());
-        while let Some(destroy) = destroys.pop() {
-            if let Err(error) = destroy() {
-                self.errors.borrow_mut().push(error);
-            }
-        }
         self.phase.set(RuntimePhase::Disposed);
     }
 
@@ -155,10 +120,6 @@ impl LocalScope {
         if self.phase.get() == RuntimePhase::Draining {
             self.phase.set(RuntimePhase::Quarantined);
         }
-    }
-
-    pub fn take_errors(&self) -> Vec<Error> {
-        std::mem::take(&mut *self.errors.borrow_mut())
     }
 }
 
@@ -375,20 +336,13 @@ impl ScopeTree {
         }
         Ok(aggregate)
     }
-
-    pub fn stop_and_drain_default(
-        &self,
-        root: ScopeId,
-        supervisor: &mut TaskSupervisor,
-    ) -> Result<DrainReport> {
-        self.stop_and_drain(root, supervisor, Instant::now() + Duration::from_secs(5))
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::cell::RefCell;
+    use std::time::Duration;
 
     #[test]
     fn effects_execute_in_reverse_registration_order() {
@@ -405,24 +359,6 @@ mod tests {
         }
         scope.close_local();
         assert_eq!(*calls.borrow(), [3, 2, 1]);
-    }
-
-    #[test]
-    fn failed_registration_rolls_resource_back_immediately() {
-        let scope = LocalScope::new(ScopeId(1), 1);
-        scope.mark_stopping();
-        let released = Rc::new(Cell::new(false));
-        let released_for_undo = released.clone();
-        let result = scope.acquire_and_track(
-            || Ok(17),
-            move |value| {
-                assert_eq!(value, 17);
-                released_for_undo.set(true);
-                Ok(())
-            },
-        );
-        assert_eq!(result, Err(Error::Closed));
-        assert!(released.get());
     }
 
     #[test]

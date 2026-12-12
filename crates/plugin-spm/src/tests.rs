@@ -1,106 +1,13 @@
 use super::*;
+use crate::test_support::{Calls, mock_context};
 use crate::view::{build_capsule_view, build_workspace_view};
 use crate::{build_presentation_view, build_view, freshness, hit_test, layout_snapshot};
 use spm_contracts::*;
-use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
-use std::sync::Arc;
 
-#[derive(Default)]
-struct Calls {
-    requests: RefCell<Vec<Request>>,
-    copied: RefCell<Vec<String>>,
-    cancelled: RefCell<Vec<Token>>,
-    opened: Cell<u64>,
-    opened_uris: RefCell<Vec<String>>,
-}
-struct Mock(Rc<Calls>);
-impl ScopeLease for Mock {
-    fn id(&self) -> ScopeId {
-        ScopeId(1)
-    }
-    fn generation(&self) -> u64 {
-        1
-    }
-    fn is_open(&self) -> bool {
-        true
-    }
-}
-impl IpcService for Mock {
-    fn subscribe(&self, _: &ScopeHandle, _: Query) -> Result<Token> {
-        Ok(Token(1))
-    }
-    fn send(&self, scope: &ScopeHandle, bytes: Arc<[u8]>) -> Result<Token> {
-        scope.check()?;
-        let request = serde_json::from_slice(&bytes).map_err(|e| Error::Invalid(e.to_string()))?;
-        let mut requests = self.0.requests.borrow_mut();
-        requests.push(request);
-        Ok(Token(requests.len() as u64 + 1))
-    }
-    fn cancel(&self, token: Token) -> Result<()> {
-        self.0.cancelled.borrow_mut().push(token);
-        Ok(())
-    }
-}
-impl ClipboardService for Mock {
-    fn write_text(&self, scope: &ScopeHandle, text: String) -> Result<Token> {
-        scope.check()?;
-        self.0.copied.borrow_mut().push(text);
-        Ok(Token(99))
-    }
-}
-impl NavigationService for Mock {
-    fn open(&self, _: &ScopeHandle, target: ExternalTarget) -> Result<Token> {
-        self.0.opened.set(self.0.opened.get() + 1);
-        self.0.opened_uris.borrow_mut().push(target.https_uri);
-        Ok(Token(99))
-    }
-}
-impl RenderService for Mock {
-    fn measure(&self, _: &TextSpec, _: f32) -> Result<TextMetrics> {
-        Err(Error::Revoked)
-    }
-    fn invalidate(&self, _: MountKey, _: Option<RectDip>) -> Result<()> {
-        Err(Error::Revoked)
-    }
-}
-impl ThemeService for Mock {
-    fn snapshot(&self) -> Result<Arc<ThemeSnapshot>> {
-        Err(Error::Revoked)
-    }
-}
-fn capability<S: ?Sized + 'static>(
-    service: Box<S>,
-    scope: &ScopeHandle,
-    keep: &mut Vec<Rc<dyn std::any::Any>>,
-) -> Capability<S> {
-    let cell = Rc::new(ServiceCell::new(1, service));
-    let capability = Capability::new(&cell, scope.clone());
-    keep.push(cell);
-    capability
-}
 fn panel() -> (SpmPanel, Rc<Calls>, Vec<Rc<dyn std::any::Any>>) {
-    let calls = Rc::new(Calls::default());
-    let lease: Rc<dyn ScopeLease> = Rc::new(Mock(calls.clone()));
-    let scope = ScopeHandle::from_lease(&lease);
-    let mut keep: Vec<Rc<dyn std::any::Any>> = vec![Rc::new(lease)];
-    let ctx = PluginContext {
-        scope: scope.clone(),
-        render: capability::<dyn RenderService>(Box::new(Mock(calls.clone())), &scope, &mut keep),
-        theme: capability::<dyn ThemeService>(Box::new(Mock(calls.clone())), &scope, &mut keep),
-        ipc: capability::<dyn IpcService>(Box::new(Mock(calls.clone())), &scope, &mut keep),
-        clipboard: Some(capability::<dyn ClipboardService>(
-            Box::new(Mock(calls.clone())),
-            &scope,
-            &mut keep,
-        )),
-        navigation: Some(capability::<dyn NavigationService>(
-            Box::new(Mock(calls.clone())),
-            &scope,
-            &mut keep,
-        )),
-    };
+    let (ctx, calls, keep) = mock_context(None, true);
     let config = SpmConfig {
         project_id: ProjectId::new("fictional-project").unwrap(),
         delivery_scope_id: DeliveryScopeId::new("fictional-scope").unwrap(),

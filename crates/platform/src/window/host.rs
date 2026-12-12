@@ -586,19 +586,6 @@ pub fn set_coalescable_timer(hwnd: HWND, id: usize, interval_ms: u32, tolerance_
     }
 }
 
-/// Posts WM_QUIT to the calling (UI) thread after `ms` milliseconds (test tooling).
-pub fn quit_after(ms: u32) {
-    // SAFETY: plain FFI call.
-    let thread = unsafe { GetCurrentThreadId() };
-    std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_millis(ms as u64));
-        // SAFETY: posting to a thread id obtained above.
-        unsafe {
-            let _ = PostThreadMessageW(thread, WM_QUIT as u32, WPARAM(0), LPARAM(0));
-        }
-    });
-}
-
 /// A named mutex that guarantees a single running instance per session.
 pub struct SingleInstance(HANDLE);
 
@@ -698,23 +685,6 @@ pub fn set_window_bounds(hwnd: HWND, x: i32, y: i32, width: i32, height: i32) ->
     }
 }
 
-/// Moves `hwnd` to the top of the non-topmost band without activating it.
-pub fn set_window_bounds_z_top(hwnd: HWND) -> Result<()> {
-    // SAFETY: plain FFI call.
-    unsafe {
-        SetWindowPos(
-            hwnd,
-            Some(HWND_TOP),
-            0,
-            0,
-            0,
-            0,
-            swp::NOACTIVATE | swp::NOMOVE | swp::NOSIZE | swp::NOOWNERZORDER,
-        )
-        .ok()
-    }
-}
-
 /// Inside a `WM_GETMINMAXINFO` handler: sets the minimum tracking size in pixels.
 ///
 /// # Safety
@@ -796,19 +766,6 @@ pub fn def_window_proc(hwnd: HWND, msg: u32, wparam: usize, lparam: isize) -> is
     unsafe { DefWindowProcW(hwnd, msg, WPARAM(wparam), LPARAM(lparam)).0 }
 }
 
-/// Runs the thread's message loop until `WM_QUIT`.
-pub fn run_message_loop() -> i32 {
-    // SAFETY: standard message pump.
-    unsafe {
-        let mut msg = MSG::default();
-        while GetMessageW(&mut msg, None, 0, 0).as_bool() {
-            let _ = TranslateMessage(&msg);
-            DispatchMessageW(&msg);
-        }
-        msg.wParam.0 as i32
-    }
-}
-
 /// Runs a native modal pump until a WinUI completion, without consuming WM_QUIT.
 /// Callers must use the application's existing reentrancy barrier, as for TrackPopupMenu.
 pub fn pump_until(done: &std::cell::Cell<bool>) -> bool {
@@ -828,22 +785,6 @@ pub fn pump_until(done: &std::cell::Cell<bool>) -> bool {
         }
     }
     true
-}
-
-/// Dispatches pending messages without blocking. Returns `false` once `WM_QUIT` was seen.
-pub fn pump_messages() -> bool {
-    // SAFETY: standard non-blocking pump.
-    unsafe {
-        let mut msg = MSG::default();
-        while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE as u32).as_bool() {
-            if msg.message == WM_QUIT as u32 {
-                return false;
-            }
-            let _ = TranslateMessage(&msg);
-            DispatchMessageW(&msg);
-        }
-        true
-    }
 }
 
 pub fn post_quit(code: i32) {

@@ -71,11 +71,6 @@ pub fn set_nonclient_rendering(hwnd: HWND, enabled: bool) -> Result<()> {
     set_attribute(hwnd, DWMWA_NCRENDERING_POLICY, &value)
 }
 
-/// Paints the caption in a solid colour (COLORREF, 0x00BBGGRR) so it matches an opaque page.
-pub fn set_caption_color(hwnd: HWND, colorref: u32) -> Result<()> {
-    set_attribute(hwnd, DWMWA_CAPTION_COLOR, &colorref)
-}
-
 pub fn set_immersive_dark_mode(hwnd: HWND, dark: bool) -> Result<()> {
     let value: i32 = dark as i32;
     set_attribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &value)
@@ -91,25 +86,4 @@ pub fn set_transitions_disabled(hwnd: HWND, disabled: bool) -> Result<()> {
 pub fn set_excluded_from_peek(hwnd: HWND, excluded: bool) -> Result<()> {
     let value: i32 = excluded as i32;
     set_attribute(hwnd, DWMWA_EXCLUDED_FROM_PEEK, &value)
-}
-
-/// Extends the DWM frame into the whole client area (sheet-of-glass).
-pub fn extend_frame_into_entire_client_area(hwnd: HWND) -> Result<()> {
-    let margins = MARGINS {
-        cxLeftWidth: -1,
-        cxRightWidth: -1,
-        cyTopHeight: -1,
-        cyBottomHeight: -1,
-    };
-    // SAFETY: margins outlives the call.
-    unsafe { DwmExtendFrameIntoClientArea(hwnd, &margins).ok() }
-}
-
-pub fn is_composition_enabled() -> bool {
-    // SAFETY: plain FFI call.
-    unsafe {
-        DwmIsCompositionEnabled()
-            .map(|b| b.as_bool())
-            .unwrap_or(false)
-    }
 }

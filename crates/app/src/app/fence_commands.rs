@@ -280,6 +280,7 @@ impl App {
                     w.redraw();
                 }
             }
+            #[cfg(feature = "test-script")]
             FenceCmd::DeleteFence(fence) => self.delete_fence(fence),
             FenceCmd::NewFence { x, y } => self.new_fence_near(x, y),
             FenceCmd::NewFenceRect(rect) => self.offer_new_fence(rect),

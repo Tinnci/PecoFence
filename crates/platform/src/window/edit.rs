@@ -173,10 +173,6 @@ impl EditControl {
         }
     }
 
-    pub fn focus_and_select_all(&self) {
-        self.focus_and_select(0, -1);
-    }
-
     /// Focuses the control and selects `start..end` (UTF-16 units; `end` = -1 selects to the
     /// end). Explorer's rename box selects only the stem this way.
     pub fn focus_and_select(&self, start: i32, end: i32) {

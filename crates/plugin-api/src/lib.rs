@@ -58,14 +58,6 @@ pub enum Presentation {
 }
 
 impl Presentation {
-    pub const fn default_size(self) -> (f32, f32) {
-        match self {
-            Self::Workspace => (1120.0, 760.0),
-            Self::Compact => (480.0, 320.0),
-            Self::Capsule => (360.0, 48.0),
-        }
-    }
-
     pub const fn minimum_size(self, text_scale: f32) -> (f32, f32) {
         match self {
             Self::Workspace => (480.0, 520.0),
@@ -827,14 +819,6 @@ pub trait PanelInstance {
     }
 }
 
-pub fn validate_provider(provider: &dyn PanelProvider, config: &PanelConfig) -> Result<()> {
-    provider.validate(config)
-}
-
-pub fn stop_panel(panel: &mut dyn PanelInstance, reason: StopReason) {
-    panel.begin_stop(reason);
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -906,11 +890,8 @@ mod tests {
 
     #[test]
     fn presentation_geometry_and_workspace_breakpoints_are_stable() {
-        assert_eq!(Presentation::Workspace.default_size(), (1120.0, 760.0));
         assert_eq!(Presentation::Workspace.minimum_size(1.0), (480.0, 520.0));
-        assert_eq!(Presentation::Compact.default_size(), (480.0, 320.0));
         assert_eq!(Presentation::Compact.minimum_size(1.0), (400.0, 280.0));
-        assert_eq!(Presentation::Capsule.default_size(), (360.0, 48.0));
         assert_eq!(Presentation::Capsule.minimum_size(2.0), (280.0, 64.0));
         assert_eq!(
             WorkspaceBreakpoint::for_width(1040.0),

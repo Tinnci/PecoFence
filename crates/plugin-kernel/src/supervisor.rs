@@ -47,13 +47,6 @@ struct TaskRecord {
     join: Option<JoinKind>,
 }
 
-struct NativeRecord {
-    owner: ScopeId,
-    generation: u64,
-    cancel: Box<dyn Fn() + Send>,
-    completed: bool,
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DrainReport {
     pub joined: usize,
@@ -68,7 +61,6 @@ pub struct TaskSupervisor {
     completions_tx: mpsc::Sender<(Token, u64)>,
     completions_rx: mpsc::Receiver<(Token, u64)>,
     completed: HashSet<(Token, u64)>,
-    native: HashMap<Token, NativeRecord>,
 }
 
 impl Default for TaskSupervisor {
@@ -86,7 +78,6 @@ impl TaskSupervisor {
             completions_tx,
             completions_rx,
             completed: HashSet::new(),
-            native: HashMap::new(),
         }
     }
 
@@ -155,46 +146,10 @@ impl TaskSupervisor {
         Ok(token)
     }
 
-    pub fn register_native(
-        &mut self,
-        owner: ScopeId,
-        generation: u64,
-        cancel: impl Fn() + Send + 'static,
-    ) -> Result<Token> {
-        let token = Token(self.next_token);
-        self.next_token = self.next_token.checked_add(1).ok_or(Error::Exhausted)?;
-        self.native.insert(
-            token,
-            NativeRecord {
-                owner,
-                generation,
-                cancel: Box::new(cancel),
-                completed: false,
-            },
-        );
-        Ok(token)
-    }
-
-    /// Records an overlapped/native completion once. A stale generation cannot complete a new op.
-    pub fn complete_native(&mut self, token: Token, generation: u64) -> bool {
-        let Some(record) = self.native.get_mut(&token) else {
-            return false;
-        };
-        if record.generation != generation || record.completed {
-            return false;
-        }
-        record.completed = true;
-        true
-    }
-
     pub fn cancel_scope(&self, owner: ScopeId) -> usize {
         let mut count = 0;
         for task in self.tasks.values().filter(|task| task.owner == owner) {
             task.cancellation.cancel();
-            count += 1;
-        }
-        for native in self.native.values().filter(|native| native.owner == owner) {
-            (native.cancel)();
             count += 1;
         }
         count
@@ -205,26 +160,7 @@ impl TaskSupervisor {
             task.cancellation.cancel();
             return true;
         }
-        if let Some(native) = self.native.get(&token) {
-            (native.cancel)();
-            return true;
-        }
         false
-    }
-
-    pub fn cancel_owned(&self, owner: ScopeId, token: Token) -> Result<()> {
-        if self
-            .tasks
-            .get(&token)
-            .is_some_and(|task| task.owner != owner)
-            || self
-                .native
-                .get(&token)
-                .is_some_and(|native| native.owner != owner)
-        {
-            return Err(Error::Revoked);
-        }
-        self.cancel(token).then_some(()).ok_or(Error::Revoked)
     }
 
     fn collect_completions(&mut self) {
@@ -273,15 +209,6 @@ impl TaskSupervisor {
                 joined += 1;
             }
         }
-        let completed_native: Vec<Token> = self
-            .native
-            .iter()
-            .filter(|(_, native)| native.owner == owner && native.completed)
-            .map(|(token, _)| *token)
-            .collect();
-        for token in completed_native {
-            self.native.remove(&token);
-        }
         DrainReport {
             joined,
             pending: self
@@ -289,19 +216,9 @@ impl TaskSupervisor {
                 .values()
                 .filter(|task| task.owner == owner)
                 .count(),
-            native_pending: self
-                .native
-                .values()
-                .filter(|native| native.owner == owner)
-                .count(),
+            native_pending: 0,
             quarantined: false,
         }
-    }
-
-    pub fn accepts_completion(&self, token: Token, generation: u64) -> bool {
-        self.tasks
-            .get(&token)
-            .is_some_and(|task| task.generation == generation)
     }
 }
 
@@ -338,7 +255,7 @@ mod tests {
         let mut supervisor = TaskSupervisor::new();
         let owner = ScopeId(4);
         let (seen_tx, seen_rx) = mpsc::channel();
-        let token = supervisor
+        let _token = supervisor
             .spawn(owner, 9, move |cancel| {
                 while !cancel.is_cancelled() {
                     thread::yield_now();
@@ -346,8 +263,6 @@ mod tests {
                 seen_tx.send(()).unwrap();
             })
             .unwrap();
-        assert!(supervisor.accepts_completion(token, 9));
-        assert!(!supervisor.accepts_completion(token, 8));
         let report = supervisor.drain_scope(owner, Instant::now() + Duration::from_secs(1));
         seen_rx.recv_timeout(Duration::from_secs(1)).unwrap();
         assert_eq!(
@@ -379,7 +294,7 @@ mod tests {
     }
 
     #[test]
-    fn tokio_join_and_native_io_are_observed_before_drain() {
+    fn tokio_join_is_observed_before_drain() {
         let runtime = tokio::runtime::Runtime::new().unwrap();
         let mut supervisor = TaskSupervisor::new();
         let owner = ScopeId(8);
@@ -388,26 +303,9 @@ mod tests {
                 cancel.cancelled().await;
             })
             .unwrap();
-        let native = supervisor.register_native(owner, 3, || {}).unwrap();
-        assert!(!supervisor.complete_native(native, 2));
-        assert!(supervisor.complete_native(native, 3));
-        assert!(!supervisor.complete_native(native, 3));
         let report = supervisor.drain_scope(owner, Instant::now() + Duration::from_secs(1));
         assert_eq!(report.pending, 0);
         assert_eq!(report.native_pending, 0);
-        assert!(!report.quarantined);
-    }
-
-    #[test]
-    fn incomplete_native_io_crosses_quarantine_deadline() {
-        let mut supervisor = TaskSupervisor::new();
-        let owner = ScopeId(9);
-        let native = supervisor.register_native(owner, 4, || {}).unwrap();
-        let report = supervisor.drain_scope(owner, Instant::now());
-        assert!(report.quarantined);
-        assert_eq!(report.native_pending, 1);
-        assert!(supervisor.complete_native(native, 4));
-        let report = supervisor.drain_scope(owner, Instant::now() + Duration::from_secs(1));
         assert!(!report.quarantined);
     }
 }

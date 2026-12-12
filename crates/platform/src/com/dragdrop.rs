@@ -711,16 +711,6 @@ impl DropImage {
             DropImage::NoImage => 8,
         }
     }
-
-    /// The badge matching an effect a target reports.
-    pub fn for_effect(effect: DropEffect) -> Self {
-        match effect {
-            DropEffect::None => DropImage::None,
-            DropEffect::Copy => DropImage::Copy,
-            DropEffect::Move => DropImage::Move,
-            DropEffect::Link => DropImage::Link,
-        }
-    }
 }
 
 /// `DROPDESCRIPTION` (shobjidl_core.h): the text the drag image carries while over a target.
@@ -925,8 +915,6 @@ mod effect_tests {
         assert_eq!(DropImage::Move.to_raw(), 2);
         assert_eq!(DropImage::Link.to_raw(), 4);
         assert_eq!(DropImage::NoImage.to_raw(), 8);
-        assert_eq!(DropImage::for_effect(DropEffect::Move), DropImage::Move);
-        assert_eq!(DropImage::for_effect(DropEffect::None), DropImage::None);
         assert_eq!(size_of::<DROPDESCRIPTION>(), 4 + 2 * 260 * 2);
     }
 }

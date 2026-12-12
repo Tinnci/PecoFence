@@ -174,15 +174,12 @@ The optional video project in `extras/` is independent of the app build.
 
 [Release instructions](docs/RELEASING.md) · [Source layout](docs/DEVELOPMENT.md#architecture)
 
-[Local storage, recovery and versioning](docs/STORAGE_AND_VERSIONING.md)
-
 </details>
 
 ## CLI, Skills & Additional Guides
 
 - **CLI & Agent guidance:** Command reference, examples, side effects, error schema and offline verification are documented in [AGENT_CLI_GUIDANCE.md](docs/AGENT_CLI_GUIDANCE.md).
 - **Agent skill:** See [skills/pecofence/SKILL.md](skills/pecofence/SKILL.md) for capability scope, discovery commands, output schemas and write boundaries. Link that directory to `~/.agents/skills/pecofence` (or `~/.claude/skills/pecofence` for Claude Code) to register it locally; skill registration never grants remote write or data export access.
-- **Notes & To-Do widgets:** Shared creation, editing and persistence behavior is described in [NOTES_AND_TODO.md](docs/NOTES_AND_TODO.md).
 - **Local build source history:** Model settings can record a Jenkins job's current primary tracked branch, previous branches, an optional cutover build number and explicit inclusive historical build ranges as local manual assignments (unknown ranges stay unassigned; overlapping ranges or contradictory cutovers are rejected; Jenkins access remains read-only).
 
 ---
