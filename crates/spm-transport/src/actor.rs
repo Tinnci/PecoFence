@@ -109,6 +109,7 @@ struct PendingOperation {
     local: Token,
     route: Route,
     method: RpcMethod,
+    sent_at: Instant,
     deadline: Instant,
 }
 
@@ -170,6 +171,7 @@ pub async fn run(
                 match actor.connected(pipe, &cancel).await {
                     Ok(()) if cancel.is_cancelled() => break,
                     Ok(()) | Err(()) => {
+                        actor.sink.record_reconnect();
                         actor.set_state(ConnectionState::Reconnecting);
                         actor.reset_remote();
                     }
@@ -572,13 +574,15 @@ impl Actor {
                     return Ok(());
                 }
                 // Register before writing: partial writes have an indeterminate outcome.
+                let sent_at = Instant::now();
                 self.pending_operations.insert(
                     request_id,
                     PendingOperation {
                         local,
                         route,
                         method,
-                        deadline: Instant::now() + OPERATION_TIMEOUT,
+                        sent_at,
+                        deadline: sent_at + OPERATION_TIMEOUT,
                     },
                 );
                 write_envelope(writer, &envelope).await.map_err(|error| {
@@ -617,6 +621,7 @@ impl Actor {
         if let Some(request_id) = envelope.request_id
             && let Some(operation) = self.pending_operations.remove(&request_id)
         {
+            let rtt_ms = operation.sent_at.elapsed().as_millis().min(u64::MAX as u128) as u64;
             let result = match &envelope.body {
                 Body::Response(response) if response.method() == operation.method => {
                     serde_json::to_vec(&envelope)
@@ -629,6 +634,11 @@ impl Actor {
                 ))),
                 _ => Err(Error::Invalid("unexpected action response method".into())),
             };
+            if result.is_ok() {
+                self.sink.record_rpc_ok(rtt_ms);
+            } else {
+                self.sink.record_rpc_err();
+            }
             self.sink.complete(
                 operation.route.owner,
                 operation.route.generation,
@@ -774,6 +784,7 @@ impl Actor {
         }
         for id in expired {
             if let Some(operation) = self.pending_operations.remove(&id) {
+                self.sink.record_rpc_timeout();
                 self.sink.complete(
                     operation.route.owner,
                     operation.route.generation,

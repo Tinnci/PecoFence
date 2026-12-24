@@ -21,11 +21,34 @@ struct PipeCommand {
     settled: bool,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct TransportMetricsSnapshot {
+    pub reconnects: u64,
+    pub rpc_ok: u64,
+    pub rpc_err: u64,
+    pub rpc_timeout: u64,
+    pub last_rtt_ms: u64,
+    pub max_rtt_ms: u64,
+    pub snapshots_coalesced: u64,
+    pub snapshots_evicted: u64,
+    pub wakes: u64,
+    pub queue_depth: usize,
+}
+
 pub struct PipeState {
     next: AtomicU64,
     wake: Box<dyn Fn() + Send + Sync>,
     events: Mutex<VecDeque<PipeEvent>>,
     commands: Mutex<HashMap<Token, PipeCommand>>,
+    reconnects: AtomicU64,
+    rpc_ok: AtomicU64,
+    rpc_err: AtomicU64,
+    rpc_timeout: AtomicU64,
+    last_rtt_ms: AtomicU64,
+    max_rtt_ms: AtomicU64,
+    snapshots_coalesced: AtomicU64,
+    snapshots_evicted: AtomicU64,
+    wakes: AtomicU64,
 }
 
 impl PipeState {
@@ -41,6 +64,65 @@ impl PipeState {
             wake: Box::new(wake),
             events: Mutex::new(VecDeque::new()),
             commands: Mutex::new(HashMap::new()),
+            reconnects: AtomicU64::new(0),
+            rpc_ok: AtomicU64::new(0),
+            rpc_err: AtomicU64::new(0),
+            rpc_timeout: AtomicU64::new(0),
+            last_rtt_ms: AtomicU64::new(0),
+            max_rtt_ms: AtomicU64::new(0),
+            snapshots_coalesced: AtomicU64::new(0),
+            snapshots_evicted: AtomicU64::new(0),
+            wakes: AtomicU64::new(0),
+        }
+    }
+
+    pub fn record_reconnect(&self) {
+        self.reconnects.fetch_add(1, Ordering::Relaxed);
+    }
+
+    pub fn record_rpc_ok(&self, rtt_ms: u64) {
+        self.rpc_ok.fetch_add(1, Ordering::Relaxed);
+        self.last_rtt_ms.store(rtt_ms, Ordering::Relaxed);
+        self.max_rtt_ms.fetch_max(rtt_ms, Ordering::Relaxed);
+    }
+
+    pub fn record_rpc_err(&self) {
+        self.rpc_err.fetch_add(1, Ordering::Relaxed);
+    }
+
+    pub fn record_rpc_timeout(&self) {
+        self.rpc_timeout.fetch_add(1, Ordering::Relaxed);
+    }
+
+    pub fn record_snapshot_coalesced(&self) {
+        self.snapshots_coalesced.fetch_add(1, Ordering::Relaxed);
+    }
+
+    pub fn record_snapshot_evicted(&self) {
+        self.snapshots_evicted.fetch_add(1, Ordering::Relaxed);
+    }
+
+    pub fn record_wake(&self) {
+        self.wakes.fetch_add(1, Ordering::Relaxed);
+    }
+
+    pub fn metrics_snapshot(&self) -> TransportMetricsSnapshot {
+        let queue_depth = self
+            .events
+            .lock()
+            .map(|events| events.len())
+            .unwrap_or(0);
+        TransportMetricsSnapshot {
+            reconnects: self.reconnects.load(Ordering::Relaxed),
+            rpc_ok: self.rpc_ok.load(Ordering::Relaxed),
+            rpc_err: self.rpc_err.load(Ordering::Relaxed),
+            rpc_timeout: self.rpc_timeout.load(Ordering::Relaxed),
+            last_rtt_ms: self.last_rtt_ms.load(Ordering::Relaxed),
+            max_rtt_ms: self.max_rtt_ms.load(Ordering::Relaxed),
+            snapshots_coalesced: self.snapshots_coalesced.load(Ordering::Relaxed),
+            snapshots_evicted: self.snapshots_evicted.load(Ordering::Relaxed),
+            wakes: self.wakes.load(Ordering::Relaxed),
+            queue_depth,
         }
     }
 
@@ -113,6 +195,7 @@ impl PipeState {
                 })
             {
                 events.remove(index);
+                self.record_snapshot_coalesced();
             }
             if events.len() >= 128 + crate::MAX_OPERATIONS
                 && let Some(index) = events
@@ -120,10 +203,12 @@ impl PipeState {
                     .position(|queued| matches!(&queued.event, PanelEvent::Snapshot { .. }))
             {
                 events.remove(index);
+                self.record_snapshot_evicted();
             }
             // Completed operations retain their bounded slot until claimed or cancelled.
             events.push_back(event);
         }
+        self.record_wake();
         (self.wake)();
     }
 
@@ -449,5 +534,29 @@ mod pipe_tests {
         assert!(ipc.send(&scope, request()).is_err());
         assert!(ipc.subscribe(&scope, query()).is_err());
         assert!(ipc.state.commands.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn snapshots_coalesce_and_evict_at_capacity_with_metrics() {
+        let (ipc, _lease, scope, mut receivers) = setup();
+        let capacity = 128 + crate::MAX_OPERATIONS;
+        let mut tokens = Vec::with_capacity(capacity + 1);
+        for _ in 0..=capacity {
+            let token = ipc.subscribe(&scope, query()).unwrap();
+            receivers.data.try_recv().unwrap();
+            tokens.push(token);
+        }
+        let payload: Arc<[u8]> = Arc::from(&b"snap"[..]);
+        // Coalesce an update for the first token before filling capacity.
+        ipc.state.publish(ScopeId(7), 3, tokens[0], payload.clone());
+        ipc.state.publish(ScopeId(7), 3, tokens[0], payload.clone());
+        for token in &tokens[1..] {
+            ipc.state.publish(ScopeId(7), 3, *token, payload.clone());
+        }
+        let metrics = ipc.state.metrics_snapshot();
+        assert_eq!(metrics.snapshots_coalesced, 1);
+        assert_eq!(metrics.snapshots_evicted, 1);
+        assert_eq!(metrics.queue_depth, capacity);
+        assert_eq!(metrics.wakes, (capacity + 2) as u64);
     }
 }

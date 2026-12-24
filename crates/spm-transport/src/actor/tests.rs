@@ -103,13 +103,15 @@ fn action(actor: &mut Actor, token: Token, method: RpcMethod) -> RequestId {
         .sink
         .test_operation(token, route().owner, route().generation);
     let id = RequestId::new();
+    let sent_at = Instant::now();
     actor.pending_operations.insert(
         id,
         PendingOperation {
             local: token,
             route: route(),
             method,
-            deadline: Instant::now() + OPERATION_TIMEOUT,
+            sent_at,
+            deadline: sent_at + OPERATION_TIMEOUT,
         },
     );
     id
