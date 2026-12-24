@@ -13,8 +13,57 @@ use pecofence_render::fence_chrome::FenceStyle;
 use pecofence_render::{Image, MonitorBackdrop, Theme, ThemeMode, WallpaperPosition};
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Mutex, OnceLock, mpsc};
 use std::time::Instant;
 use windows_core::Result;
+
+enum WallpaperJobResult {
+    Unchanged,
+    SolidFallback {
+        generation: u64,
+        signature: String,
+        elapsed_ms: u128,
+        reason: String,
+    },
+    Updated {
+        generation: u64,
+        signature: String,
+        backdrops: Vec<MonitorBackdrop>,
+        elapsed_ms: u128,
+        reason: String,
+    },
+    Failed {
+        generation: u64,
+        reason: String,
+        error: String,
+    },
+}
+
+static WALLPAPER_IN_FLIGHT: AtomicBool = AtomicBool::new(false);
+static WALLPAPER_GEN: AtomicU64 = AtomicU64::new(0);
+
+struct InFlightGuard;
+impl Drop for InFlightGuard {
+    fn drop(&mut self) {
+        WALLPAPER_IN_FLIGHT.store(false, Ordering::Release);
+    }
+}
+
+fn wallpaper_channel() -> (
+    &'static mpsc::Sender<WallpaperJobResult>,
+    &'static Mutex<mpsc::Receiver<WallpaperJobResult>>,
+) {
+    static CHANNEL: OnceLock<(
+        mpsc::Sender<WallpaperJobResult>,
+        Mutex<mpsc::Receiver<WallpaperJobResult>>,
+    )> = OnceLock::new();
+    let (tx, rx) = CHANNEL.get_or_init(|| {
+        let (tx, rx) = mpsc::channel();
+        (tx, Mutex::new(rx))
+    });
+    (tx, rx)
+}
 
 /// The theme for `mode`, retinted with the user's accent when it could be read (WinUI
 /// AccentFillColorDefault: AccentLight2 on dark, AccentDark1 on light).
@@ -323,43 +372,185 @@ pub(super) fn tray_icon_image(size: i32, accent: [u8; 3], _dark: bool) -> Vec<u8
 impl App {
     /// Wallpaper-only refresh: reuse a recent desktop's pixels and preserve icon/geometry
     /// caches. Failed reads must not advance the signature, so the next check can retry.
+    ///
+    /// Runs COM wallpaper query, WIC decode, and CPU backdrop blur off the UI thread so
+    /// periodic polls and desktop-switch notifications never stall input or painting.
     pub(super) fn check_wallpaper(&mut self, reason: &str) {
-        let Ok(snapshot) = wallpaper_snapshot(self.wallpaper_override.as_deref()) else {
-            return;
-        };
-        let signature = snapshot.signature();
-        if self.wallpaper_sig.as_ref() == Some(&signature) {
+        let current_gen = WALLPAPER_GEN.load(Ordering::Acquire);
+        let (_, rx) = wallpaper_channel();
+        let mut drained = false;
+        if let Ok(guard) = rx.try_lock() {
+            while let Ok(result) = guard.try_recv() {
+                drained = true;
+                match result {
+                    WallpaperJobResult::Unchanged => {}
+                    WallpaperJobResult::Failed {
+                        generation,
+                        reason,
+                        error,
+                    } => {
+                        if generation == current_gen {
+                            tracing::debug!(
+                                reason,
+                                %error,
+                                "wallpaper not ready; retaining last backdrop"
+                            );
+                        }
+                    }
+                    WallpaperJobResult::SolidFallback {
+                        generation,
+                        signature,
+                        elapsed_ms,
+                        reason,
+                    } => {
+                        if generation != current_gen {
+                            continue;
+                        }
+                        let backdrops = Rc::new(BackdropSets::default());
+                        self.wallpaper_cache
+                            .insert(signature.clone(), backdrops.clone());
+                        self.wallpaper_sig = Some(signature);
+                        *self.ctx.backdrops.borrow_mut() = backdrops.clone();
+                        for window in self.fences.values() {
+                            window.set_backdrops(backdrops.clone());
+                        }
+                        tracing::info!(
+                            reason,
+                            cache_hit = false,
+                            elapsed_ms,
+                            "wallpaper refreshed"
+                        );
+                    }
+                    WallpaperJobResult::Updated {
+                        generation,
+                        signature,
+                        backdrops,
+                        elapsed_ms,
+                        reason,
+                    } => {
+                        if generation != current_gen {
+                            continue;
+                        }
+                        let (backdrops, cache_hit) = match self.wallpaper_cache.get(&signature) {
+                            Some(cached) => (cached, true),
+                            None => {
+                                let backdrops = Rc::new(BackdropSets {
+                                    acrylic: Rc::new(backdrops),
+                                });
+                                self.wallpaper_cache
+                                    .insert(signature.clone(), backdrops.clone());
+                                (backdrops, false)
+                            }
+                        };
+                        self.wallpaper_sig = Some(signature);
+                        *self.ctx.backdrops.borrow_mut() = backdrops.clone();
+                        for window in self.fences.values() {
+                            window.set_backdrops(backdrops.clone());
+                        }
+                        tracing::info!(reason, cache_hit, elapsed_ms, "wallpaper refreshed");
+                    }
+                }
+            }
+        }
+        if drained {
             return;
         }
-        let started = Instant::now();
-        let cached = self.wallpaper_cache.get(&signature);
-        let cache_hit = cached.is_some();
-        let backdrops = match cached {
-            Some(backdrops) => backdrops,
-            None => match build_snapshot_backdrops(&self.ctx.theme.borrow(), &snapshot, &signature)
-            {
-                Ok(backdrops) => {
-                    self.wallpaper_cache
-                        .insert(signature.clone(), backdrops.clone());
-                    backdrops
-                }
-                Err(error) => {
-                    tracing::debug!(reason, %error, "wallpaper not ready; retaining last backdrop");
+        if WALLPAPER_IN_FLIGHT
+            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+            .is_err()
+        {
+            return;
+        }
+
+        let theme = *self.ctx.theme.borrow();
+        let override_path = self.wallpaper_override.clone();
+        let expected_sig = self.wallpaper_sig.clone();
+        let reason_owned = reason.to_owned();
+        let hwnd_raw = self.control.hwnd().0 as isize;
+        let (tx, _) = wallpaper_channel();
+        let tx = tx.clone();
+
+        let spawned = std::thread::Builder::new()
+            .name("pecofence-wallpaper".into())
+            .spawn(move || {
+                let _in_flight = InFlightGuard;
+                let _com = match pecofence_platform::com::MtaGuard::init() {
+                    Ok(guard) => guard,
+                    Err(error) => {
+                        let _ = tx.send(WallpaperJobResult::Failed {
+                            generation: current_gen,
+                            reason: reason_owned,
+                            error: error.to_string(),
+                        });
+                        return;
+                    }
+                };
+                let Ok(snapshot) = wallpaper_snapshot(override_path.as_deref()) else {
+                    let _ = tx.send(WallpaperJobResult::Unchanged);
+                    return;
+                };
+                let signature = snapshot.signature();
+                if expected_sig.as_deref() == Some(signature.as_str()) {
+                    let _ = tx.send(WallpaperJobResult::Unchanged);
                     return;
                 }
-            },
-        };
-        self.wallpaper_sig = Some(signature);
-        *self.ctx.backdrops.borrow_mut() = backdrops.clone();
-        for window in self.fences.values() {
-            window.set_backdrops(backdrops.clone());
+                let started = Instant::now();
+                if pecofence_core::brand::var_os("PECOFENCE_SOLID").is_some() {
+                    let _ = tx.send(WallpaperJobResult::SolidFallback {
+                        generation: current_gen,
+                        signature,
+                        elapsed_ms: started.elapsed().as_millis(),
+                        reason: reason_owned,
+                    });
+                    if current_gen == WALLPAPER_GEN.load(Ordering::Acquire) {
+                        window::post_message(
+                            pecofence_platform::HWND(hwnd_raw as *mut core::ffi::c_void),
+                            WM_APP_WALLPAPER,
+                            0,
+                            0,
+                        );
+                    }
+                    return;
+                }
+                match build_backdrops(&theme, &snapshot) {
+                    Ok(backdrops) => {
+                        if signature != snapshot.signature() {
+                            let _ = tx.send(WallpaperJobResult::Failed {
+                                generation: current_gen,
+                                reason: reason_owned,
+                                error: "wallpaper changed during decode".into(),
+                            });
+                            return;
+                        }
+                        let _ = tx.send(WallpaperJobResult::Updated {
+                            generation: current_gen,
+                            signature,
+                            backdrops,
+                            elapsed_ms: started.elapsed().as_millis(),
+                            reason: reason_owned,
+                        });
+                        if current_gen == WALLPAPER_GEN.load(Ordering::Acquire) {
+                            window::post_message(
+                                pecofence_platform::HWND(hwnd_raw as *mut core::ffi::c_void),
+                                WM_APP_WALLPAPER,
+                                0,
+                                0,
+                            );
+                        }
+                    }
+                    Err(error) => {
+                        let _ = tx.send(WallpaperJobResult::Failed {
+                            generation: current_gen,
+                            reason: reason_owned,
+                            error: error.to_string(),
+                        });
+                    }
+                }
+            });
+        if let Err(error) = spawned {
+            WALLPAPER_IN_FLIGHT.store(false, Ordering::Release);
+            tracing::warn!(reason, %error, "failed to spawn wallpaper worker thread");
         }
-        tracing::info!(
-            reason,
-            cache_hit,
-            elapsed_ms = started.elapsed().as_millis(),
-            "wallpaper refreshed"
-        );
     }
 
     pub(super) fn on_system_settings_changed(&mut self) {
@@ -476,7 +667,9 @@ impl App {
         // The wallpaper sets are accent-independent and expensive: rebuild them only for a
         // mode change (or a forced refresh), not for a Settings › Colours retint.
         let backdrops = if theme_changed || force {
-            // Theme/DPI/layout changes invalidate cached material recipes and coordinates.
+            // Theme/DPI/layout changes invalidate cached material recipes, coordinates,
+            // and any in-flight background wallpaper job.
+            WALLPAPER_GEN.fetch_add(1, Ordering::AcqRel);
             self.wallpaper_cache.clear();
             match build_backdrop_sets(&theme, self.wallpaper_override.as_deref()) {
                 Ok((backdrops, signature)) => {
