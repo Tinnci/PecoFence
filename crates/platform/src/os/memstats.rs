@@ -129,6 +129,37 @@ struct MEMORYSTATUSEX {
 
 windows_core::link!("kernel32.dll" "system" fn GlobalMemoryStatusEx(lpbuffer: *mut MEMORYSTATUSEX) -> windows_core::BOOL);
 
+const GR_GDIOBJECTS: u32 = 0;
+const GR_USEROBJECTS: u32 = 1;
+
+windows_core::link!("user32.dll" "system" fn GetGuiResources(hprocess: HANDLE, uiflags: u32) -> u32);
+
+/// Current process GUI resource handle counts from `GetGuiResources`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct GuiResourceCounts {
+    /// Count of GDI objects held by the current process (`GR_GDIOBJECTS`).
+    pub gdi_handles: u32,
+    /// Count of USER objects held by the current process (`GR_USEROBJECTS`).
+    pub user_handles: u32,
+}
+
+impl GuiResourceCounts {
+    pub fn current() -> Option<Self> {
+        // SAFETY: `GetCurrentProcess()` returns the current process pseudo-handle and
+        // `GetGuiResources` takes plain scalar flags.
+        let process = unsafe { GetCurrentProcess() };
+        let gdi_handles = unsafe { GetGuiResources(process, GR_GDIOBJECTS) };
+        let user_handles = unsafe { GetGuiResources(process, GR_USEROBJECTS) };
+        if gdi_handles == 0 && user_handles == 0 {
+            return None;
+        }
+        Some(Self {
+            gdi_handles,
+            user_handles,
+        })
+    }
+}
+
 impl SystemMemoryStats {
     pub fn current() -> Option<Self> {
         let mut status = MEMORYSTATUSEX {

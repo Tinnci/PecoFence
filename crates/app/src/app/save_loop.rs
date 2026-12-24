@@ -4,10 +4,16 @@ use super::App;
 use crate::commands::WM_APP_FS_CHANGED;
 use pecofence_core::persistence::{Closing, WriteResult};
 use pecofence_platform::window;
+use std::cell::Cell;
+use std::time::Instant;
 
 pub(super) const TIMER_PERSISTENCE: usize = 53;
 pub(super) const TIMER_EXIT_WATCHDOG: usize = 58;
 const EXIT_WATCHDOG_MS: u32 = 3000;
+
+thread_local! {
+    static INFLIGHT_SAVE_START: Cell<Option<(u64, Instant)>> = const { Cell::new(None) };
+}
 
 impl App {
     pub(super) fn mutations_allowed(&self) -> bool {
@@ -41,7 +47,18 @@ impl App {
 
     fn receive_save(&mut self, result: WriteResult) {
         if !self.persistence.accept(&result) {
+            tracing::warn!(ticket = result.ticket.id, "persistence.discarded");
             return;
+        }
+        let ticket = result.ticket.id;
+        let replace = result.ticket.replace;
+        let latency_ms = INFLIGHT_SAVE_START.with(|slot| match slot.take() {
+            Some((id, started)) if id == ticket => started.elapsed().as_millis() as u64,
+            _ => 0,
+        });
+        match &result.outcome {
+            Ok(_) => tracing::info!(ticket, replace, latency_ms, "persistence.saved"),
+            Err(error) => tracing::error!(ticket, %error, "persistence.failed"),
         }
         let stamp = result.ticket.stamp;
         let accepted = self.state.apply_save_result(result);
@@ -76,6 +93,7 @@ impl App {
             if let Some(plan) = self.state.prepare_save() {
                 if let Some(request) = self.persistence.start(plan) {
                     let ticket = request.ticket;
+                    INFLIGHT_SAVE_START.with(|slot| slot.set(Some((ticket.id, Instant::now()))));
                     if let Err(error) = self.writer.submit(request) {
                         self.receive_save(WriteResult {
                             ticket,
@@ -111,6 +129,7 @@ impl App {
                 SaveFailureChoice::Discard => {
                     // No write is in flight when this choice is offered.
                     if self.persistence.discard_failed() {
+                        tracing::warn!(ticket = 0u64, "persistence.discarded");
                         self.finish_document_close();
                         return;
                     }
