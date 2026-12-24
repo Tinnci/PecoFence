@@ -66,6 +66,9 @@ pub struct Session {
     /// Bounded error message when `exit` is `StartupError` or `FatalError`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    /// Correlation identifier generated per process session.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session_id: Option<String>,
 }
 
 impl Session {
@@ -91,6 +94,7 @@ impl Session {
             unsaved: false,
             exit_code: None,
             error: None,
+            session_id: Some(uuid::Uuid::new_v4().to_string()),
         }
     }
 
@@ -165,6 +169,80 @@ pub fn store(path: &Path, session: &Session) -> io::Result<()> {
     std::fs::rename(&temp, path).inspect_err(|_| {
         let _ = std::fs::remove_file(&temp);
     })
+}
+
+/// Folds user-specific home directory prefixes (`C:\Users\<name>\...` or `/home/<name>/...`)
+/// to `%USERPROFILE%\...` or `~/...` for privacy-safe logs and diagnostics.
+pub fn redact_user_path(path: &str) -> String {
+    let bytes = path.as_bytes();
+    // Match `<drive>:\Users\<name>` or `<drive>:/Users\<name>` (case-insensitive `Users`).
+    if bytes.len() >= 9 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' {
+        let sep = bytes[2];
+        if (sep == b'\\' || sep == b'/') && path[3..].len() >= 6 {
+            let after_drive = &path[3..];
+            if after_drive.len() >= 6
+                && after_drive[..5].eq_ignore_ascii_case("users")
+                && matches!(after_drive.as_bytes()[5], b'\\' | b'/')
+            {
+                let rest = &after_drive[6..];
+                if let Some(end) = rest.find(['\\', '/']) {
+                    if end > 0 {
+                        return format!("%USERPROFILE%{}", &rest[end..]);
+                    }
+                } else if !rest.is_empty() {
+                    return "%USERPROFILE%".to_string();
+                }
+            }
+        }
+    }
+    if let Some(rest) = path.strip_prefix("/home/") {
+        if let Some(end) = rest.find('/') {
+            if end > 0 {
+                return format!("~{}", &rest[end..]);
+            }
+        } else if !rest.is_empty() {
+            return "~".to_string();
+        }
+    }
+    path.to_string()
+}
+
+/// Masks Windows SID segments like `S-1-5-21-...-500` in pipe endpoints or log strings
+/// to `S-1-5-...-REDACTED`.
+pub fn redact_endpoint(endpoint: &str) -> String {
+    const PREFIX: &str = "S-1-5-";
+    let mut out = String::with_capacity(endpoint.len());
+    let mut rest = endpoint;
+    while let Some(pos) = rest.find(PREFIX) {
+        out.push_str(&rest[..pos]);
+        let after = &rest[pos + PREFIX.len()..];
+        let bytes = after.as_bytes();
+        let mut idx = 0;
+        while idx < bytes.len() && bytes[idx].is_ascii_digit() {
+            idx += 1;
+        }
+        let mut groups = usize::from(idx > 0);
+        while idx < bytes.len() && bytes[idx] == b'-' {
+            let mut next = idx + 1;
+            while next < bytes.len() && bytes[next].is_ascii_digit() {
+                next += 1;
+            }
+            if next == idx + 1 {
+                break;
+            }
+            groups += 1;
+            idx = next;
+        }
+        if groups >= 2 {
+            out.push_str("S-1-5-...-REDACTED");
+            rest = &after[idx..];
+        } else {
+            out.push_str(PREFIX);
+            rest = after;
+        }
+    }
+    out.push_str(rest);
+    out
 }
 
 #[cfg(test)]
@@ -303,5 +381,87 @@ mod tests {
         assert_eq!(exit_code_reason(0), None);
         assert_eq!(exit_code_reason(1), None);
         assert_eq!(exit_code_reason(0xDEAD_BEEF), None);
+    }
+
+    #[test]
+    fn session_id_is_populated_and_backward_compatible() {
+        let first = sample();
+        let second = sample();
+        let id1 = first.session_id.as_deref().expect("session_id populated");
+        let id2 = second.session_id.as_deref().expect("session_id populated");
+        assert_ne!(id1, id2);
+        assert!(uuid::Uuid::parse_str(id1).is_ok());
+
+        let json = serde_json::to_string(&first).unwrap();
+        assert!(json.contains("\"sessionId\""));
+        let decoded: Session = serde_json::from_str(&json).unwrap();
+        assert_eq!(decoded.session_id, first.session_id);
+
+        let legacy = r#"{
+            "schema": 1,
+            "pid": 42,
+            "exe": "C:\\PecoFence\\pecofence.exe",
+            "version": "0.1.0",
+            "configDir": "C:\\Users\\a\\AppData\\Roaming\\PecoFence",
+            "startedAt": 1000,
+            "state": "exited",
+            "watchdogPid": null,
+            "endedAt": 1010,
+            "exit": "normal",
+            "unsaved": false,
+            "exitCode": null
+        }"#;
+        let decoded_legacy: Session = serde_json::from_str(legacy).unwrap();
+        assert_eq!(decoded_legacy.session_id, None);
+        let reserialized = serde_json::to_string(&decoded_legacy).unwrap();
+        assert!(
+            !reserialized.contains("\"sessionId\""),
+            "None session_id should be omitted when serializing"
+        );
+    }
+
+    #[test]
+    fn redact_user_path_folds_windows_and_unix_homes() {
+        assert_eq!(
+            redact_user_path(r"C:\Users\Alice\AppData\Roaming\PecoFence"),
+            r"%USERPROFILE%\AppData\Roaming\PecoFence"
+        );
+        assert_eq!(
+            redact_user_path(r"d:\users\bob"),
+            "%USERPROFILE%"
+        );
+        assert_eq!(
+            redact_user_path("C:/Users/Alice/Desktop/notes.txt"),
+            "%USERPROFILE%/Desktop/notes.txt"
+        );
+        assert_eq!(
+            redact_user_path("/home/alice/.config/pecofence"),
+            "~/.config/pecofence"
+        );
+        assert_eq!(redact_user_path("/home/alice"), "~");
+        assert_eq!(
+            redact_user_path(r"C:\Program Files\PecoFence\pecofence.exe"),
+            r"C:\Program Files\PecoFence\pecofence.exe"
+        );
+        assert_eq!(redact_user_path("/usr/local/bin/pecofence"), "/usr/local/bin/pecofence");
+        assert_eq!(redact_user_path(r"C:\Users\"), r"C:\Users\");
+        assert_eq!(redact_user_path("/home/"), "/home/");
+    }
+
+    #[test]
+    fn redact_endpoint_masks_windows_sids() {
+        assert_eq!(
+            redact_endpoint(r"\\.\pipe\spm-S-1-5-21-1234567890-2345678901-3456789012-500"),
+            r"\\.\pipe\spm-S-1-5-...-REDACTED"
+        );
+        assert_eq!(
+            redact_endpoint(r"\\.\pipe\spm-S-1-5-21-111-222-333-1001-v2"),
+            r"\\.\pipe\spm-S-1-5-...-REDACTED-v2"
+        );
+        assert_eq!(
+            redact_endpoint(r"\\.\pipe\spm-local"),
+            r"\\.\pipe\spm-local"
+        );
+        assert_eq!(redact_endpoint("S-1-5-18"), "S-1-5-18");
     }
 }

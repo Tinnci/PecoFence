@@ -139,7 +139,14 @@ impl App {
                     // User resizing and explicit icon/spacing changes still snap normally.
                     self.apply_fence_view_with_snap(host, false);
                 }
-                Err(e) => tracing::error!(title = %fence.title, error = %e, "fence window failed"),
+                Err(e) => tracing::error!(
+                    container_id = ?host,
+                    content_id = ?active,
+                    kind = ?shown.kind,
+                    title_len = fence.title.chars().count(),
+                    error = %e,
+                    "fence window failed"
+                ),
             }
         }
         self.reconcile_panel_mounts();

@@ -33,6 +33,44 @@ use tokio::sync::mpsc;
 
 const OPERATION_TIMEOUT: Duration = Duration::from_secs(15);
 
+/// Masks Windows SID segments like `S-1-5-21-...-500` in endpoints written to logs.
+#[cfg_attr(not(any(windows, test)), allow(dead_code))]
+fn redact_endpoint(endpoint: &str) -> String {
+    const PREFIX: &str = "S-1-5-";
+    let mut out = String::with_capacity(endpoint.len());
+    let mut rest = endpoint;
+    while let Some(pos) = rest.find(PREFIX) {
+        out.push_str(&rest[..pos]);
+        let after = &rest[pos + PREFIX.len()..];
+        let bytes = after.as_bytes();
+        let mut idx = 0;
+        while idx < bytes.len() && bytes[idx].is_ascii_digit() {
+            idx += 1;
+        }
+        let mut groups = usize::from(idx > 0);
+        while idx < bytes.len() && bytes[idx] == b'-' {
+            let mut next = idx + 1;
+            while next < bytes.len() && bytes[next].is_ascii_digit() {
+                next += 1;
+            }
+            if next == idx + 1 {
+                break;
+            }
+            groups += 1;
+            idx = next;
+        }
+        if groups >= 2 {
+            out.push_str("S-1-5-...-REDACTED");
+            rest = &after[idx..];
+        } else {
+            out.push_str(PREFIX);
+            rest = after;
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
 /// Keep retrying independently of diagnostics: warn on the first/changed error,
 /// then summarize a persistent outage at debug level at most once every five minutes.
 #[derive(Debug, PartialEq, Eq)]
@@ -105,7 +143,7 @@ pub async fn run(
     sink: Arc<PipeState>,
     cancel: CancellationToken,
 ) {
-    let endpoint_for_log = endpoint.clone();
+    let endpoint_for_log = redact_endpoint(&endpoint);
     let mut actor = Actor {
         endpoint,
         receivers,
@@ -202,7 +240,7 @@ impl Actor {
     fn set_state(&self, state: ConnectionState) {
         let previous = self.connection_state.swap(state as u8, Ordering::AcqRel);
         if previous != state as u8 {
-            tracing::info!(?state, endpoint = %self.endpoint, "transport.connection_state");
+            tracing::info!(?state, endpoint = %redact_endpoint(&self.endpoint), "transport.connection_state");
         }
     }
 
@@ -746,5 +784,24 @@ impl Actor {
                 );
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod redact_tests {
+    use super::redact_endpoint;
+
+    #[test]
+    fn masks_windows_user_sid_segments() {
+        assert_eq!(
+            redact_endpoint(r"\\.\pipe\spm-S-1-5-21-1234567890-2345678901-3456789012-500"),
+            r"\\.\pipe\spm-S-1-5-...-REDACTED"
+        );
+        assert_eq!(
+            redact_endpoint(r"\\.\pipe\spm-S-1-5-21-111-222-333-1001-main"),
+            r"\\.\pipe\spm-S-1-5-...-REDACTED-main"
+        );
+        assert_eq!(redact_endpoint(r"\\.\pipe\spm-local"), r"\\.\pipe\spm-local");
+        assert_eq!(redact_endpoint("S-1-5-18"), "S-1-5-18");
     }
 }
