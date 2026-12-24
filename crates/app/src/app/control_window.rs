@@ -34,28 +34,6 @@ pub(super) const TIMER_WALLPAPER_POLL: usize = 50;
 /// Read only the 16-byte desktop identity, never images/COM, while otherwise idle.
 pub(super) const TIMER_DESKTOP_ID: usize = 51;
 
-fn gui_resource_counts() -> (u32, u32) {
-    const GR_GDIOBJECTS: u32 = 0;
-    const GR_USEROBJECTS: u32 = 1;
-    #[link(name = "kernel32")]
-    unsafe extern "system" {
-        fn GetCurrentProcess() -> *mut core::ffi::c_void;
-    }
-    #[link(name = "user32")]
-    unsafe extern "system" {
-        fn GetGuiResources(h_process: *mut core::ffi::c_void, ui_flags: u32) -> u32;
-    }
-    // SAFETY: `GetCurrentProcess` returns a pseudo-handle valid for the calling process,
-    // and `GetGuiResources` is a read-only count query with documented flag constants.
-    unsafe {
-        let proc = GetCurrentProcess();
-        (
-            GetGuiResources(proc, GR_GDIOBJECTS),
-            GetGuiResources(proc, GR_USEROBJECTS),
-        )
-    }
-}
-
 pub(super) fn build_control_handler(
     cell: AppCell,
     queue: CommandQueue,
@@ -187,7 +165,11 @@ pub(super) fn build_control_handler(
                             })
                         })
                         .collect();
-                    let (gdi_handles, user_handles) = gui_resource_counts();
+                    let gui_counts =
+                        pecofence_platform::os::memstats::GuiResourceCounts::current();
+                    let gdi_handles = gui_counts.map(|g| g.gdi_handles).unwrap_or(0);
+                    let user_handles = gui_counts.map(|g| g.user_handles).unwrap_or(0);
+                    let high_water = super::housekeeping::high_water_snapshot();
                     let dropped_log_events = crate::logging::dropped_events();
                     let mut anomalies = Vec::new();
                     if borrowed {
@@ -258,6 +240,15 @@ pub(super) fn build_control_handler(
                         "handles": {
                             "gdiHandles": gdi_handles,
                             "userHandles": user_handles,
+                        },
+                        "highWater": {
+                            "peakPrivateCommitMb": high_water.peak_private_commit_mb,
+                            "peakPrivateWsMb": high_water.peak_private_ws_mb,
+                            "peakGdiHandles": high_water.peak_gdi_handles,
+                            "peakUserHandles": high_water.peak_user_handles,
+                            "samples": high_water.samples,
+                            "commitGrowthStreak": high_water.commit_growth_streak,
+                            "handleGrowthStreak": high_water.handle_growth_streak,
                         },
                         "systemMemory": system_memory_json,
                         "runtime": runtime_json,

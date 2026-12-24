@@ -16,10 +16,168 @@ const MEMORY_LOAD_RECOVER_PERCENT: u32 = 85;
 const GUI_HANDLE_WARN_COUNT: u32 = 8000;
 const GUI_HANDLE_RECOVER_COUNT: u32 = 6000;
 const PROCESS_HIGH_WS_MB: f64 = 512.0;
+const HEARTBEAT_BASELINE_INTERVAL: u64 = 15;
+const GROWTH_STREAK_THRESHOLD: u32 = 5;
+const COMMIT_GROWTH_WARN_MB: f64 = 25.0;
+const HANDLE_GROWTH_WARN_COUNT: u32 = 200;
+const GROWTH_WARN_COOLDOWN_SAMPLES: u64 = 5;
 
 thread_local! {
     static LAST_MEMORY_HEARTBEAT: Cell<Option<Instant>> = const { Cell::new(None) };
     static MEMORY_PRESSURE_HIGH: Cell<bool> = const { Cell::new(false) };
+    static HIGH_WATER: Cell<HighWaterState> = const { Cell::new(HighWaterState::new()) };
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(in crate::app) struct HighWaterSnapshot {
+    pub peak_private_commit_mb: f64,
+    pub peak_private_ws_mb: f64,
+    pub peak_gdi_handles: u32,
+    pub peak_user_handles: u32,
+    pub samples: u64,
+    pub commit_growth_streak: u32,
+    pub handle_growth_streak: u32,
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+struct HighWaterState {
+    peak_private_commit_mb: f64,
+    peak_private_ws_mb: f64,
+    peak_gdi_handles: u32,
+    peak_user_handles: u32,
+    samples: u64,
+    commit_growth_streak: u32,
+    handle_growth_streak: u32,
+    last_private_commit_mb: Option<f64>,
+    last_total_handles: Option<u32>,
+    start_private_commit_mb: Option<f64>,
+    start_total_handles: Option<u32>,
+    last_growth_warn_sample: Option<u64>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct HighWaterEvents {
+    baseline_due: bool,
+    emit_growth_warn: bool,
+    commit_growth_mb: f64,
+    handle_growth: u32,
+}
+
+impl HighWaterState {
+    const fn new() -> Self {
+        Self {
+            peak_private_commit_mb: 0.0,
+            peak_private_ws_mb: 0.0,
+            peak_gdi_handles: 0,
+            peak_user_handles: 0,
+            samples: 0,
+            commit_growth_streak: 0,
+            handle_growth_streak: 0,
+            last_private_commit_mb: None,
+            last_total_handles: None,
+            start_private_commit_mb: None,
+            start_total_handles: None,
+            last_growth_warn_sample: None,
+        }
+    }
+
+    fn record(
+        &mut self,
+        private_commit_mb: Option<f64>,
+        private_ws_mb: Option<f64>,
+        gdi_handles: Option<u32>,
+        user_handles: Option<u32>,
+    ) -> HighWaterEvents {
+        self.samples = self.samples.saturating_add(1);
+
+        if let Some(mb) = private_commit_mb {
+            self.peak_private_commit_mb = self.peak_private_commit_mb.max(mb);
+            match self.last_private_commit_mb {
+                Some(prev) if mb > prev => {
+                    self.commit_growth_streak = self.commit_growth_streak.saturating_add(1);
+                    self.start_private_commit_mb.get_or_insert(prev);
+                }
+                _ => {
+                    self.commit_growth_streak = 0;
+                    self.start_private_commit_mb = Some(mb);
+                }
+            }
+            self.last_private_commit_mb = Some(mb);
+        }
+        if let Some(mb) = private_ws_mb {
+            self.peak_private_ws_mb = self.peak_private_ws_mb.max(mb);
+        }
+        if let Some(gdi) = gdi_handles {
+            self.peak_gdi_handles = self.peak_gdi_handles.max(gdi);
+        }
+        if let Some(user) = user_handles {
+            self.peak_user_handles = self.peak_user_handles.max(user);
+        }
+
+        let total_handles = match (gdi_handles, user_handles) {
+            (Some(g), Some(u)) => Some(g.saturating_add(u)),
+            (Some(g), None) => Some(g),
+            (None, Some(u)) => Some(u),
+            (None, None) => None,
+        };
+        if let Some(total) = total_handles {
+            match self.last_total_handles {
+                Some(prev) if total > prev => {
+                    self.handle_growth_streak = self.handle_growth_streak.saturating_add(1);
+                    self.start_total_handles.get_or_insert(prev);
+                }
+                _ => {
+                    self.handle_growth_streak = 0;
+                    self.start_total_handles = Some(total);
+                }
+            }
+            self.last_total_handles = Some(total);
+        }
+
+        let commit_growth_mb = match (private_commit_mb, self.start_private_commit_mb) {
+            (Some(curr), Some(start)) if self.commit_growth_streak > 0 => (curr - start).max(0.0),
+            _ => 0.0,
+        };
+        let handle_growth = match (total_handles, self.start_total_handles) {
+            (Some(curr), Some(start)) if self.handle_growth_streak > 0 => curr.saturating_sub(start),
+            _ => 0,
+        };
+
+        let sustained = (self.commit_growth_streak >= GROWTH_STREAK_THRESHOLD
+            && commit_growth_mb >= COMMIT_GROWTH_WARN_MB)
+            || (self.handle_growth_streak >= GROWTH_STREAK_THRESHOLD
+                && handle_growth >= HANDLE_GROWTH_WARN_COUNT);
+        let cooldown_ok = self
+            .last_growth_warn_sample
+            .is_none_or(|prev| self.samples.saturating_sub(prev) >= GROWTH_WARN_COOLDOWN_SAMPLES);
+        let emit_growth_warn = sustained && cooldown_ok;
+        if emit_growth_warn {
+            self.last_growth_warn_sample = Some(self.samples);
+        }
+
+        HighWaterEvents {
+            baseline_due: self.samples.is_multiple_of(HEARTBEAT_BASELINE_INTERVAL),
+            emit_growth_warn,
+            commit_growth_mb,
+            handle_growth,
+        }
+    }
+
+    fn snapshot(&self) -> HighWaterSnapshot {
+        HighWaterSnapshot {
+            peak_private_commit_mb: self.peak_private_commit_mb,
+            peak_private_ws_mb: self.peak_private_ws_mb,
+            peak_gdi_handles: self.peak_gdi_handles,
+            peak_user_handles: self.peak_user_handles,
+            samples: self.samples,
+            commit_growth_streak: self.commit_growth_streak,
+            handle_growth_streak: self.handle_growth_streak,
+        }
+    }
+}
+
+pub(in crate::app) fn high_water_snapshot() -> HighWaterSnapshot {
+    HIGH_WATER.with(|slot| slot.get().snapshot())
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -136,6 +294,30 @@ fn maybe_log_memory_heartbeat() {
     let gdi_handles = gui.map(|g| g.gdi_handles);
     let user_handles = gui.map(|g| g.user_handles);
 
+    let (hw_events, hw) = HIGH_WATER.with(|slot| {
+        let mut state = slot.get();
+        let events = state.record(private_commit_mb, private_ws_mb, gdi_handles, user_handles);
+        slot.set(state);
+        (events, state.snapshot())
+    });
+
+    if hw_events.emit_growth_warn {
+        tracing::warn!(
+            samples = hw.samples,
+            private_commit_mb = %fmt_mb(private_commit_mb),
+            peak_private_commit_mb = %format!("{:.1}", hw.peak_private_commit_mb),
+            commit_growth_streak = hw.commit_growth_streak,
+            commit_growth_mb = %format!("{:.1}", hw_events.commit_growth_mb),
+            private_ws_mb = %fmt_mb(private_ws_mb),
+            peak_private_ws_mb = %format!("{:.1}", hw.peak_private_ws_mb),
+            gdi_handles = %fmt_u32(gdi_handles),
+            user_handles = %fmt_u32(user_handles),
+            handle_growth_streak = hw.handle_growth_streak,
+            handle_growth = hw_events.handle_growth,
+            "memory heartbeat: sustained resource growth"
+        );
+    }
+
     let sample = PressureSample {
         commit_pct,
         memory_load_pct,
@@ -191,6 +373,23 @@ fn maybe_log_memory_heartbeat() {
                 gdi_handles = %fmt_u32(gdi_handles),
                 user_handles = %fmt_u32(user_handles),
                 "memory heartbeat: pressure cleared"
+            );
+        }
+        PressureTransition::Steady if hw_events.baseline_due => {
+            tracing::info!(
+                samples = hw.samples,
+                private_ws_mb = %fmt_mb(private_ws_mb),
+                peak_private_ws_mb = %format!("{:.1}", hw.peak_private_ws_mb),
+                private_commit_mb = %fmt_mb(private_commit_mb),
+                peak_private_commit_mb = %format!("{:.1}", hw.peak_private_commit_mb),
+                shared_commit_mb = %fmt_mb(shared_commit_mb),
+                memory_load_pct = %fmt_u32(memory_load_pct),
+                commit_pct = %fmt_mb(commit_pct),
+                gdi_handles = %fmt_u32(gdi_handles),
+                peak_gdi_handles = hw.peak_gdi_handles,
+                user_handles = %fmt_u32(user_handles),
+                peak_user_handles = hw.peak_user_handles,
+                "memory heartbeat: baseline"
             );
         }
         PressureTransition::Steady => {
@@ -488,5 +687,71 @@ mod tests {
         assert_eq!(pressure_attribution(Some(768.5)), "process_high");
         assert_eq!(pressure_attribution(Some(511.9)), "host_pressure");
         assert_eq!(pressure_attribution(None), "host_pressure");
+    }
+
+    #[test]
+    fn high_water_detects_sustained_commit_growth_and_rate_limits() {
+        let mut state = HighWaterState::new();
+        // Baseline sample plus 4 increases: streak reaches 4 (below threshold of 5).
+        for i in 0..5 {
+            let ev = state.record(Some(100.0 + i as f64 * 6.0), Some(80.0), Some(100), Some(100));
+            assert!(!ev.emit_growth_warn);
+        }
+        assert_eq!(state.commit_growth_streak, 4);
+
+        // 5th consecutive increase: +30.0 MB >= 25.0 MB -> triggers warning.
+        let ev5 = state.record(Some(130.0), Some(110.0), Some(100), Some(100));
+        assert!(ev5.emit_growth_warn);
+        assert_eq!(state.commit_growth_streak, 5);
+        assert_eq!(ev5.commit_growth_mb, 30.0);
+        assert_eq!(state.peak_private_commit_mb, 130.0);
+        assert_eq!(state.peak_private_ws_mb, 110.0);
+
+        // Next 4 increases are suppressed by cooldown.
+        for i in 1..=4 {
+            let ev = state.record(Some(130.0 + i as f64 * 6.0), Some(110.0), Some(100), Some(100));
+            assert!(!ev.emit_growth_warn);
+        }
+        // 5th sample after last warn emits again.
+        let ev_again = state.record(Some(160.0), Some(110.0), Some(100), Some(100));
+        assert!(ev_again.emit_growth_warn);
+    }
+
+    #[test]
+    fn high_water_resets_streak_on_flat_or_drop_and_detects_handle_growth() {
+        let mut state = HighWaterState::new();
+        let _ = state.record(Some(100.0), Some(50.0), Some(200), Some(100));
+        for i in 1..=4 {
+            let ev = state.record(
+                Some(100.0 + i as f64 * 10.0),
+                Some(50.0),
+                Some(200 + i * 25),
+                Some(100 + i * 25),
+            );
+            assert!(!ev.emit_growth_warn);
+        }
+        // Flat commit resets commit streak; handle growth keeps going and hits 5 with +250 handles.
+        let ev = state.record(Some(140.0), Some(50.0), Some(325), Some(225));
+        assert_eq!(state.commit_growth_streak, 0);
+        assert_eq!(state.handle_growth_streak, 5);
+        assert_eq!(ev.handle_growth, 250);
+        assert!(ev.emit_growth_warn);
+        assert_eq!(state.peak_gdi_handles, 325);
+        assert_eq!(state.peak_user_handles, 225);
+
+        // Drop resets handle streak too.
+        let _ = state.record(Some(135.0), Some(50.0), Some(300), Some(200));
+        assert_eq!(state.handle_growth_streak, 0);
+        assert_eq!(state.peak_gdi_handles, 325);
+    }
+
+    #[test]
+    fn high_water_emits_baseline_every_15_samples() {
+        let mut state = HighWaterState::new();
+        for sample in 1..=30 {
+            let ev = state.record(Some(100.0), Some(50.0), Some(100), Some(100));
+            assert_eq!(ev.baseline_due, sample == 15 || sample == 30);
+        }
+        assert_eq!(state.snapshot().samples, 30);
     }
 }
