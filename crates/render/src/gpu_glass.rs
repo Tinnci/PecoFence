@@ -656,6 +656,12 @@ impl GpuGlass {
     pub fn stats(&self) -> Stats {
         self.stats
     }
+    pub fn cache_counts(&self) -> (usize, usize) {
+        (self.controls.len(), self.text_inks.len())
+    }
+    pub fn is_active(&self) -> bool {
+        self.shader == Some(true) && !self.failed
+    }
     pub fn failed(&self) -> bool {
         self.failed
     }

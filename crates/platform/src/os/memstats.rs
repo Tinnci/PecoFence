@@ -134,6 +134,80 @@ const GR_USEROBJECTS: u32 = 1;
 
 windows_core::link!("user32.dll" "system" fn GetGuiResources(hprocess: HANDLE, uiflags: u32) -> u32);
 
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default)]
+#[allow(non_snake_case)]
+struct FILETIME {
+    dwLowDateTime: u32,
+    dwHighDateTime: u32,
+}
+
+windows_core::link!("kernel32.dll" "system" fn GetProcessTimes(
+    hprocess: HANDLE,
+    lpcreationtime: *mut FILETIME,
+    lpexittime: *mut FILETIME,
+    lpkerneltime: *mut FILETIME,
+    lpusertime: *mut FILETIME,
+) -> windows_core::BOOL);
+
+windows_core::link!("kernel32.dll" "system" fn GetProcessHandleCount(
+    hprocess: HANDLE,
+    pdwhandlecount: *mut u32,
+) -> windows_core::BOOL);
+
+fn filetime_to_ms(ft: FILETIME) -> u64 {
+    let ticks = (u64::from(ft.dwHighDateTime) << 32) | u64::from(ft.dwLowDateTime);
+    ticks / 10_000
+}
+
+/// Current process CPU times and OS handle count from `GetProcessTimes` and `GetProcessHandleCount`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ProcessPerfStats {
+    /// Total kernel-mode CPU time in milliseconds.
+    pub kernel_time_ms: u64,
+    /// Total user-mode CPU time in milliseconds.
+    pub user_time_ms: u64,
+    /// Open OS handle count held by the current process.
+    pub handle_count: u32,
+}
+
+impl ProcessPerfStats {
+    pub fn current() -> Option<Self> {
+        // SAFETY: `GetCurrentProcess()` returns the current process pseudo-handle and all
+        // out-pointers reference initialized stack locals matching the Win32 ABI.
+        let process = unsafe { GetCurrentProcess() };
+        let mut creation = FILETIME::default();
+        let mut exit = FILETIME::default();
+        let mut kernel = FILETIME::default();
+        let mut user = FILETIME::default();
+        let mut handle_count = 0u32;
+        let times_ok = unsafe {
+            GetProcessTimes(process, &mut creation, &mut exit, &mut kernel, &mut user)
+        };
+        let handles_ok = unsafe { GetProcessHandleCount(process, &mut handle_count) };
+        if !times_ok.as_bool() && !handles_ok.as_bool() {
+            return None;
+        }
+        Some(Self {
+            kernel_time_ms: if times_ok.as_bool() {
+                filetime_to_ms(kernel)
+            } else {
+                0
+            },
+            user_time_ms: if times_ok.as_bool() {
+                filetime_to_ms(user)
+            } else {
+                0
+            },
+            handle_count: if handles_ok.as_bool() {
+                handle_count
+            } else {
+                0
+            },
+        })
+    }
+}
+
 /// Current process GUI resource handle counts from `GetGuiResources`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct GuiResourceCounts {
@@ -197,7 +271,41 @@ impl SystemMemoryStats {
 
 #[cfg(test)]
 mod tests {
-    use super::{MEMORYSTATUSEX, SystemMemoryStats};
+    use super::{FILETIME, MEMORYSTATUSEX, SystemMemoryStats, filetime_to_ms};
+
+    #[test]
+    fn filetime_to_ms_converts_100ns_intervals() {
+        assert_eq!(
+            filetime_to_ms(FILETIME {
+                dwLowDateTime: 0,
+                dwHighDateTime: 0,
+            }),
+            0
+        );
+        // 10_000 ticks = 1 ms; 25_999 ticks truncates to 2 ms.
+        assert_eq!(
+            filetime_to_ms(FILETIME {
+                dwLowDateTime: 10_000,
+                dwHighDateTime: 0,
+            }),
+            1
+        );
+        assert_eq!(
+            filetime_to_ms(FILETIME {
+                dwLowDateTime: 25_999,
+                dwHighDateTime: 0,
+            }),
+            2
+        );
+        // High dword contribution: 1 << 32 ticks = 4_294_967_296 / 10_000 = 429_496 ms.
+        assert_eq!(
+            filetime_to_ms(FILETIME {
+                dwLowDateTime: 0,
+                dwHighDateTime: 1,
+            }),
+            429_496
+        );
+    }
 
     #[test]
     fn query_working_set_counts_resident_private_pages() {

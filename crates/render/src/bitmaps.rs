@@ -1,14 +1,27 @@
 //! GPU bitmap cache: CPU `Image`s uploaded once per D2D device and reused across frames.
 
 use crate::backdrop::Image;
+use std::cell::Cell;
 use std::collections::HashMap;
 use windows_canvas::{Bitmap, DrawingSession};
 use windows_core::Result;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct BitmapCacheStats {
+    pub entries: usize,
+    pub hits: u64,
+    pub misses: u64,
+    pub clears: u64,
+    pub glass_wallpaper_uploads: u64,
+}
 
 #[derive(Default)]
 pub struct BitmapCache {
     map: HashMap<String, Bitmap>,
     pub(crate) glass_wallpaper: crate::gpu_glass::WallpaperCache,
+    hits: Cell<u64>,
+    misses: Cell<u64>,
+    clears: u64,
 }
 
 impl BitmapCache {
@@ -17,7 +30,16 @@ impl BitmapCache {
     }
 
     pub fn get(&self, key: &str) -> Option<Bitmap> {
-        self.map.get(key).cloned()
+        match self.map.get(key) {
+            Some(b) => {
+                self.hits.set(self.hits.get() + 1);
+                Some(b.clone())
+            }
+            None => {
+                self.misses.set(self.misses.get() + 1);
+                None
+            }
+        }
     }
 
     /// Returns the cached bitmap for `key`, uploading `image` on first use.
@@ -28,8 +50,10 @@ impl BitmapCache {
         image: &Image,
     ) -> Result<Bitmap> {
         if let Some(b) = self.map.get(key) {
+            self.hits.set(self.hits.get() + 1);
             return Ok(b.clone());
         }
+        self.misses.set(self.misses.get() + 1);
         let bitmap = session.create_bitmap(&image.bgra, image.width, image.height)?;
         self.map.insert(key.to_string(), bitmap.clone());
         Ok(bitmap)
@@ -48,6 +72,17 @@ impl BitmapCache {
     pub fn clear(&mut self) {
         self.map.clear();
         self.glass_wallpaper.clear();
+        self.clears += 1;
+    }
+
+    pub fn stats(&self) -> BitmapCacheStats {
+        BitmapCacheStats {
+            entries: self.map.len(),
+            hits: self.hits.get(),
+            misses: self.misses.get(),
+            clears: self.clears,
+            glass_wallpaper_uploads: self.glass_wallpaper.uploads,
+        }
     }
 
     pub fn glass_wallpaper_uploads(&self) -> u64 {

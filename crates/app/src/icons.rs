@@ -101,6 +101,14 @@ pub enum Lookup {
     Pending,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct IconCacheStats {
+    pub entries: usize,
+    pub pending: usize,
+    pub retry: usize,
+    pub estimated_bytes: usize,
+}
+
 pub struct IconCache {
     map: HashMap<(String, u32), Option<Rc<Image>>>,
     pending: HashMap<(String, u32), InFlight>,
@@ -284,6 +292,21 @@ impl IconCache {
         self.map.retain(|(k, _), _| !hit(k));
         self.pending.retain(|(k, _), _| !hit(k));
         self.retry.retain(|(_, (k, _))| !hit(k));
+    }
+
+    pub fn stats(&self) -> IconCacheStats {
+        let estimated_bytes = self
+            .map
+            .values()
+            .filter_map(|v| v.as_ref())
+            .map(|img| img.bgra.len())
+            .sum();
+        IconCacheStats {
+            entries: self.map.len(),
+            pending: self.pending.len(),
+            retry: self.retry.len(),
+            estimated_bytes,
+        }
     }
 }
 

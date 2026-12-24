@@ -47,11 +47,29 @@ struct Entry {
     bytes: usize,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct BackdropCacheStats {
+    pub entries: usize,
+    pub bytes: usize,
+    pub max_entries: usize,
+    pub max_bytes: usize,
+    pub hits: u64,
+    pub misses: u64,
+    pub evictions: u64,
+    pub clears: u64,
+    pub oversized_skips: u64,
+}
+
 pub(super) struct BackdropCache {
     entries: VecDeque<Entry>,
     bytes: usize,
     max_entries: usize,
     max_bytes: usize,
+    hits: u64,
+    misses: u64,
+    evictions: u64,
+    clears: u64,
+    oversized_skips: u64,
 }
 
 impl Default for BackdropCache {
@@ -67,19 +85,43 @@ impl BackdropCache {
             bytes: 0,
             max_entries,
             max_bytes,
+            hits: 0,
+            misses: 0,
+            evictions: 0,
+            clears: 0,
+            oversized_skips: 0,
+        }
+    }
+
+    pub(super) fn stats(&self) -> BackdropCacheStats {
+        BackdropCacheStats {
+            entries: self.entries.len(),
+            bytes: self.bytes,
+            max_entries: self.max_entries,
+            max_bytes: self.max_bytes,
+            hits: self.hits,
+            misses: self.misses,
+            evictions: self.evictions,
+            clears: self.clears,
+            oversized_skips: self.oversized_skips,
         }
     }
 
     pub(super) fn clear(&mut self) {
         self.entries.clear();
         self.bytes = 0;
+        self.clears += 1;
     }
 
     pub(super) fn get(&mut self, signature: &str) -> Option<Rc<BackdropSets>> {
-        let index = self.entries.iter().position(|e| e.signature == signature)?;
+        let Some(index) = self.entries.iter().position(|e| e.signature == signature) else {
+            self.misses += 1;
+            return None;
+        };
         let entry = self.entries.remove(index)?;
         let backdrops = entry.backdrops.clone();
         self.entries.push_front(entry);
+        self.hits += 1;
         Some(backdrops)
     }
 
@@ -90,6 +132,7 @@ impl BackdropCache {
         let bytes = backdrops.acrylic.iter().map(|b| b.image.bgra.len()).sum();
         // Very large monitor sets can still be displayed without retaining another copy.
         if self.max_entries == 0 || bytes > self.max_bytes {
+            self.oversized_skips += 1;
             return;
         }
         while self.entries.len() >= self.max_entries || self.bytes + bytes > self.max_bytes {
@@ -97,6 +140,7 @@ impl BackdropCache {
                 break;
             };
             self.bytes -= oldest.bytes;
+            self.evictions += 1;
         }
         self.bytes += bytes;
         self.entries.push_front(Entry {
@@ -195,5 +239,64 @@ mod tests {
         cache.clear();
         assert!(cache.get("b").is_none());
         assert_eq!(cache.bytes, 0);
+    }
+
+    #[test]
+    fn stats_track_hits_misses_evictions_oversized_skips_and_clears() {
+        let mut cache = BackdropCache::with_limits(2, 16);
+        assert_eq!(
+            cache.stats(),
+            BackdropCacheStats {
+                entries: 0,
+                bytes: 0,
+                max_entries: 2,
+                max_bytes: 16,
+                hits: 0,
+                misses: 0,
+                evictions: 0,
+                clears: 0,
+                oversized_skips: 0,
+            }
+        );
+
+        assert!(cache.get("missing").is_none());
+        cache.insert("a".into(), backdrop(2)); // 8 bytes
+        cache.insert("b".into(), backdrop(2)); // 8 bytes
+        assert!(cache.get("a").is_some()); // hit
+        cache.insert("c".into(), backdrop(2)); // evicts "b"
+        assert!(cache.get("b").is_none()); // miss
+        cache.insert("huge".into(), backdrop(5)); // 20 bytes > 16 => oversized skip
+        assert!(cache.get("huge").is_none()); // miss
+
+        assert_eq!(
+            cache.stats(),
+            BackdropCacheStats {
+                entries: 2,
+                bytes: 16,
+                max_entries: 2,
+                max_bytes: 16,
+                hits: 1,
+                misses: 3,
+                evictions: 1,
+                clears: 0,
+                oversized_skips: 1,
+            }
+        );
+
+        cache.clear();
+        assert_eq!(
+            cache.stats(),
+            BackdropCacheStats {
+                entries: 0,
+                bytes: 0,
+                max_entries: 2,
+                max_bytes: 16,
+                hits: 1,
+                misses: 3,
+                evictions: 1,
+                clears: 1,
+                oversized_skips: 1,
+            }
+        );
     }
 }
