@@ -103,7 +103,7 @@ pub(super) fn build_control_handler(
                     let Some(path) = crate::logging::diagnose_path() else {
                         return Some(0);
                     };
-                    let (anchor_json, runtime_json, borrowed) = match cell.try_borrow() {
+                    let (anchor_json, runtime_json, caches_json, borrowed) = match cell.try_borrow() {
                         Ok(g) => match g.as_ref() {
                             Some(app) => {
                                 let anchor = app
@@ -118,11 +118,68 @@ pub(super) fn build_control_handler(
                                     "panelMounts": app.panel_mounts.len(),
                                     "wallpaperSigPresent": app.wallpaper_sig.is_some(),
                                 });
-                                (anchor, runtime, false)
+                                let bd = app.wallpaper_cache.stats();
+                                let icons_json = app
+                                    .ctx
+                                    .icons
+                                    .try_borrow()
+                                    .ok()
+                                    .map(|ic| {
+                                        let s = ic.stats();
+                                        serde_json::json!({
+                                            "entries": s.entries,
+                                            "pending": s.pending,
+                                            "retry": s.retry,
+                                            "estimatedBytes": s.estimated_bytes,
+                                        })
+                                    })
+                                    .unwrap_or(serde_json::Value::Null);
+                                let bitmaps_json = app
+                                    .ctx
+                                    .bitmaps
+                                    .try_borrow()
+                                    .ok()
+                                    .map(|bm| {
+                                        let s = bm.stats();
+                                        serde_json::json!({
+                                            "entries": s.entries,
+                                            "hits": s.hits,
+                                            "misses": s.misses,
+                                            "clears": s.clears,
+                                            "glassWallpaperUploads": s.glass_wallpaper_uploads,
+                                        })
+                                    })
+                                    .unwrap_or(serde_json::Value::Null);
+                                let caches = serde_json::json!({
+                                    "backdrop": {
+                                        "entries": bd.entries,
+                                        "bytes": bd.bytes,
+                                        "maxEntries": bd.max_entries,
+                                        "maxBytes": bd.max_bytes,
+                                        "hits": bd.hits,
+                                        "misses": bd.misses,
+                                        "evictions": bd.evictions,
+                                        "clears": bd.clears,
+                                        "oversizedSkips": bd.oversized_skips,
+                                    },
+                                    "icons": icons_json,
+                                    "bitmaps": bitmaps_json,
+                                });
+                                (anchor, runtime, caches, false)
                             }
-                            None => (serde_json::Value::Null, serde_json::Value::Null, false),
+                            None => (
+                                serde_json::Value::Null,
+                                serde_json::Value::Null,
+                                serde_json::Value::Null,
+                                false,
+                            ),
                         },
-                        Err(_) => (serde_json::Value::Null, serde_json::Value::Null, true),
+                        Err(_) => (
+                            serde_json::Value::Null,
+                            serde_json::Value::Null,
+                            serde_json::Value::Null,
+                            true,
+                        ),
                     };
                     let memory_json = pecofence_platform::memstats::MemoryStats::current()
                         .ok()
@@ -170,6 +227,52 @@ pub(super) fn build_control_handler(
                     let gdi_handles = gui_counts.map(|g| g.gdi_handles).unwrap_or(0);
                     let user_handles = gui_counts.map(|g| g.user_handles).unwrap_or(0);
                     let high_water = super::housekeeping::high_water_snapshot();
+                    let process_perf_json =
+                        pecofence_platform::os::memstats::ProcessPerfStats::current()
+                            .map(|p| {
+                                serde_json::json!({
+                                    "kernelTimeMs": p.kernel_time_ms,
+                                    "userTimeMs": p.user_time_ms,
+                                    "handleCount": p.handle_count,
+                                })
+                            })
+                            .unwrap_or(serde_json::Value::Null);
+                    let startup_json = super::startup::startup_phases_snapshot()
+                        .map(|s| {
+                            serde_json::json!({
+                                "compositionMs": s.composition_ms,
+                                "configLoadMs": s.config_load_ms,
+                                "backdropsMs": s.backdrops_ms,
+                                "anchorMs": s.anchor_ms,
+                                "syncWindowsMs": s.sync_windows_ms,
+                                "totalMs": s.total_ms,
+                            })
+                        })
+                        .unwrap_or(serde_json::Value::Null);
+                    let frame_stats = super::motion::frame_stats_snapshot();
+                    let frames_json = serde_json::json!({
+                        "gapP50Ms": frame_stats.gap_p50_ms,
+                        "gapP95Ms": frame_stats.gap_p95_ms,
+                        "gapP99Ms": frame_stats.gap_p99_ms,
+                        "frameP50Ms": frame_stats.frame_p50_ms,
+                        "frameP95Ms": frame_stats.frame_p95_ms,
+                        "frameP99Ms": frame_stats.frame_p99_ms,
+                        "lastStutterGapMs": frame_stats.last_stutter_gap_ms,
+                        "sampleCount": frame_stats.sample_count,
+                        "runs": frame_stats.runs,
+                        "stutteredRuns": frame_stats.stuttered_runs,
+                    });
+                    let slow_commands: Vec<serde_json::Value> =
+                        super::recent_slow_commands_snapshot()
+                            .into_iter()
+                            .map(|c| {
+                                serde_json::json!({
+                                    "command": c.command,
+                                    "execMs": c.exec_ms,
+                                    "queueWaitMs": c.queue_wait_ms,
+                                })
+                            })
+                            .collect();
                     let dropped_log_events = crate::logging::dropped_events();
                     let mut anomalies = Vec::new();
                     if borrowed {
@@ -251,6 +354,13 @@ pub(super) fn build_control_handler(
                             "handleGrowthStreak": high_water.handle_growth_streak,
                         },
                         "systemMemory": system_memory_json,
+                        "processPerf": process_perf_json,
+                        "caches": caches_json,
+                        "startup": startup_json,
+                        "frames": frames_json,
+                        "perf": {
+                            "recentSlowCommands": slow_commands,
+                        },
                         "runtime": runtime_json,
                         "monitors": monitors,
                         "anchor": anchor_json,
