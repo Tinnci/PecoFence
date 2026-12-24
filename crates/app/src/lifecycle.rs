@@ -122,7 +122,7 @@ pub fn start(config_dir: &Path, icon_marker: &Path) {
 fn spawn_watchdog(exe: &Path, pid: u32, marker: &Path, record: &Path) -> Option<u32> {
     let watchdog = exe.parent()?.join("pecofence-watchdog.exe");
     if !watchdog.exists() {
-        tracing::warn!(path = %watchdog.display(), "watchdog executable missing; crashes go unrecorded");
+        tracing::error!(path = %watchdog.display(), "watchdog executable missing; crashes go unrecorded");
         return None;
     }
     let arguments = [
@@ -137,7 +137,7 @@ fn spawn_watchdog(exe: &Path, pid: u32, marker: &Path, record: &Path) -> Option<
             Some(watchdog_pid)
         }
         Err(error) => {
-            tracing::warn!(%error, "watchdog spawn failed");
+            tracing::error!(%error, "watchdog spawn failed");
             None
         }
     }

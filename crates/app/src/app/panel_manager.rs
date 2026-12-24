@@ -231,7 +231,7 @@ impl PanelManager {
                     self.scopes.finish_dispose(old.scope)?;
                     self.instances.remove(&id);
                 } else if started.elapsed() >= Duration::from_secs(5) {
-                    tracing::warn!(
+                    tracing::error!(
                         provider = %old.provider,
                         instance_id = id,
                         reason = "resolve_drain_timeout",
@@ -587,7 +587,7 @@ impl PanelManager {
                 }
                 self.instances.remove(&id);
             } else if started.elapsed() >= Duration::from_secs(5) {
-                tracing::warn!(
+                tracing::error!(
                     provider = %provider,
                     instance_id = id,
                     reason = "poll_drain_timeout",

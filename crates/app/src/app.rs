@@ -309,7 +309,7 @@ impl App {
         let unsaved =
             self.writer_busy_or_dirty() && self.persistence.closing() != Closing::Discarded;
         if unsaved {
-            tracing::warn!(
+            tracing::error!(
                 "shutdown with unresolved document persistence; forced termination is best effort"
             );
         }

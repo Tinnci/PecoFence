@@ -415,7 +415,7 @@ pub(crate) fn init() -> AsyncLogGuard {
             Some((initial_str, err.to_string())),
         ),
     };
-    let _ = CURRENT_FILTER.set(Mutex::new(active_filter));
+    let _ = CURRENT_FILTER.set(Mutex::new(active_filter.clone()));
 
     let instance = instance_name();
     let (tx, handle) = if let Some(path) = log_file_path() {
@@ -447,6 +447,17 @@ pub(crate) fn init() -> AsyncLogGuard {
             "invalid startup log filter; falling back to info"
         );
     }
+    tracing::info!(
+        version = env!("CARGO_PKG_VERSION"),
+        pid = std::process::id(),
+        instance = instance.as_deref().unwrap_or("default"),
+        filter = %active_filter,
+        log_path = %LOG_PATH
+            .get()
+            .map(|p| p.display().to_string())
+            .unwrap_or_else(|| "none".to_string()),
+        "startup"
+    );
     AsyncLogGuard { tx, handle }
 }
 
