@@ -8,12 +8,32 @@
 
 use crate::bindings::*;
 use crate::wide::to_wide;
+use std::fs::OpenOptions;
+use std::io::Write;
 use std::path::PathBuf;
 use std::sync::OnceLock;
 use windows_core::PCWSTR;
 
 static DUMP_DIR: OnceLock<PathBuf> = OnceLock::new();
 static INSTANCE: OnceLock<String> = OnceLock::new();
+static LOG_PATH: OnceLock<PathBuf> = OnceLock::new();
+
+/// Registers the log file path that the unhandled-exception filter writes to synchronously
+/// without acquiring any tracing locks or using async channels.
+pub fn set_log_path(path: PathBuf) {
+    let _ = LOG_PATH.set(path);
+}
+
+fn append_crash_record(text: &str) {
+    let Some(path) = LOG_PATH.get() else {
+        return;
+    };
+    let Ok(mut file) = OpenOptions::new().create(true).append(true).open(path) else {
+        return;
+    };
+    let _ = file.write_all(text.as_bytes());
+    let _ = file.sync_all();
+}
 
 /// Installs the filter. `dump_dir` receives `crash-<instance>-<ticks>.dmp`; `instance` tags the
 /// files of a second (test) instance.
@@ -54,9 +74,9 @@ fn locate(addr: u64) -> String {
 }
 
 unsafe extern "system" fn filter(info: *const EXCEPTION_POINTERS) -> i32 {
-    // Everything here must tolerate a corrupted process: no allocation-heavy work beyond a
-    // few strings, no locks we may already hold (tracing's writer is a mutex — accept the
-    // small risk; the dump is written first so it survives a hang).
+    // Everything here must tolerate a corrupted process: write the minidump first, then
+    // append the crash record synchronously to the registered log file without touching
+    // tracing locks or the async log channel.
     const EXCEPTION_CONTINUE_SEARCH: i32 = 0;
     // SAFETY: the OS hands a valid EXCEPTION_POINTERS to the filter.
     let (code, address, ctx) = unsafe {
@@ -72,13 +92,12 @@ unsafe extern "system" fn filter(info: *const EXCEPTION_POINTERS) -> i32 {
     };
     let dump = write_dump(info);
     let frames = walk(ctx);
-    tracing::error!(
-        code = format_args!("{code:#010x}"),
-        at = %locate(address),
-        dump = ?dump,
-        "CRASH (unhandled exception)\n{}",
+    let record = format!(
+        "CRASH (unhandled exception) code={code:#010x} at={} dump={dump:?}\n{}\n",
+        locate(address),
         frames.join("\n")
     );
+    append_crash_record(&record);
     EXCEPTION_CONTINUE_SEARCH
 }
 

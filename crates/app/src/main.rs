@@ -26,8 +26,8 @@ fn try_deliver_shell_action(action: ShellCommand) -> bool {
     match window::send_shell_action(action) {
         window::ShellDelivery::Delivered => true,
         window::ShellDelivery::Uncertain => {
-            tracing::warn!(
-                "shell action delivery timed out or was rejected; avoiding duplicate execution"
+            eprintln!(
+                "warning: shell action delivery timed out or was rejected; avoiding duplicate execution"
             );
             true
         }
@@ -69,16 +69,16 @@ fn main() -> Result<()> {
                 }
             }
         }
-        tracing::warn!("another PecoFence instance is running; exiting");
+        eprintln!("warning: another PecoFence instance is running; exiting");
         return Ok(());
     };
     let Some(_legacy_instance) = window::SingleInstance::acquire(&legacy_name) else {
-        tracing::warn!("a pre-rename instance is running; exit it before starting PecoFence");
+        eprintln!("warning: a pre-rename instance is running; exit it before starting PecoFence");
         return Ok(());
     };
     // Only the instance that holds the lock owns the log and the session record: a second
     // launch (a Start-menu click while running) must not truncate or overwrite them.
-    logging::init();
+    let log_guard = logging::init();
     logging::install_panic_hook();
     if let Some(dir) = lifecycle::local_dir() {
         let instance =
@@ -108,5 +108,6 @@ fn main() -> Result<()> {
         tracing::error!(%error, "PecoFence ended with an error");
     }
     lifecycle::finish();
+    log_guard.flush();
     result
 }

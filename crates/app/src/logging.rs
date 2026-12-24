@@ -21,6 +21,7 @@ type LogReloader = Box<dyn Fn(&str) -> Result<(), String> + Send + Sync>;
 static LOG_RELOADER: OnceLock<LogReloader> = OnceLock::new();
 static CURRENT_FILTER: OnceLock<Mutex<String>> = OnceLock::new();
 static FLIGHT_RECORDER: OnceLock<Mutex<VecDeque<String>>> = OnceLock::new();
+static LOG_PATH: OnceLock<PathBuf> = OnceLock::new();
 static DROPPED_EVENTS: AtomicU64 = AtomicU64::new(0);
 
 fn instance_name() -> Option<String> {
@@ -155,58 +156,172 @@ fn rotate_log_file(base: &Path) -> io::Result<File> {
         .open(base)
 }
 
-fn spawn_writer_thread(path: PathBuf) -> Option<mpsc::SyncSender<Vec<u8>>> {
+enum LogMessage {
+    Chunk(Vec<u8>),
+    Flush(mpsc::SyncSender<()>),
+    Shutdown,
+}
+
+fn previous_session_crashed(log_path: &Path, instance: Option<&str>) -> bool {
+    let Some(dir) = log_path.parent() else {
+        return false;
+    };
+    let session_path = pecofence_core::session::path(dir, instance);
+    pecofence_core::session::load(&session_path)
+        .is_ok_and(|session| session.state == pecofence_core::session::State::Crashed)
+}
+
+fn prepare_startup_log(path: &Path, instance: Option<&str>) {
+    if !path.exists() {
+        return;
+    }
+    if previous_session_crashed(path, instance) {
+        let crash_log = path.with_extension("previous.crash.log");
+        let _ = fs::copy(path, &crash_log);
+    }
     // Preserve the previous run's log for crash/exit triage.
-    let _ = fs::rename(&path, path.with_extension("previous.log"));
-    let mut file = File::create(&path).ok()?;
+    let _ = fs::rename(path, path.with_extension("previous.log"));
+}
+
+fn write_log_chunk(
+    file: &mut Option<File>,
+    path: &Path,
+    written: &mut u64,
+    chunk: Vec<u8>,
+) -> bool {
+    let Some(active) = file.as_mut() else {
+        return false;
+    };
+    if written.saturating_add(chunk.len() as u64) > MAX_LOG_BYTES {
+        let _ = active.flush();
+        drop(file.take());
+        match rotate_log_file(path) {
+            Ok(next) => {
+                *file = Some(next);
+                *written = 0;
+            }
+            Err(_) => return false,
+        }
+    }
+    if let Some(active) = file.as_mut()
+        && active.write_all(&chunk).is_ok()
+    {
+        *written = written.saturating_add(chunk.len() as u64);
+    }
+    true
+}
+
+fn spawn_writer_thread(
+    path: PathBuf,
+    instance: Option<&str>,
+) -> Option<(mpsc::SyncSender<LogMessage>, std::thread::JoinHandle<()>)> {
+    prepare_startup_log(&path, instance);
+    let mut file = Some(File::create(&path).ok()?);
     let mut written: u64 = 0;
-    let (tx, rx) = mpsc::sync_channel::<Vec<u8>>(CHANNEL_CAPACITY);
-    std::thread::Builder::new()
+    let (tx, rx) = mpsc::sync_channel::<LogMessage>(CHANNEL_CAPACITY);
+    let handle = std::thread::Builder::new()
         .name("pecofence-log".into())
         .spawn(move || {
-            while let Ok(chunk) = rx.recv() {
-                if written.saturating_add(chunk.len() as u64) > MAX_LOG_BYTES {
-                    let _ = file.flush();
-                    drop(file);
-                    match rotate_log_file(&path) {
-                        Ok(next) => {
-                            file = next;
-                            written = 0;
+            while let Ok(msg) = rx.recv() {
+                match msg {
+                    LogMessage::Chunk(chunk) => {
+                        if !write_log_chunk(&mut file, &path, &mut written, chunk) {
+                            return;
                         }
-                        Err(_) => break,
+                    }
+                    LogMessage::Flush(ack) => {
+                        if let Some(active) = file.as_mut() {
+                            let _ = active.flush();
+                        }
+                        let _ = ack.send(());
+                    }
+                    LogMessage::Shutdown => {
+                        while let Ok(pending) = rx.try_recv() {
+                            match pending {
+                                LogMessage::Chunk(chunk) => {
+                                    if !write_log_chunk(&mut file, &path, &mut written, chunk) {
+                                        return;
+                                    }
+                                }
+                                LogMessage::Flush(ack) => {
+                                    if let Some(active) = file.as_mut() {
+                                        let _ = active.flush();
+                                    }
+                                    let _ = ack.send(());
+                                }
+                                LogMessage::Shutdown => {}
+                            }
+                        }
+                        if let Some(active) = file.as_mut() {
+                            let _ = active.flush();
+                        }
+                        return;
                     }
                 }
-                if file.write_all(&chunk).is_ok() {
-                    written = written.saturating_add(chunk.len() as u64);
-                }
+            }
+            if let Some(active) = file.as_mut() {
+                let _ = active.flush();
             }
         })
         .ok()?;
-    Some(tx)
+    Some((tx, handle))
 }
 
 #[derive(Clone)]
 struct AsyncLogMakeWriter {
-    tx: Option<mpsc::SyncSender<Vec<u8>>>,
+    tx: Option<mpsc::SyncSender<LogMessage>>,
 }
 
-struct AsyncLogGuard {
-    tx: Option<mpsc::SyncSender<Vec<u8>>>,
+struct AsyncLogEventWriter {
+    tx: Option<mpsc::SyncSender<LogMessage>>,
     buf: Vec<u8>,
 }
 
+/// Owns the background log writer channel and thread handle.
+/// Calling [`AsyncLogGuard::flush`] flushes queued log events; dropping the guard
+/// closes the channel, drains remaining events, and joins the writer thread.
+pub(crate) struct AsyncLogGuard {
+    tx: Option<mpsc::SyncSender<LogMessage>>,
+    handle: Option<std::thread::JoinHandle<()>>,
+}
+
+impl AsyncLogGuard {
+    pub(crate) fn flush(&self) {
+        let Some(tx) = &self.tx else {
+            return;
+        };
+        let (ack_tx, ack_rx) = mpsc::sync_channel::<()>(1);
+        if tx.send(LogMessage::Flush(ack_tx)).is_ok() {
+            let _ = ack_rx.recv();
+        }
+    }
+}
+
+impl Drop for AsyncLogGuard {
+    fn drop(&mut self) {
+        // Send an explicit shutdown sentinel because AsyncLogMakeWriter in the global
+        // tracing subscriber retains a `'static` clone of `tx`.
+        if let Some(tx) = self.tx.take() {
+            let _ = tx.send(LogMessage::Shutdown);
+        }
+        if let Some(handle) = self.handle.take() {
+            let _ = handle.join();
+        }
+    }
+}
+
 impl<'a> MakeWriter<'a> for AsyncLogMakeWriter {
-    type Writer = AsyncLogGuard;
+    type Writer = AsyncLogEventWriter;
 
     fn make_writer(&'a self) -> Self::Writer {
-        AsyncLogGuard {
+        AsyncLogEventWriter {
             tx: self.tx.clone(),
             buf: Vec::with_capacity(256),
         }
     }
 }
 
-impl Write for AsyncLogGuard {
+impl Write for AsyncLogEventWriter {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         self.buf.extend_from_slice(buf);
         Ok(buf.len())
@@ -217,7 +332,7 @@ impl Write for AsyncLogGuard {
     }
 }
 
-impl Drop for AsyncLogGuard {
+impl Drop for AsyncLogEventWriter {
     fn drop(&mut self) {
         if self.buf.is_empty() {
             return;
@@ -226,15 +341,33 @@ impl Drop for AsyncLogGuard {
         let _ = io::stderr().write_all(&self.buf);
         if let Some(tx) = &self.tx {
             let chunk = std::mem::take(&mut self.buf);
-            if tx.try_send(chunk).is_err() {
+            if tx.try_send(LogMessage::Chunk(chunk)).is_err() {
                 DROPPED_EVENTS.fetch_add(1, Ordering::Relaxed);
             }
         }
     }
 }
 
+fn append_crash_line_to(path: &Path, text: &str) -> io::Result<()> {
+    let mut file = OpenOptions::new().create(true).append(true).open(path)?;
+    file.write_all(text.as_bytes())?;
+    if !text.ends_with('\n') {
+        file.write_all(b"\n")?;
+    }
+    file.sync_all()
+}
+
+/// Synchronously appends a crash/panic line directly to the log file without
+/// going through the async writer channel or acquiring any tracing lock.
+pub(crate) fn append_crash_line(text: &str) {
+    let Some(path) = LOG_PATH.get().cloned().or_else(log_file_path) else {
+        return;
+    };
+    let _ = append_crash_line_to(&path, text);
+}
+
 /// Initializes non-blocking rotating file logging, in-memory flight recorder, and live reload.
-pub(crate) fn init() {
+pub(crate) fn init() -> AsyncLogGuard {
     let _ = FLIGHT_RECORDER.set(Mutex::new(VecDeque::with_capacity(FLIGHT_RECORDER_LINES)));
     let initial_str = std::env::var("RUST_LOG")
         .ok()
@@ -243,30 +376,139 @@ pub(crate) fn init() {
     let filter = EnvFilter::try_new(&initial_str).unwrap_or_else(|_| EnvFilter::new("info"));
     let _ = CURRENT_FILTER.set(Mutex::new(initial_str));
 
-    let tx = log_file_path().and_then(spawn_writer_thread);
-    let writer = AsyncLogMakeWriter { tx };
+    let instance = instance_name();
+    let (tx, handle) = if let Some(path) = log_file_path() {
+        let _ = LOG_PATH.set(path.clone());
+        pecofence_platform::crashlog::set_log_path(path.clone());
+        match spawn_writer_thread(path, instance.as_deref()) {
+            Some((tx, handle)) => (Some(tx), Some(handle)),
+            None => (None, None),
+        }
+    } else {
+        (None, None)
+    };
+    let writer = AsyncLogMakeWriter { tx: tx.clone() };
     let builder = tracing_subscriber::fmt()
         .with_env_filter(filter)
         .with_ansi(false)
         .with_writer(writer)
         .with_filter_reloading();
-    let handle = builder.reload_handle();
+    let reload_handle = builder.reload_handle();
     let _ = LOG_RELOADER.set(Box::new(move |directive| {
         let next = EnvFilter::try_new(directive).map_err(|e| e.to_string())?;
-        handle.reload(next).map_err(|e| e.to_string())
+        reload_handle.reload(next).map_err(|e| e.to_string())
     }));
     builder.finish().init();
+    AsyncLogGuard { tx, handle }
 }
 
 /// Panics inside a window procedure or COM callback abort the process (GUI subsystem: no
-/// console to print to), so the message and a backtrace go to the log first.
+/// console to print to), so the message and a backtrace are written synchronously to the log
+/// before chaining to the previous panic hook.
 pub(crate) fn install_panic_hook() {
-    std::panic::set_hook(Box::new(|info| {
+    let prev = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
         let location = info
             .location()
             .map(|l| format!("{}:{}", l.file(), l.line()))
             .unwrap_or_default();
         let bt = std::backtrace::Backtrace::force_capture();
-        tracing::error!(%location, "PANIC: {info}\n{bt}");
+        let line = format!("PANIC at {location}: {info}\n{bt}\n");
+        append_crash_line(&line);
+        prev(info);
     }));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pecofence_core::session::{self, Session};
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn unique_temp_dir(label: &str) -> PathBuf {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!(
+            "pecofence-log-test-{label}-{}-{nanos}",
+            std::process::id()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn append_crash_line_writes_synchronously_with_newline() {
+        let dir = unique_temp_dir("append");
+        let path = dir.join("pecofence.log");
+        append_crash_line_to(&path, "PANIC line 1").unwrap();
+        append_crash_line_to(&path, "PANIC line 2\n").unwrap();
+        let content = fs::read_to_string(&path).unwrap();
+        assert_eq!(content, "PANIC line 1\nPANIC line 2\n");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn guard_flush_and_drop_drain_queued_events() {
+        let dir = unique_temp_dir("drain");
+        let path = dir.join("pecofence.log");
+        let (tx, handle) = spawn_writer_thread(path.clone(), None).unwrap();
+        let guard = AsyncLogGuard {
+            tx: Some(tx.clone()),
+            handle: Some(handle),
+        };
+        tx.try_send(LogMessage::Chunk(b"first line\n".to_vec()))
+            .unwrap();
+        guard.flush();
+        assert_eq!(fs::read_to_string(&path).unwrap(), "first line\n");
+
+        tx.try_send(LogMessage::Chunk(b"second line\n".to_vec()))
+            .unwrap();
+        // Keep `tx` alive across `drop(guard)` to mirror the `'static` clone held by
+        // `AsyncLogMakeWriter` in the global tracing subscriber.
+        drop(guard);
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            "first line\nsecond line\n"
+        );
+        drop(tx);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn startup_rotation_preserves_crashed_log() {
+        let dir = unique_temp_dir("crash-preserve");
+        let log_path = dir.join("pecofence.log");
+        let prev_path = dir.join("pecofence.previous.log");
+        let crash_path = dir.join("pecofence.previous.crash.log");
+        let session_path = session::path(&dir, None);
+
+        let mut s = Session::running(
+            None,
+            100,
+            Path::new("pecofence.exe"),
+            &dir,
+            1_000,
+        );
+        assert!(s.mark_crashed(100, 1_010, Some(0xC000_0005)));
+        session::store(&session_path, &s).unwrap();
+        fs::write(&log_path, "crash log body\n").unwrap();
+
+        prepare_startup_log(&log_path, None);
+        assert_eq!(fs::read_to_string(&crash_path).unwrap(), "crash log body\n");
+        assert_eq!(fs::read_to_string(&prev_path).unwrap(), "crash log body\n");
+        assert!(!log_path.exists());
+
+        // A subsequent clean restart updates previous.log without clobbering previous.crash.log.
+        let mut clean = Session::running(None, 101, Path::new("pecofence.exe"), &dir, 1_020);
+        clean.state = session::State::Exited;
+        session::store(&session_path, &clean).unwrap();
+        fs::write(&log_path, "clean log body\n").unwrap();
+
+        prepare_startup_log(&log_path, None);
+        assert_eq!(fs::read_to_string(&crash_path).unwrap(), "crash log body\n");
+        assert_eq!(fs::read_to_string(&prev_path).unwrap(), "clean log body\n");
+        let _ = fs::remove_dir_all(&dir);
+    }
 }
