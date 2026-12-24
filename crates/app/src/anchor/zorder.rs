@@ -231,8 +231,18 @@ impl DesktopAnchor {
         let is_desktop = self.is_desktop_window(hwnd);
         let raised = self.desktop_is_raised_over_us();
         let anchored = self.is_anchored();
-        if is_desktop || raised || self.show_desktop_active || cls == "Shell_TrayWnd" || !anchored {
+        if is_desktop || raised || self.show_desktop_active || !anchored {
             tracing::info!(
+                ?hwnd,
+                %cls,
+                is_desktop,
+                raised,
+                anchored,
+                show_desktop = self.show_desktop_active,
+                "foreground desktop/shell transition"
+            );
+        } else if cls == "Shell_TrayWnd" {
+            tracing::debug!(
                 ?hwnd,
                 %cls,
                 is_desktop,
@@ -338,13 +348,19 @@ impl DesktopAnchor {
         }
         let resolved = desktop::resolve_icon_host(self.generation);
         if resolved != self.host || !self.is_anchored() {
-            let first_fence = self.fences.first().map(|(f, _)| {
-                (
-                    *f,
-                    desktop::is_visible(*f),
-                    desktop::is_iconic(*f),
-                    desktop::is_cloaked(*f),
-                )
+            #[derive(Debug)]
+            #[allow(dead_code)]
+            struct FirstFenceState {
+                hwnd: HWND,
+                visible: bool,
+                iconic: bool,
+                cloaked: bool,
+            }
+            let first_fence = self.fences.first().map(|(f, _)| FirstFenceState {
+                hwnd: *f,
+                visible: desktop::is_visible(*f),
+                iconic: desktop::is_iconic(*f),
+                cloaked: desktop::is_cloaked(*f),
             });
             tracing::info!(
                 reason,

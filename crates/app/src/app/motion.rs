@@ -3,7 +3,7 @@
 use super::{App, FrameRun, TIMER_ICONS};
 use crate::fence_window::FenceWindow;
 use pecofence_platform::window;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 impl App {
     /// A fence window that is no longer needed (deleted, merged into another window as a tab)
@@ -86,26 +86,35 @@ impl App {
         if more {
             self.ctx.frames.request();
         } else {
-            // End of an animation run: one summary line, at info when it stuttered (a gap of
-            // more than ~2 frames at 143 Hz / 1 frame at 60 Hz, or a frame that took longer
-            // than a 143 Hz period to produce).
+            // End of an animation run: one summary line. Noticeable stalls log at info;
+            // minor compositor hiccups and smooth runs stay at debug.
             let r = &self.frame_run;
             let total = now.duration_since(r.started.unwrap_or(now));
-            let ms = |d: Duration| (d.as_secs_f32() * 1000.0 * 10.0).round() / 10.0;
-            if r.max_gap > Duration::from_millis(17) || r.max_frame > Duration::from_millis(7) {
+            let total_ms = total.as_secs_f32() * 1000.0;
+            let max_gap_ms = r.max_gap.as_secs_f32() * 1000.0;
+            let max_frame_ms = r.max_frame.as_secs_f32() * 1000.0;
+            if max_gap_ms > 33.0 || max_frame_ms > 16.0 {
                 tracing::info!(
                     frames = r.frames + 1,
-                    total_ms = ms(total),
-                    max_gap_ms = ms(r.max_gap),
-                    max_frame_ms = ms(r.max_frame),
+                    total_ms = %format_args!("{total_ms:.1}"),
+                    max_gap_ms = %format_args!("{max_gap_ms:.1}"),
+                    max_frame_ms = %format_args!("{max_frame_ms:.1}"),
+                    "animation run stuttered"
+                );
+            } else if max_gap_ms > 17.0 || max_frame_ms > 7.0 {
+                tracing::debug!(
+                    frames = r.frames + 1,
+                    total_ms = %format_args!("{total_ms:.1}"),
+                    max_gap_ms = %format_args!("{max_gap_ms:.1}"),
+                    max_frame_ms = %format_args!("{max_frame_ms:.1}"),
                     "animation run stuttered"
                 );
             } else {
                 tracing::debug!(
                     frames = r.frames + 1,
-                    total_ms = ms(total),
-                    max_gap_ms = ms(r.max_gap),
-                    max_frame_ms = ms(r.max_frame),
+                    total_ms = %format_args!("{total_ms:.1}"),
+                    max_gap_ms = %format_args!("{max_gap_ms:.1}"),
+                    max_frame_ms = %format_args!("{max_frame_ms:.1}"),
                     "animation run"
                 );
             }

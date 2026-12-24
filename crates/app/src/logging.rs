@@ -366,13 +366,38 @@ pub(crate) fn append_crash_line(text: &str) {
     let _ = append_crash_line_to(&path, text);
 }
 
+fn read_filter_file(path: &Path) -> Option<String> {
+    let bytes = fs::read(path).ok()?;
+    if bytes.len() > MAX_FILTER_FILE_BYTES {
+        return None;
+    }
+    let directive = String::from_utf8(bytes).ok()?;
+    let trimmed = directive.trim();
+    if trimmed.is_empty() {
+        None
+    } else {
+        Some(trimmed.to_string())
+    }
+}
+
+fn resolve_startup_filter(rust_log: Option<&str>, filter_path: Option<&Path>) -> String {
+    if let Some(val) = rust_log.map(str::trim).filter(|s| !s.is_empty()) {
+        return val.to_string();
+    }
+    if let Some(path) = filter_path
+        && let Some(file_spec) = read_filter_file(path)
+    {
+        return file_spec;
+    }
+    "info".to_string()
+}
+
 /// Initializes non-blocking rotating file logging, in-memory flight recorder, and live reload.
 pub(crate) fn init() -> AsyncLogGuard {
     let _ = FLIGHT_RECORDER.set(Mutex::new(VecDeque::with_capacity(FLIGHT_RECORDER_LINES)));
-    let initial_str = std::env::var("RUST_LOG")
-        .ok()
-        .filter(|s| !s.trim().is_empty())
-        .unwrap_or_else(|| "info".to_string());
+    let rust_log = std::env::var("RUST_LOG").ok();
+    let filter_path = log_filter_path();
+    let initial_str = resolve_startup_filter(rust_log.as_deref(), filter_path.as_deref());
     let filter = EnvFilter::try_new(&initial_str).unwrap_or_else(|_| EnvFilter::new("info"));
     let _ = CURRENT_FILTER.set(Mutex::new(initial_str));
 
@@ -509,6 +534,44 @@ mod tests {
         prepare_startup_log(&log_path, None);
         assert_eq!(fs::read_to_string(&crash_path).unwrap(), "crash log body\n");
         assert_eq!(fs::read_to_string(&prev_path).unwrap(), "clean log body\n");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn resolve_startup_filter_precedence_and_fallback() {
+        let dir = unique_temp_dir("filter-resolve");
+        let filter_path = dir.join("log-filter.txt");
+        let missing_path = dir.join("missing.txt");
+
+        // Missing file and unset RUST_LOG -> "info".
+        assert_eq!(resolve_startup_filter(None, Some(&missing_path)), "info");
+        assert_eq!(resolve_startup_filter(Some("   "), None), "info");
+
+        // Empty/whitespace file -> "info".
+        fs::write(&filter_path, "  \n\t ").unwrap();
+        assert_eq!(resolve_startup_filter(None, Some(&filter_path)), "info");
+
+        // Valid file is trimmed and used when RUST_LOG is unset or blank.
+        fs::write(&filter_path, "  debug,pecofence::anchor=trace \n").unwrap();
+        assert_eq!(
+            resolve_startup_filter(None, Some(&filter_path)),
+            "debug,pecofence::anchor=trace"
+        );
+        assert_eq!(
+            resolve_startup_filter(Some(""), Some(&filter_path)),
+            "debug,pecofence::anchor=trace"
+        );
+
+        // RUST_LOG overrides file when set and non-empty.
+        assert_eq!(
+            resolve_startup_filter(Some("warn"), Some(&filter_path)),
+            "warn"
+        );
+
+        // Oversized file is ignored.
+        fs::write(&filter_path, "a".repeat(MAX_FILTER_FILE_BYTES + 1)).unwrap();
+        assert_eq!(resolve_startup_filter(None, Some(&filter_path)), "info");
+
         let _ = fs::remove_dir_all(&dir);
     }
 }

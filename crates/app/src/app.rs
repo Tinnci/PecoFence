@@ -253,9 +253,22 @@ impl App {
                 let started = Instant::now();
                 self.handle(cmd);
                 let spent = started.elapsed();
-                if spent > Duration::from_millis(8) {
+                let ms = spent.as_secs_f32() * 1000.0;
+                if ms >= 100.0 {
+                    tracing::warn!(
+                        ms = %format_args!("{ms:.1}"),
+                        command = name,
+                        "slow command"
+                    );
+                } else if ms >= 25.0 {
                     tracing::info!(
-                        ms = spent.as_secs_f32() * 1000.0,
+                        ms = %format_args!("{ms:.1}"),
+                        command = name,
+                        "slow command"
+                    );
+                } else if ms >= 8.0 {
+                    tracing::debug!(
+                        ms = %format_args!("{ms:.1}"),
                         command = name,
                         "slow command"
                     );
