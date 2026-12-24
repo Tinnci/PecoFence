@@ -28,9 +28,21 @@ pub(super) fn spawn_reader<R: AsyncRead + Unpin + Send + 'static>(
     tx: mpsc::Sender<Envelope>,
 ) -> JoinHandle<()> {
     tokio::spawn(async move {
-        while let Ok(envelope) = read_envelope(&mut reader).await {
-            if tx.send(envelope).await.is_err() {
-                break;
+        loop {
+            match read_envelope(&mut reader).await {
+                Ok(envelope) => {
+                    if tx.send(envelope).await.is_err() {
+                        break;
+                    }
+                }
+                Err(error) => {
+                    if error.kind() != std::io::ErrorKind::UnexpectedEof {
+                        tracing::warn!(kind = ?error.kind(), %error, "transport.read_failed");
+                    } else {
+                        tracing::debug!("transport.reader_eof");
+                    }
+                    break;
+                }
             }
         }
     })

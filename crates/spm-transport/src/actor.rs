@@ -303,7 +303,9 @@ impl Actor {
             },
         )
         .await
-        .map_err(|_| ())?;
+        .map_err(|error| {
+            tracing::warn!(%error, "transport.hello_write_failed");
+        })?;
         // Dedicated reader task: owns the read half and the framing state so a
         // command waking the select loop can no longer discard a half-read
         // frame. Complete envelopes arrive through the channel instead.
@@ -315,18 +317,39 @@ impl Actor {
                     .await
                 {
                     Ok(Some(envelope)) => envelope,
-                    Ok(None) => return Ok(()),
-                    Err(_) => return Err(()),
+                    Ok(None) => {
+                        tracing::warn!("transport.hello_eof");
+                        return Ok(());
+                    }
+                    Err(_) => {
+                        tracing::warn!("transport.hello_timeout");
+                        return Err(());
+                    }
                 };
-            hello.validate(Direction::ServerToClient).map_err(|_| ())?;
+            hello.validate(Direction::ServerToClient).map_err(|error| {
+                tracing::warn!(%error, "transport.hello_validate_failed");
+            })?;
             let Body::Response(Response::Hello(response)) = hello.body else {
+                tracing::warn!("transport.hello_unexpected_body");
                 return Err(());
             };
             if hello.request_id != Some(hello_id) {
+                tracing::warn!(
+                    expected = ?hello_id,
+                    got = ?hello.request_id,
+                    "transport.hello_request_id_mismatch"
+                );
                 return Err(());
             }
             if response.protocol_major != PROTOCOL_MAJOR || response.protocol_minor > PROTOCOL_MINOR
             {
+                tracing::warn!(
+                    peer_major = response.protocol_major,
+                    peer_minor = response.protocol_minor,
+                    client_major = PROTOCOL_MAJOR,
+                    client_minor = PROTOCOL_MINOR,
+                    "transport.protocol_version_mismatch"
+                );
                 return Err(());
             }
             self.peer_minor = response.protocol_minor;
@@ -365,11 +388,15 @@ impl Actor {
                             // Reader task ended: connection is closed.
                             return Ok(());
                         };
-                        envelope.validate(Direction::ServerToClient).map_err(|_| ())?;
+                        envelope.validate(Direction::ServerToClient).map_err(|error| {
+                            tracing::warn!(%error, "transport.envelope_validate_failed");
+                        })?;
                         if let Some(subscription_id) = self.route_incoming(envelope) {
                             let cleanup = self.request_envelope(RequestId::new(), Request::Unsubscribe(
                                 UnsubscribeRequest { subscription_id }))?;
-                            write_envelope(&mut writer, &cleanup).await.map_err(|_| ())?;
+                            write_envelope(&mut writer, &cleanup).await.map_err(|error| {
+                                tracing::warn!(%error, "transport.unsubscribe_write_failed");
+                            })?;
                         }
                     }
                 }
@@ -555,10 +582,17 @@ impl Actor {
             );
             return None;
         }
-        if matches!(&envelope.body, Body::Error(_))
+        if let Body::Error(error) = &envelope.body
             && let Some(request_id) = envelope.request_id
             && let Some(query) = self.pending_subscribes.remove(&request_id)
         {
+            tracing::warn!(
+                request_id = ?request_id,
+                code = ?error.code,
+                message = %error.message,
+                query = ?query,
+                "subscribe.rejected"
+            );
             if let Some(active) = self.active.get_mut(&query)
                 && active.pending == Some(request_id)
             {
@@ -614,7 +648,7 @@ impl Actor {
         let Ok(bytes) = serde_json::to_vec(&envelope).map(Arc::<[u8]>::from) else {
             return None;
         };
-        tracing::info!(
+        tracing::debug!(
             revision = envelope.revision.map(|r| r.0).unwrap_or(0),
             query = ?query,
             "snapshot.received"
@@ -654,6 +688,10 @@ impl Actor {
     }
 
     fn fail_operations(&mut self, message: &str) {
+        let count = self.pending_operations.len();
+        if count > 0 {
+            tracing::warn!(count, reason = %message, "transport.operations_failed");
+        }
         for (_, operation) in self.pending_operations.drain() {
             self.sink.complete(
                 operation.route.owner,
@@ -671,6 +709,13 @@ impl Actor {
             .filter(|(_, operation)| operation.deadline <= now)
             .map(|(id, _)| *id)
             .collect();
+        if !expired.is_empty() {
+            tracing::warn!(
+                count = expired.len(),
+                reason = "operation timed out; remote outcome unknown",
+                "transport.operations_expired"
+            );
+        }
         for id in expired {
             if let Some(operation) = self.pending_operations.remove(&id) {
                 self.sink.complete(

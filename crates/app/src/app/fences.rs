@@ -21,6 +21,17 @@ fn monitor_topology_eq(a: &[WorkArea], b: &[WorkArea]) -> bool {
         })
 }
 
+fn summarize_work_areas(areas: &[WorkArea]) -> String {
+    areas
+        .iter()
+        .map(|a| {
+            let name = a.device_path.strip_prefix(r"\\.\").unwrap_or(&a.device_path);
+            format!("{name}:{}dpi[{},{},{},{}]", a.dpi, a.left, a.top, a.right, a.bottom)
+        })
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
 pub(in crate::app) fn work_areas() -> Vec<WorkArea> {
     monitors::enumerate()
         .into_iter()
@@ -701,6 +712,25 @@ impl App {
         self.end_peek_now();
         let next = work_areas();
         let topology_changed = !monitor_topology_eq(&self.state.work_areas, &next);
+        let before = summarize_work_areas(&self.state.work_areas);
+        let after = summarize_work_areas(&next);
+        if topology_changed {
+            tracing::info!(
+                topology_changed,
+                monitors = next.len(),
+                before = %before,
+                after = %after,
+                "display layout changed"
+            );
+        } else {
+            tracing::debug!(
+                topology_changed,
+                monitors = next.len(),
+                before = %before,
+                after = %after,
+                "display work area changed"
+            );
+        }
         self.state.work_areas = next;
         if !self.state.save_allowed {
             return;

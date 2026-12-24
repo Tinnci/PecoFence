@@ -483,7 +483,7 @@ pub(super) fn build_control_handler(
                             if let Ok(mut guard) = cell.try_borrow_mut()
                                 && let Some(app) = guard.as_mut()
                             {
-                                tracing::info!("work area changed; re-laying out fences");
+                                tracing::debug!("work area timer fired; checking display layout");
                                 app.on_display_changed();
                             } else {
                                 window::set_timer(hwnd, TIMER_WORKAREA, 500);
@@ -542,6 +542,12 @@ pub(super) fn build_control_handler(
                     Some(0)
                 }
                 msg::WM_DISPLAYCHANGE => {
+                    tracing::info!(
+                        bpp = wparam,
+                        width = msg::lo_i16(lparam),
+                        height = msg::hi_i16(lparam),
+                        "WM_DISPLAYCHANGE received"
+                    );
                     if let Ok(mut guard) = cell.try_borrow_mut()
                         && let Some(app) = guard.as_mut()
                     {
