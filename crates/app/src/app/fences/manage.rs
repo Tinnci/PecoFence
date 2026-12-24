@@ -57,7 +57,7 @@ impl App {
             return;
         }
         self.state.ensure_layout();
-        self.sync_layout_windows();
+        self.sync_layout_windows(true);
         self.refresh_all();
         self.push_settings_state();
     }

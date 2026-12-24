@@ -5,7 +5,13 @@ use tokio::io::AsyncReadExt;
 fn connection_failure_reports_changes_summarizes_outages_and_resets_after_recovery() {
     let now = Instant::now();
     let mut log = ConnectFailureLog::default();
-    assert_eq!(log.record("missing pipe".into(), now), Some(0));
+    assert_eq!(
+        log.record("missing pipe".into(), now),
+        Some(ConnectFailureReport {
+            suppressed: 0,
+            is_new: true,
+        })
+    );
     for seconds in 1..300 {
         assert_eq!(
             log.record("missing pipe".into(), now + Duration::from_secs(seconds)),
@@ -14,11 +20,17 @@ fn connection_failure_reports_changes_summarizes_outages_and_resets_after_recove
     }
     assert_eq!(
         log.record("missing pipe".into(), now + Duration::from_secs(300)),
-        Some(299)
+        Some(ConnectFailureReport {
+            suppressed: 299,
+            is_new: false,
+        })
     );
     assert_eq!(
         log.record("access denied".into(), now + Duration::from_secs(301)),
-        Some(0)
+        Some(ConnectFailureReport {
+            suppressed: 0,
+            is_new: true,
+        })
     );
     assert_eq!(
         log.record("access denied".into(), now + Duration::from_secs(302)),
@@ -26,12 +38,18 @@ fn connection_failure_reports_changes_summarizes_outages_and_resets_after_recove
     );
     assert_eq!(
         log.record("missing pipe".into(), now + Duration::from_secs(303)),
-        Some(1)
+        Some(ConnectFailureReport {
+            suppressed: 1,
+            is_new: true,
+        })
     );
     log = ConnectFailureLog::default();
     assert_eq!(
         log.record("missing pipe".into(), now + Duration::from_secs(304)),
-        Some(0)
+        Some(ConnectFailureReport {
+            suppressed: 0,
+            is_new: true,
+        })
     );
 }
 use spm_contracts::{DeliveryScopeId, DetailLevel, ProjectId, SubscribeResponse, ViewKind};

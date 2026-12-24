@@ -234,6 +234,26 @@ pub struct DecodedImage {
     pub bgra: Vec<u8>,
 }
 
+const E_OUTOFMEMORY: windows_core::HRESULT = windows_core::HRESULT(0x8007_000E_u32 as i32);
+
+/// Computes the tightly packed BGRA byte layout and allocates it fallibly so transient commit
+/// pressure returns `E_OUTOFMEMORY` instead of aborting the process via `handle_alloc_error`.
+fn alloc_bgra_buffer(width: u32, height: u32) -> Result<(u32, Vec<u8>)> {
+    let stride = width
+        .checked_mul(4)
+        .ok_or_else(|| windows_core::Error::from_hresult(E_OUTOFMEMORY))?;
+    let len = (stride as usize)
+        .checked_mul(height as usize)
+        .ok_or_else(|| windows_core::Error::from_hresult(E_OUTOFMEMORY))?;
+    // WIC CopyPixels takes `cbBufferSize` as `u32`.
+    u32::try_from(len).map_err(|_| windows_core::Error::from_hresult(E_OUTOFMEMORY))?;
+    let mut bgra = Vec::new();
+    bgra.try_reserve_exact(len)
+        .map_err(|_| windows_core::Error::from_hresult(E_OUTOFMEMORY))?;
+    bgra.resize(len, 0);
+    Ok((stride, bgra))
+}
+
 /// Decodes `path` and scales it (preserving aspect ratio) so it fits within
 /// `max_width` x `max_height`. The scaler is attached directly to the frame so the full-size
 /// bitmap is never materialized.
@@ -278,8 +298,7 @@ pub fn decode_scaled(path: &Path, max_width: u32, max_height: u32) -> Result<Dec
             )
             .ok()?;
         let source: IWICBitmapSource = converter.cast()?;
-        let stride = dst_w * 4;
-        let mut bgra = vec![0u8; (stride * dst_h) as usize];
+        let (stride, mut bgra) = alloc_bgra_buffer(dst_w, dst_h)?;
         // The generated wrapper mis-projects CopyPixels' buffer as a return value; call the
         // vtable slot directly.
         (Interface::vtable(&source).CopyPixels)(
@@ -404,5 +423,14 @@ mod tests {
         let fit = snapshot.signature();
         snapshot.background = [255, 255, 255];
         assert_ne!(fit, snapshot.signature());
+    }
+
+    #[test]
+    fn alloc_bgra_buffer_rejects_overflow_and_oversized_dimensions() {
+        let (stride, buf) = alloc_bgra_buffer(4, 3).unwrap();
+        assert_eq!(stride, 16);
+        assert_eq!(buf.len(), 48);
+        assert!(alloc_bgra_buffer(u32::MAX, 2).is_err());
+        assert!(alloc_bgra_buffer(65_536, 65_536).is_err());
     }
 }

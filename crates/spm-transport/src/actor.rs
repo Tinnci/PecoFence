@@ -33,8 +33,14 @@ use tokio::sync::mpsc;
 
 const OPERATION_TIMEOUT: Duration = Duration::from_secs(15);
 
-/// Keep retrying independently of diagnostics: report the first/changed error,
-/// then summarize a persistent outage at most once every five minutes.
+/// Keep retrying independently of diagnostics: warn on the first/changed error,
+/// then summarize a persistent outage at debug level at most once every five minutes.
+#[derive(Debug, PartialEq, Eq)]
+struct ConnectFailureReport {
+    suppressed: u64,
+    is_new: bool,
+}
+
 #[derive(Default)]
 struct ConnectFailureLog {
     last: Option<(String, Instant)>,
@@ -42,15 +48,22 @@ struct ConnectFailureLog {
 }
 
 impl ConnectFailureLog {
-    fn record(&mut self, error: String, now: Instant) -> Option<u64> {
-        if self.last.as_ref().is_some_and(|(previous, at)| {
-            previous == &error && now.duration_since(*at) < Duration::from_secs(300)
-        }) {
+    fn record(&mut self, error: String, now: Instant) -> Option<ConnectFailureReport> {
+        let same_error = self.last.as_ref().is_some_and(|(prev, _)| prev == &error);
+        if same_error
+            && self
+                .last
+                .as_ref()
+                .is_some_and(|(_, at)| now.duration_since(*at) < Duration::from_secs(300))
+        {
             self.suppressed = self.suppressed.saturating_add(1);
             return None;
         }
         self.last = Some((error, now));
-        Some(std::mem::take(&mut self.suppressed))
+        Some(ConnectFailureReport {
+            suppressed: std::mem::take(&mut self.suppressed),
+            is_new: !same_error,
+        })
     }
 }
 
@@ -126,8 +139,12 @@ pub async fn run(
                 delay = Duration::from_millis(500);
             }
             Err(error) => {
-                if let Some(suppressed) = failures.record(error.to_string(), Instant::now()) {
-                    tracing::warn!(%error, suppressed, endpoint = %endpoint_for_log, "transport.connect_failed");
+                if let Some(report) = failures.record(error.to_string(), Instant::now()) {
+                    if report.is_new {
+                        tracing::warn!(%error, suppressed = report.suppressed, endpoint = %endpoint_for_log, "transport.connect_failed");
+                    } else {
+                        tracing::debug!(%error, suppressed = report.suppressed, endpoint = %endpoint_for_log, "transport.connect_failed");
+                    }
                 }
                 actor.set_state(if actor.daemon_session.is_some() {
                     ConnectionState::Reconnecting

@@ -9,6 +9,18 @@ use pecofence_core::{ContainerId, ContentId, FenceKind, ViewLayout};
 use pecofence_platform::{HWND, RECT, monitors, window};
 use std::collections::HashMap;
 
+fn monitor_topology_eq(a: &[WorkArea], b: &[WorkArea]) -> bool {
+    a.len() == b.len()
+        && a.iter().zip(b.iter()).all(|(x, y)| {
+            x.device_path == y.device_path
+                && x.mon_left == y.mon_left
+                && x.mon_top == y.mon_top
+                && x.mon_right == y.mon_right
+                && x.mon_bottom == y.mon_bottom
+                && x.dpi == y.dpi
+        })
+}
+
 pub(in crate::app) fn work_areas() -> Vec<WorkArea> {
     monitors::enumerate()
         .into_iter()
@@ -687,16 +699,18 @@ impl App {
 
     pub(in crate::app) fn on_display_changed(&mut self) {
         self.end_peek_now();
-        self.state.work_areas = work_areas();
+        let next = work_areas();
+        let topology_changed = !monitor_topology_eq(&self.state.work_areas, &next);
+        self.state.work_areas = next;
         if !self.state.save_allowed {
             return;
         }
         self.state.ensure_layout();
-        self.sync_layout_windows();
+        self.sync_layout_windows(topology_changed);
     }
 
     /// One ordered layout transition for monitor changes and restored/imported layouts.
-    fn sync_layout_windows(&mut self) {
+    fn sync_layout_windows(&mut self, rebuild_backdrops: bool) {
         let before: Vec<HWND> = self.fences.values().map(|w| w.hwnd()).collect();
         self.sync_fence_windows();
         for fence in self.state.host_fences() {
@@ -717,9 +731,41 @@ impl App {
                 });
             }
         }
-        // Wallpaper regions moved with the monitors: rebuild the backdrops unconditionally.
-        self.refresh_visuals(true);
+        // Only force-rebuild backdrops when monitor bounds/DPI or layout explicitly changed.
+        // Work-area-only broadcasts (e.g. taskbar jitter on wake) reuse the existing backdrops.
+        self.refresh_visuals(rebuild_backdrops);
         self.finish_window_sync(&before);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_area(device: &str, bottom: i32, mon_bottom: i32, dpi: u32) -> WorkArea {
+        WorkArea {
+            device_path: device.into(),
+            left: 0,
+            top: 0,
+            right: 1920,
+            bottom,
+            dpi,
+            mon_left: 0,
+            mon_top: 0,
+            mon_right: 1920,
+            mon_bottom,
+        }
+    }
+
+    #[test]
+    fn monitor_topology_ignores_work_area_only_changes() {
+        let a = vec![sample_area(r"\\.\DISPLAY1", 1032, 1080, 120)];
+        let taskbar_moved = vec![sample_area(r"\\.\DISPLAY1", 1080, 1080, 120)];
+        let dpi_changed = vec![sample_area(r"\\.\DISPLAY1", 1032, 1080, 144)];
+        let res_changed = vec![sample_area(r"\\.\DISPLAY1", 1152, 1200, 120)];
+        assert!(monitor_topology_eq(&a, &taskbar_moved));
+        assert!(!monitor_topology_eq(&a, &dpi_changed));
+        assert!(!monitor_topology_eq(&a, &res_changed));
     }
 }
 
