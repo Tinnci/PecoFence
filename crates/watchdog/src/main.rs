@@ -227,7 +227,7 @@ fn log_path_for(session_path: &Path, instance: Option<&str>) -> PathBuf {
     };
     session_path
         .parent()
-        .map_or_else(|| PathBuf::from(&name), |dir| dir.join(name))
+        .map_or_else(|| PathBuf::from(&name), |dir| dir.join(&name))
 }
 
 fn ntstatus_reason(code: u32) -> &'static str {
