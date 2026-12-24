@@ -7,11 +7,24 @@ use pecofence_core::session::{self, ExitKind, Session, State};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+const MAX_ERROR_CHARS: usize = 512;
+
+fn truncate_error(message: &str) -> String {
+    if message.chars().count() <= MAX_ERROR_CHARS {
+        return message.to_string();
+    }
+    let mut out: String = message.chars().take(MAX_ERROR_CHARS - 1).collect();
+    out.push('…');
+    out
+}
+
 struct Record {
     path: PathBuf,
     session: Session,
     /// How the close ended, noted by the close path before the process returns from `main`.
     exit: Option<ExitKind>,
+    /// Bounded error message recorded for `StartupError` / `FatalError`.
+    error: Option<String>,
     /// Shutdown found changes that were never saved.
     unsaved: bool,
 }
@@ -58,6 +71,7 @@ fn inspect_and_archive_previous(dir: &Path, instance: Option<&str>, path: &Path)
         state = ?previous.state,
         exit = ?previous.exit,
         exitCode = exit_code.as_deref().unwrap_or("none"),
+        error = previous.error.as_deref().unwrap_or("none"),
         startedAt = previous.started_at,
         endedAt = previous.ended_at,
         "previous session did not exit normally"
@@ -99,6 +113,7 @@ pub fn start(config_dir: &Path, icon_marker: &Path) {
         path,
         session: record,
         exit: None,
+        error: None,
         unsaved: false,
     });
 }
@@ -165,6 +180,15 @@ pub fn note_exit(kind: ExitKind) {
     });
 }
 
+/// Records a fatal startup or runtime error and its exit kind (bounded to `MAX_ERROR_CHARS`).
+pub fn note_error(kind: ExitKind, message: impl Into<String>) {
+    let truncated = truncate_error(&message.into());
+    update(|record| {
+        record.exit = Some(kind);
+        record.error = Some(truncated);
+    });
+}
+
 /// Shutdown's verdict on unsaved changes (only a forced or failed close leaves any).
 pub fn note_unsaved(unsaved: bool) {
     update(|record| record.unsaved = unsaved);
@@ -179,6 +203,7 @@ pub fn finish() {
         record.session.state = State::Exited;
         record.session.ended_at = Some(pecofence_core::now_unix());
         record.session.exit = Some(record.exit.unwrap_or(ExitKind::Unclosed));
+        record.session.error = record.error.clone();
         record.session.unsaved = record.unsaved;
     });
 }
@@ -222,6 +247,8 @@ mod tests {
             ExitKind::Unclosed,
             ExitKind::PumpFallback,
             ExitKind::DiscardedChanges,
+            ExitKind::StartupError,
+            ExitKind::FatalError,
         ] {
             let mut s = sample_session();
             s.state = State::Exited;
@@ -291,5 +318,19 @@ mod tests {
         assert_eq!(session::load(&archive).unwrap(), crashed);
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn truncate_error_caps_length_on_char_boundary() {
+        let short = "boom";
+        assert_eq!(truncate_error(short), "boom");
+
+        let exact = "a".repeat(MAX_ERROR_CHARS);
+        assert_eq!(truncate_error(&exact), exact);
+
+        let long = "é".repeat(MAX_ERROR_CHARS + 50);
+        let truncated = truncate_error(&long);
+        assert_eq!(truncated.chars().count(), MAX_ERROR_CHARS);
+        assert!(truncated.ends_with('…'));
     }
 }

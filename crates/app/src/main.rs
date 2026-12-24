@@ -100,12 +100,13 @@ fn main() -> Result<()> {
             startup_error: std::rc::Rc::clone(&startup_error),
         },
     );
-    let result = match startup_error.borrow_mut().take() {
-        Some(error) => Err(error),
-        None => run_result,
+    let (result, exit_kind) = match startup_error.borrow_mut().take() {
+        Some(error) => (Err(error), pecofence_core::session::ExitKind::StartupError),
+        None => (run_result, pecofence_core::session::ExitKind::FatalError),
     };
     if let Err(error) = &result {
-        tracing::error!(%error, "PecoFence ended with an error");
+        tracing::error!(%error, ?exit_kind, "PecoFence ended with an error");
+        lifecycle::note_error(exit_kind, error.to_string());
     }
     lifecycle::finish();
     log_guard.flush();

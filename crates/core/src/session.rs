@@ -32,6 +32,10 @@ pub enum ExitKind {
     DiscardedChanges,
     /// The process ended without the close transaction (Windows session end, fatal UI error).
     Unclosed,
+    /// Startup failed before the WinUI message loop began serving.
+    StartupError,
+    /// The WinUI runtime or message loop ended with a fatal error.
+    FatalError,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -59,6 +63,9 @@ pub struct Session {
     /// Process exit code seen by the watchdog after a crash.
     #[serde(default)]
     pub exit_code: Option<u32>,
+    /// Bounded error message when `exit` is `StartupError` or `FatalError`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
 }
 
 impl Session {
@@ -83,6 +90,7 @@ impl Session {
             exit: None,
             unsaved: false,
             exit_code: None,
+            error: None,
         }
     }
 
@@ -196,5 +204,59 @@ mod tests {
         std::fs::write(&file, r#"{"schema":9}"#).unwrap();
         assert!(load(&file).is_err());
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn exit_kind_and_error_round_trip_serde() {
+        assert_eq!(
+            serde_json::to_string(&ExitKind::StartupError).unwrap(),
+            "\"startupError\""
+        );
+        assert_eq!(
+            serde_json::to_string(&ExitKind::FatalError).unwrap(),
+            "\"fatalError\""
+        );
+        assert_eq!(
+            serde_json::from_str::<ExitKind>("\"startupError\"").unwrap(),
+            ExitKind::StartupError
+        );
+        assert_eq!(
+            serde_json::from_str::<ExitKind>("\"fatalError\"").unwrap(),
+            ExitKind::FatalError
+        );
+
+        let mut session = sample();
+        session.state = State::Exited;
+        session.exit = Some(ExitKind::StartupError);
+        session.error = Some("failed to initialize WinUI".to_string());
+        let json = serde_json::to_string(&session).unwrap();
+        let decoded: Session = serde_json::from_str(&json).unwrap();
+        assert_eq!(decoded, session);
+    }
+
+    #[test]
+    fn session_without_error_field_remains_backward_compatible() {
+        let legacy = r#"{
+            "schema": 1,
+            "pid": 42,
+            "exe": "C:\\PecoFence\\pecofence.exe",
+            "version": "0.1.0",
+            "configDir": "C:\\Users\\a\\AppData\\Roaming\\PecoFence",
+            "startedAt": 1000,
+            "state": "exited",
+            "watchdogPid": null,
+            "endedAt": 1010,
+            "exit": "normal",
+            "unsaved": false,
+            "exitCode": null
+        }"#;
+        let decoded: Session = serde_json::from_str(legacy).unwrap();
+        assert_eq!(decoded.error, None);
+        assert_eq!(decoded.exit, Some(ExitKind::Normal));
+        let serialized = serde_json::to_string(&decoded).unwrap();
+        assert!(
+            !serialized.contains("\"error\""),
+            "None error should be omitted when serializing"
+        );
     }
 }

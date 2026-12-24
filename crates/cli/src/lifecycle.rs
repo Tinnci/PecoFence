@@ -44,6 +44,8 @@ fn exit_phrase(kind: Option<ExitKind>) -> &'static str {
         Some(ExitKind::Unclosed) | None => {
             "without its close transaction (Windows session end or a fatal UI error)"
         }
+        Some(ExitKind::StartupError) => "with a fatal startup error",
+        Some(ExitKind::FatalError) => "with a fatal runtime error",
     }
 }
 
@@ -53,6 +55,8 @@ fn exit_key(kind: Option<ExitKind>) -> &'static str {
         Some(ExitKind::PumpFallback) => "pumpFallback",
         Some(ExitKind::DiscardedChanges) => "discardedChanges",
         Some(ExitKind::Unclosed) | None => "unclosed",
+        Some(ExitKind::StartupError) => "startupError",
+        Some(ExitKind::FatalError) => "fatalError",
     }
 }
 
