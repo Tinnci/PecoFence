@@ -26,6 +26,8 @@ pub struct RenderStack {
     /// after `DXGI_ERROR_DEVICE_REMOVED` (see [`RenderStack::recover`]).
     gpu: RefCell<Gpu>,
     /// True when Direct3D fell back to the WARP software rasterizer at start-up.
+    /// Kept as a public field for start-up callers; use [`Self::is_warp`] to inspect
+    /// the live state after [`Self::recover`].
     pub is_warp: bool,
     /// Which dispatcher-queue path was used ("wrapper" or "platform").
     pub queue_path: &'static str,
@@ -35,6 +37,7 @@ struct Gpu {
     device: GpuDevice,
     graphics: CompositionGraphicsDevice,
     generation: u32,
+    is_warp: bool,
 }
 
 fn create_gpu(compositor: &Compositor, generation: u32) -> Result<(Gpu, bool)> {
@@ -51,6 +54,7 @@ fn create_gpu(compositor: &Compositor, generation: u32) -> Result<(Gpu, bool)> {
             device,
             graphics,
             generation,
+            is_warp,
         },
         is_warp,
     ))
@@ -91,6 +95,12 @@ impl RenderStack {
     /// are dead and must be recreated.
     pub fn device_generation(&self) -> u32 {
         self.gpu.borrow().generation
+    }
+
+    /// True when the active D3D/D2D device is using the WARP software rasterizer.
+    /// Reflects fallback both at start-up and after [`Self::recover`].
+    pub fn is_warp(&self) -> bool {
+        self.gpu.borrow().is_warp
     }
 
     /// Rebuilds the D3D/D2D device and the composition graphics device after device loss

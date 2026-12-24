@@ -46,6 +46,11 @@ pub(super) const TIMER_WALLPAPER_POLL: usize = 50;
 /// Read only the 16-byte desktop identity, never images/COM, while otherwise idle.
 pub(super) const TIMER_DESKTOP_ID: usize = 51;
 
+const WM_POWERBROADCAST: u32 = 0x0218;
+const PBT_APMSUSPEND: usize = 0x0004;
+const PBT_APMRESUMESUSPEND: usize = 0x0007;
+const PBT_APMRESUMEAUTOMATIC: usize = 0x0012;
+
 pub(super) fn build_control_handler(
     cell: AppCell,
     queue: CommandQueue,
@@ -239,6 +244,7 @@ pub(super) fn build_control_handler(
                                 "name": m.device_name,
                                 "primary": m.primary,
                                 "dpi": m.dpi,
+                                "refreshHz": m.refresh_hz,
                                 "bounds": [m.bounds.left, m.bounds.top, m.bounds.right, m.bounds.bottom],
                                 "workArea": [m.work_area.left, m.work_area.top, m.work_area.right, m.work_area.bottom],
                             })
@@ -791,6 +797,25 @@ pub(super) fn build_control_handler(
                         app.on_display_changed();
                     }
                     Some(0)
+                }
+                WM_POWERBROADCAST => {
+                    match wparam {
+                        PBT_APMSUSPEND => {
+                            tracing::info!("power: system suspending (PBT_APMSUSPEND)");
+                        }
+                        PBT_APMRESUMESUSPEND => {
+                            tracing::info!(
+                                "power: system resumed from suspend (PBT_APMRESUMESUSPEND)"
+                            );
+                        }
+                        PBT_APMRESUMEAUTOMATIC => {
+                            tracing::info!(
+                                "power: system resumed automatically (PBT_APMRESUMEAUTOMATIC)"
+                            );
+                        }
+                        _ => {}
+                    }
+                    None
                 }
                 msg::WM_QUERYENDSESSION => {
                     if let Ok(mut guard) = cell.try_borrow_mut()
