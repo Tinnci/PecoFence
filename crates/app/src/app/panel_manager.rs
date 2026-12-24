@@ -231,6 +231,12 @@ impl PanelManager {
                     self.scopes.finish_dispose(old.scope)?;
                     self.instances.remove(&id);
                 } else if started.elapsed() >= Duration::from_secs(5) {
+                    tracing::warn!(
+                        provider = %old.provider,
+                        instance_id = id,
+                        reason = "resolve_drain_timeout",
+                        "quarantining panel scope after 5s drain deadline"
+                    );
                     self.scopes.local(old.scope)?.quarantine();
                     return Err(Error::Backend(
                         "previous panel activation exceeded the 5 second drain deadline".into(),
@@ -567,10 +573,10 @@ impl PanelManager {
             .filter_map(|(id, record)| {
                 record
                     .drain_started
-                    .map(|started| (*id, record.scope, started))
+                    .map(|started| (*id, record.provider.clone(), record.scope, started))
             })
             .collect();
-        for (id, scope, started) in draining {
+        for (id, provider, scope, started) in draining {
             let report = self.supervisor.borrow_mut().poll_scope(scope);
             if report.pending == 0 && report.native_pending == 0 {
                 let provider_scope = self.scopes.parent(scope);
@@ -581,6 +587,12 @@ impl PanelManager {
                 }
                 self.instances.remove(&id);
             } else if started.elapsed() >= Duration::from_secs(5) {
+                tracing::warn!(
+                    provider = %provider,
+                    instance_id = id,
+                    reason = "poll_drain_timeout",
+                    "quarantining panel scope after 5s drain deadline"
+                );
                 let _ = self.scopes.local(scope).map(|scope| scope.quarantine());
             }
         }

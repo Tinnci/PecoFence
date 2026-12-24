@@ -167,8 +167,11 @@ fn previous_session_crashed(log_path: &Path, instance: Option<&str>) -> bool {
         return false;
     };
     let session_path = pecofence_core::session::path(dir, instance);
-    pecofence_core::session::load(&session_path)
-        .is_ok_and(|session| session.state == pecofence_core::session::State::Crashed)
+    pecofence_core::session::load(&session_path).is_ok_and(|session| {
+        session.is_open()
+            || session.state != pecofence_core::session::State::Exited
+            || session.exit != Some(pecofence_core::session::ExitKind::Normal)
+    })
 }
 
 fn prepare_startup_log(path: &Path, instance: Option<&str>) {
@@ -299,6 +302,12 @@ impl AsyncLogGuard {
 
 impl Drop for AsyncLogGuard {
     fn drop(&mut self) {
+        let dropped = DROPPED_EVENTS.load(Ordering::Relaxed);
+        if dropped > 0 {
+            append_crash_line(&format!(
+                "WARN log writer dropped {dropped} events before shutdown"
+            ));
+        }
         // Send an explicit shutdown sentinel because AsyncLogMakeWriter in the global
         // tracing subscriber retains a `'static` clone of `tx`.
         if let Some(tx) = self.tx.take() {
@@ -398,8 +407,15 @@ pub(crate) fn init() -> AsyncLogGuard {
     let rust_log = std::env::var("RUST_LOG").ok();
     let filter_path = log_filter_path();
     let initial_str = resolve_startup_filter(rust_log.as_deref(), filter_path.as_deref());
-    let filter = EnvFilter::try_new(&initial_str).unwrap_or_else(|_| EnvFilter::new("info"));
-    let _ = CURRENT_FILTER.set(Mutex::new(initial_str));
+    let (filter, active_filter, rejected_filter) = match EnvFilter::try_new(&initial_str) {
+        Ok(f) => (f, initial_str.clone(), None),
+        Err(err) => (
+            EnvFilter::new("info"),
+            "info".to_string(),
+            Some((initial_str, err.to_string())),
+        ),
+    };
+    let _ = CURRENT_FILTER.set(Mutex::new(active_filter));
 
     let instance = instance_name();
     let (tx, handle) = if let Some(path) = log_file_path() {
@@ -424,6 +440,13 @@ pub(crate) fn init() -> AsyncLogGuard {
         reload_handle.reload(next).map_err(|e| e.to_string())
     }));
     builder.finish().init();
+    if let Some((directive, error)) = rejected_filter {
+        tracing::warn!(
+            directive = %directive,
+            %error,
+            "invalid startup log filter; falling back to info"
+        );
+    }
     AsyncLogGuard { tx, handle }
 }
 
@@ -437,9 +460,11 @@ pub(crate) fn install_panic_hook() {
             .location()
             .map(|l| format!("{}:{}", l.file(), l.line()))
             .unwrap_or_default();
+        // Flush message + location before capturing the backtrace so an OOM during
+        // backtrace capture cannot lose the panic record.
+        append_crash_line(&format!("PANIC at {location}: {info}"));
         let bt = std::backtrace::Backtrace::force_capture();
-        let line = format!("PANIC at {location}: {info}\n{bt}\n");
-        append_crash_line(&line);
+        append_crash_line(&format!("{bt}\n"));
         prev(info);
     }));
 }
@@ -528,12 +553,30 @@ mod tests {
         // A subsequent clean restart updates previous.log without clobbering previous.crash.log.
         let mut clean = Session::running(None, 101, Path::new("pecofence.exe"), &dir, 1_020);
         clean.state = session::State::Exited;
+        clean.exit = Some(session::ExitKind::Normal);
         session::store(&session_path, &clean).unwrap();
         fs::write(&log_path, "clean log body\n").unwrap();
 
         prepare_startup_log(&log_path, None);
         assert_eq!(fs::read_to_string(&crash_path).unwrap(), "crash log body\n");
         assert_eq!(fs::read_to_string(&prev_path).unwrap(), "clean log body\n");
+
+        // Any other abnormal prior session (open, Unclosed, FatalError, etc.) is preserved.
+        let mut unclosed = Session::running(None, 102, Path::new("pecofence.exe"), &dir, 1_030);
+        unclosed.state = session::State::Exited;
+        unclosed.exit = Some(session::ExitKind::Unclosed);
+        session::store(&session_path, &unclosed).unwrap();
+        fs::write(&log_path, "unclosed log body\n").unwrap();
+
+        prepare_startup_log(&log_path, None);
+        assert_eq!(
+            fs::read_to_string(&crash_path).unwrap(),
+            "unclosed log body\n"
+        );
+        assert_eq!(
+            fs::read_to_string(&prev_path).unwrap(),
+            "unclosed log body\n"
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 

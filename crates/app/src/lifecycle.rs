@@ -185,13 +185,18 @@ pub fn note_error(kind: ExitKind, message: impl Into<String>) {
     let truncated = truncate_error(&message.into());
     update(|record| {
         record.exit = Some(kind);
-        record.error = Some(truncated);
+        record.error = Some(truncated.clone());
+        record.session.exit = Some(kind);
+        record.session.error = Some(truncated);
     });
 }
 
 /// Shutdown's verdict on unsaved changes (only a forced or failed close leaves any).
 pub fn note_unsaved(unsaved: bool) {
-    update(|record| record.unsaved = unsaved);
+    update(|record| {
+        record.unsaved = unsaved;
+        record.session.unsaved = unsaved;
+    });
 }
 
 /// Called once `main` is returning: completes the record with the exit kind.

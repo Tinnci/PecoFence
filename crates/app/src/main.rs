@@ -108,7 +108,7 @@ fn main() -> Result<()> {
         tracing::error!(%error, ?exit_kind, "PecoFence ended with an error");
         lifecycle::note_error(exit_kind, error.to_string());
     }
-    lifecycle::finish();
     log_guard.flush();
+    lifecycle::finish();
     result
 }

@@ -137,6 +137,26 @@ pub fn load(path: &Path) -> io::Result<Session> {
     Ok(session)
 }
 
+/// Human-readable reason name for common Windows NTSTATUS and exception exit codes.
+pub fn exit_code_reason(code: u32) -> Option<&'static str> {
+    match code {
+        0xC000_0409 => Some("STATUS_STACK_BUFFER_OVERRUN"),
+        0xC000_0005 => Some("STATUS_ACCESS_VIOLATION"),
+        0xC000_001D => Some("STATUS_ILLEGAL_INSTRUCTION"),
+        0xC000_0094 => Some("STATUS_INTEGER_DIVIDE_BY_ZERO"),
+        0xC000_0096 => Some("STATUS_PRIVILEGED_INSTRUCTION"),
+        0xC000_00FD => Some("STATUS_STACK_OVERFLOW"),
+        0xC000_013A => Some("STATUS_CONTROL_C_EXIT"),
+        0xC000_0142 => Some("STATUS_DLL_INIT_FAILED"),
+        0xC000_0374 => Some("STATUS_HEAP_CORRUPTION"),
+        0xC000_041D => Some("STATUS_FATAL_USER_CALLBACK_EXCEPTION"),
+        0xE06D_7363 => Some("MSVC_CPP_EXCEPTION"),
+        0x4001_0004 => Some("DBG_TERMINATE_PROCESS"),
+        0x8000_0003 => Some("STATUS_BREAKPOINT"),
+        _ => None,
+    }
+}
+
 /// Replaces the record atomically, so a reader never sees half a file.
 pub fn store(path: &Path, session: &Session) -> io::Result<()> {
     let text = serde_json::to_string_pretty(session).map_err(io::Error::other)?;
@@ -258,5 +278,30 @@ mod tests {
             !serialized.contains("\"error\""),
             "None error should be omitted when serializing"
         );
+    }
+
+    #[test]
+    fn exit_code_reason_maps_known_codes() {
+        let cases = [
+            (0xC000_0409, "STATUS_STACK_BUFFER_OVERRUN"),
+            (0xC000_0005, "STATUS_ACCESS_VIOLATION"),
+            (0xC000_001D, "STATUS_ILLEGAL_INSTRUCTION"),
+            (0xC000_0094, "STATUS_INTEGER_DIVIDE_BY_ZERO"),
+            (0xC000_0096, "STATUS_PRIVILEGED_INSTRUCTION"),
+            (0xC000_00FD, "STATUS_STACK_OVERFLOW"),
+            (0xC000_013A, "STATUS_CONTROL_C_EXIT"),
+            (0xC000_0142, "STATUS_DLL_INIT_FAILED"),
+            (0xC000_0374, "STATUS_HEAP_CORRUPTION"),
+            (0xC000_041D, "STATUS_FATAL_USER_CALLBACK_EXCEPTION"),
+            (0xE06D_7363, "MSVC_CPP_EXCEPTION"),
+            (0x4001_0004, "DBG_TERMINATE_PROCESS"),
+            (0x8000_0003, "STATUS_BREAKPOINT"),
+        ];
+        for (code, expected) in cases {
+            assert_eq!(exit_code_reason(code), Some(expected), "code={code:#010x}");
+        }
+        assert_eq!(exit_code_reason(0), None);
+        assert_eq!(exit_code_reason(1), None);
+        assert_eq!(exit_code_reason(0xDEAD_BEEF), None);
     }
 }

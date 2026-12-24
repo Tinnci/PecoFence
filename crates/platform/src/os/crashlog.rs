@@ -74,9 +74,9 @@ fn locate(addr: u64) -> String {
 }
 
 unsafe extern "system" fn filter(info: *const EXCEPTION_POINTERS) -> i32 {
-    // Everything here must tolerate a corrupted process: write the minidump first, then
-    // append the crash record synchronously to the registered log file without touching
-    // tracing locks or the async log channel.
+    // Everything here must tolerate a corrupted process: append the minimal crash line
+    // synchronously BEFORE calling MiniDumpWriteDump so a hanging or faulting dump call
+    // cannot erase the crash record.
     const EXCEPTION_CONTINUE_SEARCH: i32 = 0;
     // SAFETY: the OS hands a valid EXCEPTION_POINTERS to the filter.
     let (code, address, ctx) = unsafe {
@@ -90,19 +90,28 @@ unsafe extern "system" fn filter(info: *const EXCEPTION_POINTERS) -> i32 {
             (*info).ContextRecord,
         )
     };
-    let dump = write_dump(info);
-    let frames = walk(ctx);
-    let record = format!(
-        "CRASH (unhandled exception) code={code:#010x} at={} dump={dump:?}\n{}\n",
+    let header = format!(
+        "CRASH (unhandled exception) code={code:#010x} addr={address:#x} at={}\n",
         locate(address),
-        frames.join("\n")
     );
+    append_crash_record(&header);
+    let dump = write_dump(info);
+    let detail = match dump {
+        Ok(path) => format!("CRASH dump={}\n", path.display()),
+        Err(err) => format!("CRASH dump_failed error={err:#010x}\n"),
+    };
+    let frames = walk(ctx);
+    let mut record = detail;
+    if !frames.is_empty() {
+        record.push_str(&frames.join("\n"));
+        record.push('\n');
+    }
     append_crash_record(&record);
     EXCEPTION_CONTINUE_SEARCH
 }
 
-fn write_dump(info: *const EXCEPTION_POINTERS) -> Option<PathBuf> {
-    let dir = DUMP_DIR.get()?;
+fn write_dump(info: *const EXCEPTION_POINTERS) -> Result<PathBuf, u32> {
+    let dir = DUMP_DIR.get().ok_or(0u32)?;
     let instance = INSTANCE.get().map(String::as_str).unwrap_or("main");
     // SAFETY: plain FFI calls with valid handles / buffers; the exception pointers come from
     // the filter's own argument.
@@ -120,7 +129,7 @@ fn write_dump(info: *const EXCEPTION_POINTERS) -> Option<PathBuf> {
             None,
         );
         if file.0.is_null() || file.0 as isize == -1 {
-            return None;
+            return Err(GetLastError());
         }
         let exception = MINIDUMP_EXCEPTION_INFORMATION {
             ThreadId: GetCurrentThreadId(),
@@ -139,8 +148,9 @@ fn write_dump(info: *const EXCEPTION_POINTERS) -> Option<PathBuf> {
             None,
             None,
         );
+        let err = if ok.as_bool() { 0 } else { GetLastError() };
         let _ = CloseHandle(file);
-        ok.as_bool().then_some(path)
+        if ok.as_bool() { Ok(path) } else { Err(err) }
     }
 }
 
