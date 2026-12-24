@@ -27,8 +27,8 @@ impl Updater {
 }
 fn run(cache: PathBuf, target: isize, network: bool, worker_stop: Arc<(Mutex<bool>, Condvar)>) {
     let stopped = || *worker_stop.0.lock().unwrap_or_else(|e| e.into_inner());
-    let publish = |schedule| {
-        if !stopped() && holidays::publish(schedule) {
+    let notify = || {
+        if !stopped() {
             window::post_message(
                 HWND(target as *mut _),
                 crate::commands::WM_APP_PLUGIN_EVENT,
@@ -37,9 +37,19 @@ fn run(cache: PathBuf, target: isize, network: bool, worker_stop: Arc<(Mutex<boo
             );
         }
     };
+    let publish = |schedule| {
+        if !stopped() && holidays::publish(schedule) {
+            notify();
+        }
+    };
     // Historical caches remain useful when browsing earlier years offline.
+    // Batch the startup scan so we wake the UI thread at most once.
+    let mut published_any = false;
     if let Ok(files) = std::fs::read_dir(&cache) {
         for file in files.flatten().take(301) {
+            if stopped() {
+                return;
+            }
             let path = file.path();
             if path.extension().is_some_and(|ext| ext == "json")
                 && let Some(year) = path
@@ -47,10 +57,14 @@ fn run(cache: PathBuf, target: isize, network: bool, worker_stop: Arc<(Mutex<boo
                     .and_then(|s| s.to_str())
                     .and_then(|s| s.parse::<i32>().ok())
                 && let Ok(schedule) = read_cache(&path, year)
+                && holidays::publish(schedule)
             {
-                publish(schedule);
+                published_any = true;
             }
         }
+    }
+    if published_any {
+        notify();
     }
     loop {
         let year = Local::now().year();

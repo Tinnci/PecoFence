@@ -6,7 +6,7 @@ use pecofence_spm_transport::{self as spm_transport, PipeIpc, PipeState};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
-use std::sync::atomic::AtomicU64;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -67,6 +67,7 @@ pub(crate) struct PanelManager {
     ipc_state: Arc<PipeState>,
     ipc_transport: spm_transport::TransportHandle,
     render_invalidations: Arc<Mutex<HashSet<MountKey>>>,
+    plugin_wake_pending: Arc<AtomicBool>,
     theme: Arc<ThemeHost>,
     notify_hwnd: pecofence_platform::HWND,
     holiday_revision: u64,
@@ -82,13 +83,17 @@ impl PanelManager {
         let runtime = Arc::new(tokio::runtime::Runtime::new().expect("Tokio runtime"));
         let supervisor = Rc::new(RefCell::new(TaskSupervisor::new()));
         let wake_hwnd = notify_hwnd.0 as isize;
+        let plugin_wake_pending = Arc::new(AtomicBool::new(false));
+        let ipc_wake_pending = plugin_wake_pending.clone();
         let ipc_state = Arc::new(PipeState::new(move || {
-            pecofence_platform::window::post_message(
-                pecofence_platform::HWND(wake_hwnd as *mut core::ffi::c_void),
-                crate::commands::WM_APP_PLUGIN_EVENT,
-                0,
-                0,
-            );
+            if !ipc_wake_pending.swap(true, Ordering::AcqRel) {
+                pecofence_platform::window::post_message(
+                    pecofence_platform::HWND(wake_hwnd as *mut core::ffi::c_void),
+                    crate::commands::WM_APP_PLUGIN_EVENT,
+                    0,
+                    0,
+                );
+            }
         }));
         let render_invalidations = Arc::new(Mutex::new(HashSet::new()));
         let instance = pecofence_core::brand::var("PECOFENCE_INSTANCE")
@@ -133,6 +138,7 @@ impl PanelManager {
                 service_scope,
                 Box::new(HostRender {
                     pending: render_invalidations.clone(),
+                    wake_pending: plugin_wake_pending.clone(),
                     notify_hwnd: notify_hwnd.0 as isize,
                     formats: RefCell::default(),
                 }),
@@ -187,6 +193,7 @@ impl PanelManager {
             ipc_state,
             ipc_transport: transport,
             render_invalidations,
+            plugin_wake_pending,
             theme,
             notify_hwnd,
             holiday_revision: pecofence_plugin_widgets::holidays::revision(),
@@ -700,12 +707,14 @@ impl PanelManager {
                 record.wake_at = Some(now);
             }
         }
-        pecofence_platform::window::post_message(
-            self.notify_hwnd,
-            crate::commands::WM_APP_PLUGIN_EVENT,
-            0,
-            0,
-        );
+        if !self.plugin_wake_pending.swap(true, Ordering::AcqRel) {
+            pecofence_platform::window::post_message(
+                self.notify_hwnd,
+                crate::commands::WM_APP_PLUGIN_EVENT,
+                0,
+                0,
+            );
+        }
     }
 
     pub fn shutdown(&mut self) {
@@ -716,6 +725,7 @@ impl PanelManager {
     }
 
     pub fn poll_events(&mut self) -> HashMap<InstanceKey, PanelUpdate> {
+        self.plugin_wake_pending.store(false, Ordering::Release);
         let events = self.ipc_state.drain();
         let mut updates: HashMap<InstanceKey, PanelUpdate> = HashMap::new();
         let holiday_revision = pecofence_plugin_widgets::holidays::revision();

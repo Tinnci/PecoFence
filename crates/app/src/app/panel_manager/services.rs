@@ -12,6 +12,7 @@ use std::sync::{Arc, Mutex};
 
 pub(super) struct HostRender {
     pub(super) pending: Arc<Mutex<HashSet<MountKey>>>,
+    pub(super) wake_pending: Arc<AtomicBool>,
     pub(super) notify_hwnd: isize,
     /// DirectWrite formats for [`RenderService::measure`] (diagram labels).
     pub(super) formats: RefCell<pecofence_render::TextFormatCache>,
@@ -28,12 +29,14 @@ impl RenderService for HostRender {
             .lock()
             .map_err(|_| Error::Backend("render invalidation mutex poisoned".into()))?
             .insert(mount);
-        pecofence_platform::window::post_message(
-            pecofence_platform::HWND(self.notify_hwnd as *mut core::ffi::c_void),
-            crate::commands::WM_APP_PLUGIN_EVENT,
-            0,
-            0,
-        );
+        if !self.wake_pending.swap(true, Ordering::AcqRel) {
+            pecofence_platform::window::post_message(
+                pecofence_platform::HWND(self.notify_hwnd as *mut core::ffi::c_void),
+                crate::commands::WM_APP_PLUGIN_EVENT,
+                0,
+                0,
+            );
+        }
         Ok(())
     }
 }

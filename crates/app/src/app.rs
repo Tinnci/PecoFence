@@ -329,57 +329,56 @@ impl App {
         }
     }
 
-    /// Drains and executes queued commands. Loops because handlers may enqueue more.
+    /// Drains and executes queued commands within an 8 ms budget so the Win32
+    /// message pump stays responsive for diagnostics and user input.
     pub fn process_commands(&mut self) {
+        const COMMAND_BUDGET: Duration = Duration::from_millis(8);
+        self.queue.clear_pending();
         self.check_cut_clipboard();
         self.drain_fileops();
-        for _ in 0..8 {
-            let mut cmds = Vec::new();
-            while let Some(item) = self.queue.pop_timed() {
-                cmds.push(item);
+        let batch_started = Instant::now();
+        while let Some((cmd, wait)) = self.queue.pop_timed() {
+            // A command that blocks the UI thread for more than a compositor frame delays
+            // the first frame of any animation it started (time-based tweens then appear
+            // to jump ahead): name it.
+            let name = command_name(&cmd);
+            let started = Instant::now();
+            self.handle(cmd);
+            let spent = started.elapsed();
+            let exec_ms = spent.as_secs_f64() * 1000.0;
+            let queue_wait_ms = wait.as_secs_f64() * 1000.0;
+            if exec_ms >= 8.0 || queue_wait_ms >= 50.0 {
+                record_slow_command(SlowCommandSample {
+                    command: name,
+                    exec_ms,
+                    queue_wait_ms,
+                });
             }
-            if cmds.is_empty() {
-                return;
+            if exec_ms >= 100.0 {
+                tracing::warn!(
+                    ms = %format_args!("{exec_ms:.1}"),
+                    queue_wait_ms = %format_args!("{queue_wait_ms:.1}"),
+                    command = name,
+                    "slow command"
+                );
+            } else if exec_ms >= 25.0 {
+                tracing::info!(
+                    ms = %format_args!("{exec_ms:.1}"),
+                    queue_wait_ms = %format_args!("{queue_wait_ms:.1}"),
+                    command = name,
+                    "slow command"
+                );
+            } else if exec_ms >= 8.0 || queue_wait_ms >= 50.0 {
+                tracing::debug!(
+                    ms = %format_args!("{exec_ms:.1}"),
+                    queue_wait_ms = %format_args!("{queue_wait_ms:.1}"),
+                    command = name,
+                    "slow command"
+                );
             }
-            for (cmd, wait) in cmds {
-                // A command that blocks the UI thread for more than a compositor frame delays
-                // the first frame of any animation it started (time-based tweens then appear
-                // to jump ahead): name it.
-                let name = command_name(&cmd);
-                let started = Instant::now();
-                self.handle(cmd);
-                let spent = started.elapsed();
-                let exec_ms = spent.as_secs_f64() * 1000.0;
-                let queue_wait_ms = wait.as_secs_f64() * 1000.0;
-                if exec_ms >= 8.0 {
-                    record_slow_command(SlowCommandSample {
-                        command: name,
-                        exec_ms,
-                        queue_wait_ms,
-                    });
-                }
-                if exec_ms >= 100.0 {
-                    tracing::warn!(
-                        ms = %format_args!("{exec_ms:.1}"),
-                        queue_wait_ms = %format_args!("{queue_wait_ms:.1}"),
-                        command = name,
-                        "slow command"
-                    );
-                } else if exec_ms >= 25.0 {
-                    tracing::info!(
-                        ms = %format_args!("{exec_ms:.1}"),
-                        queue_wait_ms = %format_args!("{queue_wait_ms:.1}"),
-                        command = name,
-                        "slow command"
-                    );
-                } else if exec_ms >= 8.0 {
-                    tracing::debug!(
-                        ms = %format_args!("{exec_ms:.1}"),
-                        queue_wait_ms = %format_args!("{queue_wait_ms:.1}"),
-                        command = name,
-                        "slow command"
-                    );
-                }
+            if batch_started.elapsed() >= COMMAND_BUDGET && !self.queue.is_empty() {
+                self.queue.request_wake();
+                break;
             }
         }
     }

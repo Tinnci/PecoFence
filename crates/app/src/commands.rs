@@ -10,6 +10,7 @@ use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -324,6 +325,7 @@ pub enum DesktopCmd {
 pub struct CommandQueue {
     queue: Rc<RefCell<VecDeque<(Command, Instant)>>>,
     control: Rc<RefCell<Option<HWND>>>,
+    pending: Rc<AtomicBool>,
 }
 
 impl CommandQueue {
@@ -331,6 +333,7 @@ impl CommandQueue {
         Self {
             queue: Rc::new(RefCell::new(VecDeque::new())),
             control: Rc::new(RefCell::new(None)),
+            pending: Rc::new(AtomicBool::new(false)),
         }
     }
 
@@ -340,10 +343,25 @@ impl CommandQueue {
 
     pub fn push(&self, cmd: Command) {
         self.queue.borrow_mut().push_back((cmd, Instant::now()));
-        if let Some(h) = *self.control.borrow() {
+        self.request_wake();
+    }
+
+    /// Posts one `WM_APP_COMMAND` if no wake is already pending.
+    pub fn request_wake(&self) {
+        if let Some(h) = *self.control.borrow()
+            && !self.pending.swap(true, Ordering::AcqRel)
+        {
             // SAFETY-free: PostMessage through the platform wrapper.
             pecofence_platform::window::post_message(h, WM_APP_COMMAND, 0, 0);
         }
+    }
+
+    pub fn clear_pending(&self) {
+        self.pending.store(false, Ordering::Release);
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.queue.borrow().is_empty()
     }
 
     pub fn pop_timed(&self) -> Option<(Command, Duration)> {
