@@ -70,11 +70,29 @@ struct ShadowStyleKey {
 type FullTemplateKey = (u32, ShadowStyleKey);
 type ShortTemplateKey = (u32, ShadowStyleKey, i32);
 
+const MAX_FULL_TEMPLATES: usize = 8;
+const MAX_SHORT_TEMPLATES: usize = 32;
+
 thread_local! {
     static FULL_TEMPLATES: RefCell<HashMap<FullTemplateKey, Rc<ShadowTemplate>>> =
         RefCell::new(HashMap::new());
     static SHORT_TEMPLATES: RefCell<HashMap<ShortTemplateKey, Rc<ShadowTemplate>>> =
         RefCell::new(HashMap::new());
+}
+
+fn insert_bounded<K: Copy + Eq + std::hash::Hash, V>(
+    map: &mut HashMap<K, V>,
+    max: usize,
+    key: K,
+    val: V,
+) {
+    if !map.contains_key(&key)
+        && map.len() >= max
+        && let Some(evict) = map.keys().next().copied()
+    {
+        map.remove(&evict);
+    }
+    map.insert(key, val);
 }
 
 fn shared_full_template(dpi: u32, style: &ShadowStyle) -> Rc<ShadowTemplate> {
@@ -85,7 +103,12 @@ fn shared_full_template(dpi: u32, style: &ShadowStyle) -> Rc<ShadowTemplate> {
         }
         let scale = dpi.max(96) as f32 / 96.0;
         let tpl = Rc::new(ShadowTemplate::build(scale, style));
-        cache.borrow_mut().insert(key, Rc::clone(&tpl));
+        insert_bounded(
+            &mut cache.borrow_mut(),
+            MAX_FULL_TEMPLATES,
+            key,
+            Rc::clone(&tpl),
+        );
         tpl
     })
 }
@@ -98,7 +121,12 @@ fn shared_short_template(dpi: u32, style: &ShadowStyle, h: i32) -> Rc<ShadowTemp
         }
         let scale = dpi.max(96) as f32 / 96.0;
         let tpl = Rc::new(ShadowTemplate::build_for_height(scale, style, h));
-        cache.borrow_mut().insert(key, Rc::clone(&tpl));
+        insert_bounded(
+            &mut cache.borrow_mut(),
+            MAX_SHORT_TEMPLATES,
+            key,
+            Rc::clone(&tpl),
+        );
         tpl
     })
 }
@@ -621,5 +649,19 @@ mod tests {
             &a,
             &shared_short_template(96, &ShadowStyle::LIGHT, 36)
         ));
+    }
+
+    #[test]
+    fn short_templates_cache_stays_bounded() {
+        SHORT_TEMPLATES.with(|cache| cache.borrow_mut().clear());
+        for h in 20..84 {
+            let _ = shared_short_template(96, &ShadowStyle::DARK, h);
+        }
+        let len = SHORT_TEMPLATES.with(|cache| cache.borrow().len());
+        assert!(
+            len <= MAX_SHORT_TEMPLATES,
+            "SHORT_TEMPLATES exceeded cap: {len} > {MAX_SHORT_TEMPLATES}"
+        );
+        assert_eq!(len, MAX_SHORT_TEMPLATES);
     }
 }

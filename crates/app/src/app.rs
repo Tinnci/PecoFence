@@ -227,6 +227,12 @@ pub(in crate::app) fn recent_slow_commands_snapshot() -> Vec<SlowCommandSample> 
     SLOW_COMMANDS.with(|ring| ring.borrow().iter().copied().collect())
 }
 
+/// Commands that run a modal Win32 menu loop (`TrackPopupMenuEx`) whose wall time
+/// reflects human dwell time rather than a UI stall.
+fn is_modal_command(name: &'static str) -> bool {
+    matches!(name, "FenceMenu" | "HeaderMenu" | "ItemMenu")
+}
+
 /// Static variant name of a command.
 fn command_name(cmd: &Command) -> &'static str {
     use crate::commands::{FenceCmd, PanelCmd};
@@ -342,19 +348,30 @@ impl App {
             // the first frame of any animation it started (time-based tweens then appear
             // to jump ahead): name it.
             let name = command_name(&cmd);
+            let modal = is_modal_command(name);
             let started = Instant::now();
             self.handle(cmd);
             let spent = started.elapsed();
             let exec_ms = spent.as_secs_f64() * 1000.0;
             let queue_wait_ms = wait.as_secs_f64() * 1000.0;
-            if exec_ms >= 8.0 || queue_wait_ms >= 50.0 {
+            let stall_exec_ms = if modal { 0.0 } else { exec_ms };
+            if stall_exec_ms >= 8.0 || queue_wait_ms >= 50.0 {
                 record_slow_command(SlowCommandSample {
                     command: name,
-                    exec_ms,
+                    exec_ms: stall_exec_ms,
                     queue_wait_ms,
                 });
             }
-            if exec_ms >= 100.0 {
+            if modal {
+                if queue_wait_ms >= 50.0 {
+                    tracing::debug!(
+                        menu_dwell_ms = %format_args!("{exec_ms:.1}"),
+                        queue_wait_ms = %format_args!("{queue_wait_ms:.1}"),
+                        command = name,
+                        "slow command"
+                    );
+                }
+            } else if exec_ms >= 100.0 {
                 tracing::warn!(
                     ms = %format_args!("{exec_ms:.1}"),
                     queue_wait_ms = %format_args!("{queue_wait_ms:.1}"),
@@ -454,5 +471,15 @@ mod timer_tests {
         ];
         let distinct: std::collections::HashSet<_> = timers.into_iter().collect();
         assert_eq!(distinct.len(), timers.len());
+    }
+
+    #[test]
+    fn modal_commands_are_recognized() {
+        assert!(is_modal_command("FenceMenu"));
+        assert!(is_modal_command("HeaderMenu"));
+        assert!(is_modal_command("ItemMenu"));
+        assert!(!is_modal_command("RefreshFence"));
+        assert!(!is_modal_command("LaunchItem"));
+        assert!(!is_modal_command("Quit"));
     }
 }
