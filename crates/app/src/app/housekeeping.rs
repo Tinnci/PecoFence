@@ -2,10 +2,15 @@
 
 use super::{App, TIMER_PLUGIN_RETRY};
 use pecofence_core::ContainerId;
-use pecofence_platform::os::memstats::{GuiResourceCounts, MemoryStats, SystemMemoryStats};
+use pecofence_platform::os::memstats::{
+    GuiResourceCounts, MemoryStats, ProcessPerfStats, SystemMemoryStats,
+};
 use pecofence_platform::shell;
 use pecofence_platform::window;
 use std::cell::Cell;
+use std::fs::OpenOptions;
+use std::io::Write;
+use std::path::Path;
 use std::time::{Duration, Instant};
 
 const MEMORY_HEARTBEAT_INTERVAL: Duration = Duration::from_secs(60);
@@ -20,7 +25,11 @@ const HEARTBEAT_BASELINE_INTERVAL: u64 = 15;
 const GROWTH_STREAK_THRESHOLD: u32 = 5;
 const COMMIT_GROWTH_WARN_MB: f64 = 25.0;
 const HANDLE_GROWTH_WARN_COUNT: u32 = 200;
+const KERNEL_HANDLE_GROWTH_WARN_COUNT: u32 = 100;
 const GROWTH_WARN_COOLDOWN_SAMPLES: u64 = 5;
+const METRICS_FILE_NAME: &str = "pecofence.metrics.jsonl";
+const METRICS_PREVIOUS_FILE_NAME: &str = "pecofence.metrics.previous.jsonl";
+const METRICS_MAX_BYTES: u64 = 1024 * 1024;
 
 thread_local! {
     static LAST_MEMORY_HEARTBEAT: Cell<Option<Instant>> = const { Cell::new(None) };
@@ -34,9 +43,12 @@ pub(in crate::app) struct HighWaterSnapshot {
     pub peak_private_ws_mb: f64,
     pub peak_gdi_handles: u32,
     pub peak_user_handles: u32,
+    pub peak_kernel_handles: u32,
     pub samples: u64,
     pub commit_growth_streak: u32,
     pub handle_growth_streak: u32,
+    pub kernel_handle_growth_streak: u32,
+    pub last_kernel_handles: u32,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -45,11 +57,15 @@ struct HighWaterState {
     peak_private_ws_mb: f64,
     peak_gdi_handles: u32,
     peak_user_handles: u32,
+    peak_kernel_handles: u32,
     samples: u64,
     commit_growth_streak: u32,
     handle_growth_streak: u32,
+    kernel_handle_growth_streak: u32,
     last_private_commit_mb: Option<f64>,
     last_total_handles: Option<u32>,
+    prev_kernel_handles: Option<u32>,
+    last_kernel_handles: u32,
     start_private_commit_mb: Option<f64>,
     start_total_handles: Option<u32>,
     last_growth_warn_sample: Option<u64>,
@@ -61,6 +77,7 @@ struct HighWaterEvents {
     emit_growth_warn: bool,
     commit_growth_mb: f64,
     handle_growth: u32,
+    kernel_handle_growth: u32,
 }
 
 impl HighWaterState {
@@ -70,11 +87,15 @@ impl HighWaterState {
             peak_private_ws_mb: 0.0,
             peak_gdi_handles: 0,
             peak_user_handles: 0,
+            peak_kernel_handles: 0,
             samples: 0,
             commit_growth_streak: 0,
             handle_growth_streak: 0,
+            kernel_handle_growth_streak: 0,
             last_private_commit_mb: None,
             last_total_handles: None,
+            prev_kernel_handles: None,
+            last_kernel_handles: 0,
             start_private_commit_mb: None,
             start_total_handles: None,
             last_growth_warn_sample: None,
@@ -87,6 +108,7 @@ impl HighWaterState {
         private_ws_mb: Option<f64>,
         gdi_handles: Option<u32>,
         user_handles: Option<u32>,
+        kernel_handles: Option<u32>,
     ) -> HighWaterEvents {
         self.samples = self.samples.saturating_add(1);
 
@@ -134,6 +156,24 @@ impl HighWaterState {
             self.last_total_handles = Some(total);
         }
 
+        if let Some(kernel) = kernel_handles {
+            self.peak_kernel_handles = self.peak_kernel_handles.max(kernel);
+            match self.prev_kernel_handles {
+                Some(prev) if kernel > prev => {
+                    if self.kernel_handle_growth_streak == 0 {
+                        self.last_kernel_handles = prev;
+                    }
+                    self.kernel_handle_growth_streak =
+                        self.kernel_handle_growth_streak.saturating_add(1);
+                }
+                _ => {
+                    self.kernel_handle_growth_streak = 0;
+                    self.last_kernel_handles = kernel;
+                }
+            }
+            self.prev_kernel_handles = Some(kernel);
+        }
+
         let commit_growth_mb = match (private_commit_mb, self.start_private_commit_mb) {
             (Some(curr), Some(start)) if self.commit_growth_streak > 0 => (curr - start).max(0.0),
             _ => 0.0,
@@ -142,11 +182,19 @@ impl HighWaterState {
             (Some(curr), Some(start)) if self.handle_growth_streak > 0 => curr.saturating_sub(start),
             _ => 0,
         };
+        let kernel_handle_growth = match kernel_handles {
+            Some(curr) if self.kernel_handle_growth_streak > 0 => {
+                curr.saturating_sub(self.last_kernel_handles)
+            }
+            _ => 0,
+        };
 
         let sustained = (self.commit_growth_streak >= GROWTH_STREAK_THRESHOLD
             && commit_growth_mb >= COMMIT_GROWTH_WARN_MB)
             || (self.handle_growth_streak >= GROWTH_STREAK_THRESHOLD
-                && handle_growth >= HANDLE_GROWTH_WARN_COUNT);
+                && handle_growth >= HANDLE_GROWTH_WARN_COUNT)
+            || (self.kernel_handle_growth_streak >= GROWTH_STREAK_THRESHOLD
+                && kernel_handle_growth >= KERNEL_HANDLE_GROWTH_WARN_COUNT);
         let cooldown_ok = self
             .last_growth_warn_sample
             .is_none_or(|prev| self.samples.saturating_sub(prev) >= GROWTH_WARN_COOLDOWN_SAMPLES);
@@ -160,6 +208,7 @@ impl HighWaterState {
             emit_growth_warn,
             commit_growth_mb,
             handle_growth,
+            kernel_handle_growth,
         }
     }
 
@@ -169,9 +218,12 @@ impl HighWaterState {
             peak_private_ws_mb: self.peak_private_ws_mb,
             peak_gdi_handles: self.peak_gdi_handles,
             peak_user_handles: self.peak_user_handles,
+            peak_kernel_handles: self.peak_kernel_handles,
             samples: self.samples,
             commit_growth_streak: self.commit_growth_streak,
             handle_growth_streak: self.handle_growth_streak,
+            kernel_handle_growth_streak: self.kernel_handle_growth_streak,
+            last_kernel_handles: self.last_kernel_handles,
         }
     }
 }
@@ -261,6 +313,58 @@ fn pressure_attribution(private_ws_mb: Option<f64>) -> &'static str {
     }
 }
 
+#[derive(Clone, Copy, Debug)]
+struct MetricsSample {
+    ts: i64,
+    pid: u32,
+    private_ws_mb: Option<f64>,
+    private_commit_mb: Option<f64>,
+    shared_commit_mb: Option<f64>,
+    gdi_handles: Option<u32>,
+    user_handles: Option<u32>,
+    kernel_handles: Option<u32>,
+    sys_mem_load_pct: Option<u32>,
+    sys_commit_pct: Option<f64>,
+    kernel_time_ms: Option<u64>,
+    user_time_ms: Option<u64>,
+}
+
+fn round_2(v: Option<f64>) -> Option<f64> {
+    v.map(|n| (n * 100.0).round() / 100.0)
+}
+
+fn metrics_sample_json_line(sample: &MetricsSample) -> String {
+    serde_json::json!({
+        "ts": sample.ts,
+        "pid": sample.pid,
+        "privateWsMb": round_2(sample.private_ws_mb),
+        "privateCommitMb": round_2(sample.private_commit_mb),
+        "sharedCommitMb": round_2(sample.shared_commit_mb),
+        "gdiHandles": sample.gdi_handles,
+        "userHandles": sample.user_handles,
+        "kernelHandles": sample.kernel_handles,
+        "sysMemLoadPct": sample.sys_mem_load_pct,
+        "sysCommitPct": round_2(sample.sys_commit_pct),
+        "kernelTimeMs": sample.kernel_time_ms,
+        "userTimeMs": sample.user_time_ms,
+    })
+    .to_string()
+}
+
+fn append_metrics_line_at(dir: &Path, line: &str) -> std::io::Result<()> {
+    std::fs::create_dir_all(dir)?;
+    let path = dir.join(METRICS_FILE_NAME);
+    let previous = dir.join(METRICS_PREVIOUS_FILE_NAME);
+    if std::fs::metadata(&path).is_ok_and(|m| m.len() > METRICS_MAX_BYTES) {
+        let _ = std::fs::remove_file(&previous);
+        let _ = std::fs::rename(&path, &previous);
+    }
+    let mut file = OpenOptions::new().create(true).append(true).open(&path)?;
+    file.write_all(line.as_bytes())?;
+    file.write_all(b"\n")?;
+    Ok(())
+}
+
 fn maybe_log_memory_heartbeat() {
     let now = Instant::now();
     let due = LAST_MEMORY_HEARTBEAT.with(|slot| {
@@ -278,7 +382,8 @@ fn maybe_log_memory_heartbeat() {
     let proc_mem = MemoryStats::current().ok();
     let sys_mem = SystemMemoryStats::current();
     let gui = GuiResourceCounts::current();
-    if proc_mem.is_none() && sys_mem.is_none() && gui.is_none() {
+    let perf = ProcessPerfStats::current();
+    if proc_mem.is_none() && sys_mem.is_none() && gui.is_none() && perf.is_none() {
         return;
     }
 
@@ -293,13 +398,46 @@ fn maybe_log_memory_heartbeat() {
     let commit_limit_mb = sys_mem.map(|s| s.total_page_file_bytes as f64 / MB);
     let gdi_handles = gui.map(|g| g.gdi_handles);
     let user_handles = gui.map(|g| g.user_handles);
+    let kernel_handles = perf.map(|p| p.handle_count);
+    let kernel_time_ms = perf.map(|p| p.kernel_time_ms);
+    let user_time_ms = perf.map(|p| p.user_time_ms);
 
     let (hw_events, hw) = HIGH_WATER.with(|slot| {
         let mut state = slot.get();
-        let events = state.record(private_commit_mb, private_ws_mb, gdi_handles, user_handles);
+        let events = state.record(
+            private_commit_mb,
+            private_ws_mb,
+            gdi_handles,
+            user_handles,
+            kernel_handles,
+        );
         slot.set(state);
         (events, state.snapshot())
     });
+
+    if let Some(dir) = crate::logging::diagnose_path()
+        .as_deref()
+        .and_then(Path::parent)
+    {
+        let metrics = MetricsSample {
+            ts: pecofence_core::now_unix(),
+            pid: std::process::id(),
+            private_ws_mb,
+            private_commit_mb,
+            shared_commit_mb,
+            gdi_handles,
+            user_handles,
+            kernel_handles,
+            sys_mem_load_pct: memory_load_pct,
+            sys_commit_pct: commit_pct,
+            kernel_time_ms,
+            user_time_ms,
+        };
+        let line = metrics_sample_json_line(&metrics);
+        if let Err(err) = append_metrics_line_at(dir, &line) {
+            tracing::debug!(error = %err, "memory heartbeat: failed to append metrics jsonl");
+        }
+    }
 
     if hw_events.emit_growth_warn {
         tracing::warn!(
@@ -314,6 +452,10 @@ fn maybe_log_memory_heartbeat() {
             user_handles = %fmt_u32(user_handles),
             handle_growth_streak = hw.handle_growth_streak,
             handle_growth = hw_events.handle_growth,
+            kernel_handles = %fmt_u32(kernel_handles),
+            peak_kernel_handles = hw.peak_kernel_handles,
+            kernel_handle_growth_streak = hw.kernel_handle_growth_streak,
+            kernel_handle_growth = hw_events.kernel_handle_growth,
             "memory heartbeat: sustained resource growth"
         );
     }
@@ -354,6 +496,7 @@ fn maybe_log_memory_heartbeat() {
                 commit_limit_mb = %fmt_mb(commit_limit_mb),
                 gdi_handles = %fmt_u32(gdi_handles),
                 user_handles = %fmt_u32(user_handles),
+                kernel_handles = %fmt_u32(kernel_handles),
                 attribution,
                 impact,
                 next,
@@ -372,6 +515,7 @@ fn maybe_log_memory_heartbeat() {
                 commit_limit_mb = %fmt_mb(commit_limit_mb),
                 gdi_handles = %fmt_u32(gdi_handles),
                 user_handles = %fmt_u32(user_handles),
+                kernel_handles = %fmt_u32(kernel_handles),
                 "memory heartbeat: pressure cleared"
             );
         }
@@ -389,6 +533,8 @@ fn maybe_log_memory_heartbeat() {
                 peak_gdi_handles = hw.peak_gdi_handles,
                 user_handles = %fmt_u32(user_handles),
                 peak_user_handles = hw.peak_user_handles,
+                kernel_handles = %fmt_u32(kernel_handles),
+                peak_kernel_handles = hw.peak_kernel_handles,
                 "memory heartbeat: baseline"
             );
         }
@@ -404,6 +550,7 @@ fn maybe_log_memory_heartbeat() {
                 commit_limit_mb = %fmt_mb(commit_limit_mb),
                 gdi_handles = %fmt_u32(gdi_handles),
                 user_handles = %fmt_u32(user_handles),
+                kernel_handles = %fmt_u32(kernel_handles),
                 "memory heartbeat"
             );
         }
@@ -694,13 +841,19 @@ mod tests {
         let mut state = HighWaterState::new();
         // Baseline sample plus 4 increases: streak reaches 4 (below threshold of 5).
         for i in 0..5 {
-            let ev = state.record(Some(100.0 + i as f64 * 6.0), Some(80.0), Some(100), Some(100));
+            let ev = state.record(
+                Some(100.0 + i as f64 * 6.0),
+                Some(80.0),
+                Some(100),
+                Some(100),
+                Some(500),
+            );
             assert!(!ev.emit_growth_warn);
         }
         assert_eq!(state.commit_growth_streak, 4);
 
         // 5th consecutive increase: +30.0 MB >= 25.0 MB -> triggers warning.
-        let ev5 = state.record(Some(130.0), Some(110.0), Some(100), Some(100));
+        let ev5 = state.record(Some(130.0), Some(110.0), Some(100), Some(100), Some(500));
         assert!(ev5.emit_growth_warn);
         assert_eq!(state.commit_growth_streak, 5);
         assert_eq!(ev5.commit_growth_mb, 30.0);
@@ -709,29 +862,36 @@ mod tests {
 
         // Next 4 increases are suppressed by cooldown.
         for i in 1..=4 {
-            let ev = state.record(Some(130.0 + i as f64 * 6.0), Some(110.0), Some(100), Some(100));
+            let ev = state.record(
+                Some(130.0 + i as f64 * 6.0),
+                Some(110.0),
+                Some(100),
+                Some(100),
+                Some(500),
+            );
             assert!(!ev.emit_growth_warn);
         }
         // 5th sample after last warn emits again.
-        let ev_again = state.record(Some(160.0), Some(110.0), Some(100), Some(100));
+        let ev_again = state.record(Some(160.0), Some(110.0), Some(100), Some(100), Some(500));
         assert!(ev_again.emit_growth_warn);
     }
 
     #[test]
     fn high_water_resets_streak_on_flat_or_drop_and_detects_handle_growth() {
         let mut state = HighWaterState::new();
-        let _ = state.record(Some(100.0), Some(50.0), Some(200), Some(100));
+        let _ = state.record(Some(100.0), Some(50.0), Some(200), Some(100), Some(500));
         for i in 1..=4 {
             let ev = state.record(
                 Some(100.0 + i as f64 * 10.0),
                 Some(50.0),
                 Some(200 + i * 25),
                 Some(100 + i * 25),
+                Some(500),
             );
             assert!(!ev.emit_growth_warn);
         }
         // Flat commit resets commit streak; handle growth keeps going and hits 5 with +250 handles.
-        let ev = state.record(Some(140.0), Some(50.0), Some(325), Some(225));
+        let ev = state.record(Some(140.0), Some(50.0), Some(325), Some(225), Some(500));
         assert_eq!(state.commit_growth_streak, 0);
         assert_eq!(state.handle_growth_streak, 5);
         assert_eq!(ev.handle_growth, 250);
@@ -740,18 +900,161 @@ mod tests {
         assert_eq!(state.peak_user_handles, 225);
 
         // Drop resets handle streak too.
-        let _ = state.record(Some(135.0), Some(50.0), Some(300), Some(200));
+        let _ = state.record(Some(135.0), Some(50.0), Some(300), Some(200), Some(500));
         assert_eq!(state.handle_growth_streak, 0);
         assert_eq!(state.peak_gdi_handles, 325);
+    }
+
+    #[test]
+    fn high_water_tracks_kernel_handle_peak_and_sustained_growth() {
+        let mut state = HighWaterState::new();
+        // Baseline sample at 500 handles.
+        let ev0 = state.record(Some(100.0), Some(50.0), Some(100), Some(100), Some(500));
+        assert!(!ev0.emit_growth_warn);
+        assert_eq!(state.peak_kernel_handles, 500);
+        assert_eq!(state.kernel_handle_growth_streak, 0);
+        assert_eq!(state.last_kernel_handles, 500);
+
+        // 4 increases (+20 each = +80 total): below streak threshold of 5.
+        for i in 1..=4 {
+            let ev = state.record(
+                Some(100.0),
+                Some(50.0),
+                Some(100),
+                Some(100),
+                Some(500 + i * 20),
+            );
+            assert!(!ev.emit_growth_warn);
+            assert_eq!(state.kernel_handle_growth_streak, i);
+            assert_eq!(state.last_kernel_handles, 500);
+        }
+
+        // 5th consecutive increase (+100 total): triggers warning.
+        let ev5 = state.record(Some(100.0), Some(50.0), Some(100), Some(100), Some(600));
+        assert!(ev5.emit_growth_warn);
+        assert_eq!(ev5.kernel_handle_growth, 100);
+        let snap = state.snapshot();
+        assert_eq!(snap.peak_kernel_handles, 600);
+        assert_eq!(snap.kernel_handle_growth_streak, 5);
+        assert_eq!(snap.last_kernel_handles, 500);
+
+        // Drop resets streak and baseline while keeping peak.
+        let ev_drop = state.record(Some(100.0), Some(50.0), Some(100), Some(100), Some(590));
+        assert!(!ev_drop.emit_growth_warn);
+        assert_eq!(ev_drop.kernel_handle_growth, 0);
+        let snap = state.snapshot();
+        assert_eq!(snap.peak_kernel_handles, 600);
+        assert_eq!(snap.kernel_handle_growth_streak, 0);
+        assert_eq!(snap.last_kernel_handles, 590);
+    }
+
+    #[test]
+    fn high_water_ignores_small_kernel_handle_growth_streak() {
+        let mut state = HighWaterState::new();
+        for i in 0..=6 {
+            let ev = state.record(
+                Some(100.0),
+                Some(50.0),
+                Some(100),
+                Some(100),
+                Some(500 + i * 10),
+            );
+            assert!(!ev.emit_growth_warn);
+        }
+        assert_eq!(state.kernel_handle_growth_streak, 6);
+        assert_eq!(state.peak_kernel_handles, 560);
+        assert_eq!(state.last_kernel_handles, 500);
     }
 
     #[test]
     fn high_water_emits_baseline_every_15_samples() {
         let mut state = HighWaterState::new();
         for sample in 1..=30 {
-            let ev = state.record(Some(100.0), Some(50.0), Some(100), Some(100));
+            let ev = state.record(Some(100.0), Some(50.0), Some(100), Some(100), Some(500));
             assert_eq!(ev.baseline_due, sample == 15 || sample == 30);
         }
         assert_eq!(state.snapshot().samples, 30);
+    }
+
+    #[test]
+    fn metrics_sample_serializes_expected_jsonl_fields() {
+        let sample = MetricsSample {
+            ts: 1_735_000_000,
+            pid: 4242,
+            private_ws_mb: Some(128.456),
+            private_commit_mb: Some(140.1),
+            shared_commit_mb: Some(22.34),
+            gdi_handles: Some(321),
+            user_handles: Some(123),
+            kernel_handles: Some(987),
+            sys_mem_load_pct: Some(61),
+            sys_commit_pct: Some(54.329),
+            kernel_time_ms: Some(12_345),
+            user_time_ms: Some(67_890),
+        };
+        let line = metrics_sample_json_line(&sample);
+        assert!(!line.contains('\n'));
+        let parsed: serde_json::Value = serde_json::from_str(&line).expect("valid jsonl line");
+        assert_eq!(parsed["ts"], 1_735_000_000i64);
+        assert_eq!(parsed["pid"], 4242u64);
+        assert_eq!(parsed["privateWsMb"], 128.46);
+        assert_eq!(parsed["privateCommitMb"], 140.1);
+        assert_eq!(parsed["sharedCommitMb"], 22.34);
+        assert_eq!(parsed["gdiHandles"], 321u64);
+        assert_eq!(parsed["userHandles"], 123u64);
+        assert_eq!(parsed["kernelHandles"], 987u64);
+        assert_eq!(parsed["sysMemLoadPct"], 61u64);
+        assert_eq!(parsed["sysCommitPct"], 54.33);
+        assert_eq!(parsed["kernelTimeMs"], 12_345u64);
+        assert_eq!(parsed["userTimeMs"], 67_890u64);
+    }
+
+    #[test]
+    fn metrics_sample_serializes_missing_fields_as_null() {
+        let sample = MetricsSample {
+            ts: 1,
+            pid: 2,
+            private_ws_mb: None,
+            private_commit_mb: None,
+            shared_commit_mb: None,
+            gdi_handles: None,
+            user_handles: None,
+            kernel_handles: None,
+            sys_mem_load_pct: None,
+            sys_commit_pct: None,
+            kernel_time_ms: None,
+            user_time_ms: None,
+        };
+        let line = metrics_sample_json_line(&sample);
+        let parsed: serde_json::Value = serde_json::from_str(&line).expect("valid jsonl line");
+        assert!(parsed["privateWsMb"].is_null());
+        assert!(parsed["kernelHandles"].is_null());
+        assert!(parsed["kernelTimeMs"].is_null());
+        assert!(parsed["userTimeMs"].is_null());
+    }
+
+    #[test]
+    fn append_metrics_line_rotates_when_exceeding_limit() {
+        let dir = std::env::temp_dir().join(format!(
+            "pecofence-metrics-test-{}-{}",
+            std::process::id(),
+            pecofence_core::now_unix()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("create temp dir");
+
+        let current = dir.join(METRICS_FILE_NAME);
+        let previous = dir.join(METRICS_PREVIOUS_FILE_NAME);
+        std::fs::write(&current, vec![b'x'; (METRICS_MAX_BYTES + 1) as usize])
+            .expect("seed oversized metrics file");
+
+        append_metrics_line_at(&dir, r#"{"ts":1}"#).expect("append after rotate");
+
+        let prev_len = std::fs::metadata(&previous).expect("previous exists").len();
+        assert_eq!(prev_len, METRICS_MAX_BYTES + 1);
+        let new_content = std::fs::read_to_string(&current).expect("read rotated current");
+        assert_eq!(new_content, "{\"ts\":1}\n");
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
