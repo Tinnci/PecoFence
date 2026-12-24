@@ -433,7 +433,9 @@ impl Actor {
                 query: query.clone(),
             }),
         )?;
-        write_envelope(writer, &envelope).await.map_err(|_| ())?;
+        write_envelope(writer, &envelope).await.map_err(|error| {
+            tracing::warn!(%error, ?request_id, ?query, "transport.send_subscribe_write_failed");
+        })?;
         if let Some(active) = self.active.get_mut(&query) {
             active.pending = Some(request_id);
         }
@@ -485,7 +487,14 @@ impl Actor {
                             subscription_id: remote,
                         }),
                     )?;
-                    write_envelope(writer, &envelope).await.map_err(|_| ())?;
+                    write_envelope(writer, &envelope).await.map_err(|error| {
+                        tracing::warn!(
+                            %error,
+                            ?request_id,
+                            subscription_id = ?remote,
+                            "transport.unsubscribe_write_failed"
+                        );
+                    })?;
                 }
             }
             Command::Request {
@@ -534,7 +543,15 @@ impl Actor {
                         deadline: Instant::now() + OPERATION_TIMEOUT,
                     },
                 );
-                write_envelope(writer, &envelope).await.map_err(|_| ())?;
+                write_envelope(writer, &envelope).await.map_err(|error| {
+                    tracing::warn!(
+                        %error,
+                        ?request_id,
+                        ?method,
+                        token = local.0,
+                        "transport.request_write_failed"
+                    );
+                })?;
             }
             Command::CancelOperation { local } => self.cancel_operation(local),
         }
@@ -683,6 +700,7 @@ impl Actor {
             self.cancelled_tokens.insert(local);
             if self.cancelled_tokens.len() > 4096 {
                 self.cancelled_tokens.clear();
+                tracing::warn!("transport.cancelled_tokens_overflow");
             }
         }
     }

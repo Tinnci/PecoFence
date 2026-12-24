@@ -20,6 +20,13 @@ fn heartbeat_due(last: Option<Instant>, now: Instant) -> bool {
     last.is_none_or(|prev| now.saturating_duration_since(prev) >= MEMORY_HEARTBEAT_INTERVAL)
 }
 
+fn fmt_mb(v: Option<f64>) -> String {
+    match v {
+        Some(n) => format!("{n:.1}"),
+        None => "n/a".to_string(),
+    }
+}
+
 fn memory_pressure_high(sys: &SystemMemoryStats) -> bool {
     sys.memory_load_percent >= MEMORY_LOAD_WARN_PERCENT
         || sys
@@ -59,26 +66,26 @@ fn maybe_log_memory_heartbeat() {
 
     if sys_mem.as_ref().is_some_and(memory_pressure_high) {
         tracing::warn!(
-            ?private_ws_mb,
-            ?working_set_mb,
-            ?private_commit_mb,
-            ?shared_commit_mb,
+            private_ws_mb = %fmt_mb(private_ws_mb),
+            working_set_mb = %fmt_mb(working_set_mb),
+            private_commit_mb = %fmt_mb(private_commit_mb),
+            shared_commit_mb = %fmt_mb(shared_commit_mb),
             ?memory_load_pct,
-            ?commit_pct,
-            ?commit_used_mb,
-            ?commit_limit_mb,
+            commit_pct = %fmt_mb(commit_pct),
+            commit_used_mb = %fmt_mb(commit_used_mb),
+            commit_limit_mb = %fmt_mb(commit_limit_mb),
             "memory heartbeat: high system memory pressure"
         );
     } else {
         tracing::debug!(
-            ?private_ws_mb,
-            ?working_set_mb,
-            ?private_commit_mb,
-            ?shared_commit_mb,
+            private_ws_mb = %fmt_mb(private_ws_mb),
+            working_set_mb = %fmt_mb(working_set_mb),
+            private_commit_mb = %fmt_mb(private_commit_mb),
+            shared_commit_mb = %fmt_mb(shared_commit_mb),
             ?memory_load_pct,
-            ?commit_pct,
-            ?commit_used_mb,
-            ?commit_limit_mb,
+            commit_pct = %fmt_mb(commit_pct),
+            commit_used_mb = %fmt_mb(commit_used_mb),
+            commit_limit_mb = %fmt_mb(commit_limit_mb),
             "memory heartbeat"
         );
     }
@@ -232,6 +239,13 @@ mod tests {
         assert!(!heartbeat_due(Some(t0), t0 + Duration::from_secs(59)));
         assert!(heartbeat_due(Some(t0), t0 + Duration::from_secs(60)));
         assert!(heartbeat_due(Some(t0), t0 + Duration::from_secs(120)));
+    }
+
+    #[test]
+    fn formats_mb_fields_to_one_decimal_place() {
+        assert_eq!(fmt_mb(Some(49.1640625)), "49.2");
+        assert_eq!(fmt_mb(Some(80.33941937089581)), "80.3");
+        assert_eq!(fmt_mb(None), "n/a");
     }
 
     #[test]

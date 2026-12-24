@@ -34,6 +34,28 @@ pub(super) const TIMER_WALLPAPER_POLL: usize = 50;
 /// Read only the 16-byte desktop identity, never images/COM, while otherwise idle.
 pub(super) const TIMER_DESKTOP_ID: usize = 51;
 
+fn gui_resource_counts() -> (u32, u32) {
+    const GR_GDIOBJECTS: u32 = 0;
+    const GR_USEROBJECTS: u32 = 1;
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetCurrentProcess() -> *mut core::ffi::c_void;
+    }
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn GetGuiResources(h_process: *mut core::ffi::c_void, ui_flags: u32) -> u32;
+    }
+    // SAFETY: `GetCurrentProcess` returns a pseudo-handle valid for the calling process,
+    // and `GetGuiResources` is a read-only count query with documented flag constants.
+    unsafe {
+        let proc = GetCurrentProcess();
+        (
+            GetGuiResources(proc, GR_GDIOBJECTS),
+            GetGuiResources(proc, GR_USEROBJECTS),
+        )
+    }
+}
+
 pub(super) fn build_control_handler(
     cell: AppCell,
     queue: CommandQueue,
@@ -103,7 +125,7 @@ pub(super) fn build_control_handler(
                     let Some(path) = crate::logging::diagnose_path() else {
                         return Some(0);
                     };
-                    let (anchor_json, runtime_json) = match cell.try_borrow() {
+                    let (anchor_json, runtime_json, borrowed) = match cell.try_borrow() {
                         Ok(g) => match g.as_ref() {
                             Some(app) => {
                                 let anchor = app
@@ -118,11 +140,11 @@ pub(super) fn build_control_handler(
                                     "panelMounts": app.panel_mounts.len(),
                                     "wallpaperSigPresent": app.wallpaper_sig.is_some(),
                                 });
-                                (anchor, runtime)
+                                (anchor, runtime, false)
                             }
-                            None => (serde_json::Value::Null, serde_json::Value::Null),
+                            None => (serde_json::Value::Null, serde_json::Value::Null, false),
                         },
-                        Err(_) => (serde_json::Value::Null, serde_json::Value::Null),
+                        Err(_) => (serde_json::Value::Null, serde_json::Value::Null, true),
                     };
                     let memory_json = pecofence_platform::memstats::MemoryStats::current()
                         .ok()
@@ -163,13 +185,19 @@ pub(super) fn build_control_handler(
                             })
                         })
                         .collect();
+                    let (gdi_handles, user_handles) = gui_resource_counts();
                     let snapshot = serde_json::json!({
                         "generatedAt": pecofence_core::now_unix(),
                         "version": env!("PECOFENCE_DISPLAY_VERSION"),
                         "pid": std::process::id(),
+                        "borrowed": borrowed,
                         "logFilter": crate::logging::current_filter(),
                         "droppedLogEvents": crate::logging::dropped_events(),
                         "memory": memory_json,
+                        "handles": {
+                            "gdiHandles": gdi_handles,
+                            "userHandles": user_handles,
+                        },
                         "systemMemory": system_memory_json,
                         "runtime": runtime_json,
                         "monitors": monitors,
