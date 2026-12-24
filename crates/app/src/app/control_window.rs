@@ -24,8 +24,20 @@ use pecofence_platform::{HWND, monitors, msg, tray, wallpaper};
 use pecofence_shell_contract::{ShellAction, ShellCommand};
 use std::cell::Cell;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 use windows_core::Result;
+
+/// Coalesce back-to-back `WM_APP_DIAGNOSE` requests while a snapshot write is in flight.
+static DIAGNOSE_IN_FLIGHT: AtomicBool = AtomicBool::new(false);
+
+struct DiagnoseInFlightGuard;
+
+impl Drop for DiagnoseInFlightGuard {
+    fn drop(&mut self) {
+        DIAGNOSE_IN_FLIGHT.store(false, Ordering::Release);
+    }
+}
 
 /// Retry a completed Peek focus handoff if the App is temporarily borrowed.
 const TIMER_PEEK_FOCUS_RETRY: usize = 49;
@@ -103,6 +115,16 @@ pub(super) fn build_control_handler(
                     let Some(path) = crate::logging::diagnose_path() else {
                         return Some(0);
                     };
+                    if DIAGNOSE_IN_FLIGHT
+                        .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+                        .is_err()
+                    {
+                        tracing::debug!(
+                            "diagnose snapshot already in flight; coalescing request"
+                        );
+                        return Some(1);
+                    }
+                    let guard = DiagnoseInFlightGuard;
                     let (anchor_json, runtime_json, caches_json, borrowed) = match cell.try_borrow() {
                         Ok(g) => match g.as_ref() {
                             Some(app) => {
@@ -366,16 +388,41 @@ pub(super) fn build_control_handler(
                         "anchor": anchor_json,
                         "recentLogs": crate::logging::recent_logs(),
                     });
-                    let tmp = path.with_extension("json.tmp");
-                    if let Ok(bytes) = serde_json::to_vec_pretty(&snapshot)
-                        && std::fs::write(&tmp, bytes).is_ok()
-                        && std::fs::rename(&tmp, &path).is_ok()
-                    {
-                        tracing::info!(path = %path.display(), "wrote live diagnostic snapshot");
-                        Some(1)
-                    } else {
-                        let _ = std::fs::remove_file(&tmp);
+                    let spawn_res = std::thread::Builder::new()
+                        .name("pecofence-diagnose".into())
+                        .spawn(move || {
+                            let _guard = guard;
+                            let tmp = path.with_extension("json.tmp");
+                            match serde_json::to_vec_pretty(&snapshot) {
+                                Ok(bytes) => {
+                                    if std::fs::write(&tmp, bytes).is_ok()
+                                        && std::fs::rename(&tmp, &path).is_ok()
+                                    {
+                                        tracing::info!(
+                                            path = %path.display(),
+                                            "wrote live diagnostic snapshot"
+                                        );
+                                    } else {
+                                        let _ = std::fs::remove_file(&tmp);
+                                        tracing::warn!(
+                                            path = %path.display(),
+                                            "failed to write live diagnostic snapshot"
+                                        );
+                                    }
+                                }
+                                Err(error) => {
+                                    tracing::warn!(
+                                        %error,
+                                        "failed to serialize live diagnostic snapshot"
+                                    );
+                                }
+                            }
+                        });
+                    if let Err(error) = spawn_res {
+                        tracing::warn!(%error, "failed to spawn diagnose writer thread");
                         Some(0)
+                    } else {
+                        Some(1)
                     }
                 }
                 pecofence_shell_contract::WM_APP_SHELL_COMMAND_AT => {

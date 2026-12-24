@@ -367,6 +367,56 @@ impl DesktopAnchor {
     }
 
     pub fn diagnose_snapshot(&self) -> serde_json::Value {
+        let ours = self.all_windows();
+        let windows = desktop::top_level_windows();
+        let desktop_raised = self.desktop_is_raised_over_us();
+        let anchored = if let Some(h) = self.host {
+            if self.show_desktop_topmost {
+                !desktop_raised
+            } else if let Some(host_index) = windows.iter().position(|&w| w == h.host) {
+                let mut remaining = ours.len();
+                let mut ok = false;
+                for &cursor in windows[..host_index].iter().rev() {
+                    if ours.contains(&cursor) {
+                        remaining -= 1;
+                        if remaining == 0 {
+                            ok = true;
+                            break;
+                        }
+                    } else if desktop::has_visible_surface(cursor) {
+                        break;
+                    }
+                }
+                ok
+            } else {
+                false
+            }
+        } else {
+            false
+        };
+        let zorder = windows
+            .iter()
+            .enumerate()
+            .filter_map(|(i, &h)| {
+                let cls = desktop::class_name(h);
+                let tagged = ours.contains(&h);
+                let is_shell = cls == "Progman" || (cls == "WorkerW" && desktop::is_visible(h));
+                if tagged || is_shell {
+                    Some(format!(
+                        "{i:4} {:>18} {:#x} vis={} cloak={} iconic={}{}",
+                        cls,
+                        h.0 as usize,
+                        desktop::is_visible(h) as u8,
+                        desktop::is_cloaked(h) as u8,
+                        desktop::is_iconic(h) as u8,
+                        if tagged { "  <== ours" } else { "" }
+                    ))
+                } else {
+                    None
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
         let fences: Vec<serde_json::Value> = self
             .fences
             .iter()
@@ -390,8 +440,8 @@ impl DesktopAnchor {
             "peeking": self.peeking,
             "showDesktopActive": self.show_desktop_active,
             "showDesktopTopmost": self.show_desktop_topmost,
-            "anchored": self.is_anchored(),
-            "desktopRaised": self.desktop_is_raised_over_us(),
+            "anchored": anchored,
+            "desktopRaised": desktop_raised,
             "host": self.host.map(|h| serde_json::json!({
                 "hwnd": format!("0x{:x}", h.host.0 as usize),
                 "kind": format!("{:?}", h.kind),
@@ -399,7 +449,7 @@ impl DesktopAnchor {
             })),
             "fenceCount": self.fences.len(),
             "fences": fences,
-            "zorder": self.zorder_report(false),
+            "zorder": zorder,
         })
     }
 }
