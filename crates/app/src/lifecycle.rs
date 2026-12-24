@@ -30,6 +30,48 @@ fn instance() -> Option<String> {
         .filter(|name| !name.is_empty())
 }
 
+fn is_abnormal(session: &Session) -> bool {
+    session.is_open() || session.state != State::Exited || session.exit != Some(ExitKind::Normal)
+}
+
+fn format_exit_code(code: Option<u32>) -> Option<String> {
+    code.map(|c| format!("0x{c:08X}"))
+}
+
+fn previous_session_path(dir: &Path, instance: Option<&str>) -> PathBuf {
+    match instance.map(str::trim).filter(|name| !name.is_empty()) {
+        Some(name) => dir.join(format!("session.{name}.previous.json")),
+        None => dir.join("session.previous.json"),
+    }
+}
+
+fn inspect_and_archive_previous(dir: &Path, instance: Option<&str>, path: &Path) {
+    let Ok(previous) = session::load(path) else {
+        return;
+    };
+    if !is_abnormal(&previous) {
+        return;
+    }
+    let exit_code = format_exit_code(previous.exit_code);
+    tracing::warn!(
+        pid = previous.pid,
+        state = ?previous.state,
+        exit = ?previous.exit,
+        exitCode = exit_code.as_deref().unwrap_or("none"),
+        startedAt = previous.started_at,
+        endedAt = previous.ended_at,
+        "previous session did not exit normally"
+    );
+    let archive_path = previous_session_path(dir, instance);
+    if let Err(error) = session::store(&archive_path, &previous) {
+        tracing::warn!(
+            %error,
+            path = %archive_path.display(),
+            "previous abnormal session record not archived"
+        );
+    }
+}
+
 /// Records this process as running and starts its watchdog. Call once, after the instance lock
 /// is held (a second launch must not overwrite the running instance's record).
 pub fn start(config_dir: &Path, icon_marker: &Path) {
@@ -39,16 +81,7 @@ pub fn start(config_dir: &Path, icon_marker: &Path) {
     let _ = std::fs::create_dir_all(&dir);
     let instance = instance();
     let path = session::path(&dir, instance.as_deref());
-    if let Ok(previous) = session::load(&path)
-        && previous.is_open()
-    {
-        // The watchdog could not complete it (killed with the app, or the machine stopped).
-        tracing::warn!(
-            pid = previous.pid,
-            state = ?previous.state,
-            "previous session ended without an exit record"
-        );
-    }
+    inspect_and_archive_previous(&dir, instance.as_deref(), &path);
     let pid = pecofence_platform::process::current_pid();
     let exe = std::env::current_exe().unwrap_or_default();
     let mut record = Session::running(
@@ -148,4 +181,115 @@ pub fn finish() {
         record.session.exit = Some(record.exit.unwrap_or(ExitKind::Unclosed));
         record.session.unsaved = record.unsaved;
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_session() -> Session {
+        Session::running(
+            None,
+            1234,
+            Path::new(r"C:\PecoFence\pecofence.exe"),
+            Path::new(r"C:\Users\a\AppData\Roaming\PecoFence"),
+            1_700_000_000,
+        )
+    }
+
+    #[test]
+    fn normal_exit_is_not_abnormal() {
+        let mut s = sample_session();
+        s.state = State::Exited;
+        s.exit = Some(ExitKind::Normal);
+        assert!(!is_abnormal(&s));
+    }
+
+    #[test]
+    fn non_normal_sessions_are_abnormal() {
+        let open_running = sample_session();
+        assert!(is_abnormal(&open_running));
+
+        let mut open_closing = sample_session();
+        open_closing.state = State::Closing;
+        assert!(is_abnormal(&open_closing));
+
+        let mut crashed = sample_session();
+        crashed.mark_crashed(1234, 1_700_000_010, Some(0xC000_0409));
+        assert!(is_abnormal(&crashed));
+
+        for kind in [
+            ExitKind::Unclosed,
+            ExitKind::PumpFallback,
+            ExitKind::DiscardedChanges,
+        ] {
+            let mut s = sample_session();
+            s.state = State::Exited;
+            s.exit = Some(kind);
+            assert!(is_abnormal(&s), "{kind:?} should be abnormal");
+        }
+
+        let mut exited_none = sample_session();
+        exited_none.state = State::Exited;
+        exited_none.exit = None;
+        assert!(is_abnormal(&exited_none));
+    }
+
+    #[test]
+    fn format_exit_code_uses_hex() {
+        assert_eq!(format_exit_code(None), None);
+        assert_eq!(
+            format_exit_code(Some(0xC000_0409)),
+            Some("0xC0000409".to_string())
+        );
+        assert_eq!(
+            format_exit_code(Some(0x0000_0001)),
+            Some("0x00000001".to_string())
+        );
+    }
+
+    #[test]
+    fn previous_session_path_respects_instance() {
+        let dir = Path::new("logs");
+        assert_eq!(
+            previous_session_path(dir, None),
+            dir.join("session.previous.json")
+        );
+        assert_eq!(
+            previous_session_path(dir, Some(" ")),
+            dir.join("session.previous.json")
+        );
+        assert_eq!(
+            previous_session_path(dir, Some("lab")),
+            dir.join("session.lab.previous.json")
+        );
+    }
+
+    #[test]
+    fn archive_previous_writes_only_for_abnormal_sessions() {
+        let dir = std::env::temp_dir().join(format!(
+            "pecofence-lifecycle-archive-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = session::path(&dir, None);
+        let archive = previous_session_path(&dir, None);
+
+        let mut normal = sample_session();
+        normal.state = State::Exited;
+        normal.exit = Some(ExitKind::Normal);
+        session::store(&path, &normal).unwrap();
+        inspect_and_archive_previous(&dir, None, &path);
+        assert!(!archive.exists(), "normal session must not be archived");
+
+        let mut crashed = sample_session();
+        crashed.mark_crashed(1234, 1_700_000_010, Some(0xC000_0005));
+        session::store(&path, &crashed).unwrap();
+        inspect_and_archive_previous(&dir, None, &path);
+        assert!(archive.exists(), "crashed session must be archived");
+        assert_eq!(session::load(&archive).unwrap(), crashed);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
