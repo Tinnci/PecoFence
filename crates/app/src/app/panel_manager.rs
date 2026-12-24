@@ -256,104 +256,130 @@ impl PanelManager {
                 ));
             }
         }
-        tracing::info!(provider = %spec.provider, "panel.activation_requested");
-        let provider =
-            self.providers.get(&spec.provider).cloned().ok_or_else(|| {
-                Error::Invalid(format!("unknown panel provider {}", spec.provider))
-            })?;
-        let plugin_scope = self
-            .scopes
-            .create(self.scopes.root(), ScopeKind::Provider)?;
-        let instance_scope = self.scopes.create(plugin_scope, ScopeKind::Instance)?;
-        let mount_scope = self.scopes.create(instance_scope, ScopeKind::Mount)?;
-        let activation = self.next_activation;
-        self.next_activation = self
-            .next_activation
-            .checked_add(1)
-            .ok_or(Error::Exhausted)?;
-        let scope = self.scopes.handle(instance_scope)?;
-        let context = PluginContext {
-            scope: scope.clone(),
-            render: self
-                .services
-                .resolve(RENDER, instance_scope, scope.clone())?,
-            theme: self
-                .services
-                .resolve(THEME, instance_scope, scope.clone())?,
-            ipc: self.services.resolve(IPC, instance_scope, scope.clone())?,
-            navigation: Some(
-                self.services
-                    .resolve(NAVIGATION, instance_scope, scope.clone())?,
-            ),
-            clipboard: Some(
-                self.services
-                    .resolve(CLIPBOARD, instance_scope, scope.clone())?,
-            ),
-        };
-        let bytes = Arc::from(
-            serde_json::to_vec(&spec.config).map_err(|error| Error::Invalid(error.to_string()))?,
-        );
-        let key = InstanceKey { id, activation };
-        let generation = self.next_mount_generation;
-        self.next_mount_generation = self
-            .next_mount_generation
-            .checked_add(1)
-            .ok_or(Error::Exhausted)?;
-        let mount_key = MountKey {
-            instance: key,
-            generation,
-        };
-        let mut transaction = pecofence_plugin_kernel::ActivationTransaction::begin();
-        if let Err(failure) = transaction.create(|| {
-            provider.create(
-                context,
-                CreatePanel {
-                    key,
-                    config: PanelConfig {
-                        version: spec.config_version,
-                        bytes,
+        let activation_started = Instant::now();
+        tracing::info!(provider = %spec.provider, instance_id = id, "panel.activation_requested");
+        let result = (|| -> Result<PanelHandle> {
+            let provider =
+                self.providers.get(&spec.provider).cloned().ok_or_else(|| {
+                    Error::Invalid(format!("unknown panel provider {}", spec.provider))
+                })?;
+            let plugin_scope = self
+                .scopes
+                .create(self.scopes.root(), ScopeKind::Provider)?;
+            let instance_scope = self.scopes.create(plugin_scope, ScopeKind::Instance)?;
+            let mount_scope = self.scopes.create(instance_scope, ScopeKind::Mount)?;
+            let activation = self.next_activation;
+            self.next_activation = self
+                .next_activation
+                .checked_add(1)
+                .ok_or(Error::Exhausted)?;
+            let scope = self.scopes.handle(instance_scope)?;
+            let context = PluginContext {
+                scope: scope.clone(),
+                render: self
+                    .services
+                    .resolve(RENDER, instance_scope, scope.clone())?,
+                theme: self
+                    .services
+                    .resolve(THEME, instance_scope, scope.clone())?,
+                ipc: self.services.resolve(IPC, instance_scope, scope.clone())?,
+                navigation: Some(
+                    self.services
+                        .resolve(NAVIGATION, instance_scope, scope.clone())?,
+                ),
+                clipboard: Some(
+                    self.services
+                        .resolve(CLIPBOARD, instance_scope, scope.clone())?,
+                ),
+            };
+            let bytes = Arc::from(
+                serde_json::to_vec(&spec.config)
+                    .map_err(|error| Error::Invalid(error.to_string()))?,
+            );
+            let key = InstanceKey { id, activation };
+            let generation = self.next_mount_generation;
+            self.next_mount_generation = self
+                .next_mount_generation
+                .checked_add(1)
+                .ok_or(Error::Exhausted)?;
+            let mount_key = MountKey {
+                instance: key,
+                generation,
+            };
+            let mut transaction = pecofence_plugin_kernel::ActivationTransaction::begin();
+            if let Err(failure) = transaction.create(|| {
+                provider.create(
+                    context,
+                    CreatePanel {
+                        key,
+                        config: PanelConfig {
+                            version: spec.config_version,
+                            bytes,
+                        },
                     },
+                )
+            }) {
+                let _ = self.scopes.begin_stop(plugin_scope);
+                let _ = self.scopes.finish_dispose(plugin_scope);
+                let _ = self.scopes.remove_disposed_subtree(plugin_scope);
+                return Err(failure.into());
+            }
+            if let Err(failure) = transaction.attach_initial(Some(MountContext {
+                key: mount_key,
+                scope: self.scopes.handle(mount_scope)?,
+                viewport: RectDip::default(),
+                dpi: 96,
+            })) {
+                transaction.rollback(failure.clone());
+                let _ = self.scopes.begin_stop(plugin_scope);
+                let _ = self.scopes.finish_dispose(plugin_scope);
+                let _ = self.scopes.remove_disposed_subtree(plugin_scope);
+                return Err(failure.into());
+            }
+            let (panel, _) = transaction.commit().map_err(Error::from)?;
+            let handle = PanelHandle::new(key, panel);
+            let wake_at = handle
+                .next_wake_after()
+                .and_then(|delay| Instant::now().checked_add(delay.max(Duration::from_millis(10))));
+            self.instances.insert(
+                id,
+                InstanceRecord {
+                    provider: spec.provider.clone(),
+                    config: spec.config.clone(),
+                    instance_key: key,
+                    scope: instance_scope,
+                    handle: handle.clone(),
+                    mount_scope: Some(mount_scope),
+                    mount_key: Some(mount_key),
+                    drain_started: None,
+                    wake_at,
                 },
-            )
-        }) {
-            let _ = self.scopes.begin_stop(plugin_scope);
-            let _ = self.scopes.finish_dispose(plugin_scope);
-            let _ = self.scopes.remove_disposed_subtree(plugin_scope);
-            return Err(failure.into());
+            );
+            self.arm_next_wake();
+            Ok(handle)
+        })();
+        let elapsed_ms = activation_started.elapsed().as_secs_f64() * 1000.0;
+        match result {
+            Ok(handle) => {
+                tracing::info!(
+                    provider = %spec.provider,
+                    instance_id = id,
+                    elapsed_ms = %format_args!("{elapsed_ms:.1}"),
+                    "panel.activation_completed"
+                );
+                Ok(handle)
+            }
+            Err(error) => {
+                tracing::warn!(
+                    provider = %spec.provider,
+                    instance_id = id,
+                    elapsed_ms = %format_args!("{elapsed_ms:.1}"),
+                    %error,
+                    "panel.activation_failed"
+                );
+                Err(error)
+            }
         }
-        if let Err(failure) = transaction.attach_initial(Some(MountContext {
-            key: mount_key,
-            scope: self.scopes.handle(mount_scope)?,
-            viewport: RectDip::default(),
-            dpi: 96,
-        })) {
-            transaction.rollback(failure.clone());
-            let _ = self.scopes.begin_stop(plugin_scope);
-            let _ = self.scopes.finish_dispose(plugin_scope);
-            let _ = self.scopes.remove_disposed_subtree(plugin_scope);
-            return Err(failure.into());
-        }
-        let (panel, _) = transaction.commit().map_err(Error::from)?;
-        let handle = PanelHandle::new(key, panel);
-        let wake_at = handle
-            .next_wake_after()
-            .and_then(|delay| Instant::now().checked_add(delay.max(Duration::from_millis(10))));
-        self.instances.insert(
-            id,
-            InstanceRecord {
-                provider: spec.provider.clone(),
-                config: spec.config.clone(),
-                instance_key: key,
-                scope: instance_scope,
-                handle: handle.clone(),
-                mount_scope: Some(mount_scope),
-                mount_key: Some(mount_key),
-                drain_started: None,
-                wake_at,
-            },
-        );
-        self.arm_next_wake();
-        Ok(handle)
     }
 
     /// Delivers a first-party context to the instances of one provider (or to one instance).

@@ -11,6 +11,7 @@ use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 pub const WM_APP_COMMAND: u32 = msg::WM_APP + 1;
 pub const WM_APP_FS_CHANGED: u32 = msg::WM_APP + 2;
@@ -321,7 +322,7 @@ pub enum DesktopCmd {
 
 #[derive(Clone)]
 pub struct CommandQueue {
-    queue: Rc<RefCell<VecDeque<Command>>>,
+    queue: Rc<RefCell<VecDeque<(Command, Instant)>>>,
     control: Rc<RefCell<Option<HWND>>>,
 }
 
@@ -338,14 +339,25 @@ impl CommandQueue {
     }
 
     pub fn push(&self, cmd: Command) {
-        self.queue.borrow_mut().push_back(cmd);
+        self.queue.borrow_mut().push_back((cmd, Instant::now()));
         if let Some(h) = *self.control.borrow() {
             // SAFETY-free: PostMessage through the platform wrapper.
             pecofence_platform::window::post_message(h, WM_APP_COMMAND, 0, 0);
         }
     }
 
+    pub fn pop_timed(&self) -> Option<(Command, Duration)> {
+        self.queue
+            .borrow_mut()
+            .pop_front()
+            .map(|(cmd, enqueued)| (cmd, enqueued.elapsed()))
+    }
+
     pub fn drain(&self) -> Vec<Command> {
-        self.queue.borrow_mut().drain(..).collect()
+        self.queue
+            .borrow_mut()
+            .drain(..)
+            .map(|(cmd, _)| cmd)
+            .collect()
     }
 }

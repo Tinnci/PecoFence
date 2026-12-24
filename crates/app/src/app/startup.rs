@@ -40,8 +40,25 @@ use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Instant;
 use windows_core::Result;
+
+#[derive(Clone, Copy, Debug)]
+pub(in crate::app) struct StartupPhases {
+    pub composition_ms: f64,
+    pub config_load_ms: f64,
+    pub backdrops_ms: f64,
+    pub anchor_ms: f64,
+    pub sync_windows_ms: f64,
+    pub total_ms: f64,
+}
+
+static STARTUP_PHASES: OnceLock<StartupPhases> = OnceLock::new();
+
+pub(in crate::app) fn startup_phases_snapshot() -> Option<StartupPhases> {
+    STARTUP_PHASES.get().copied()
+}
 
 fn register_builtin_panels(panel_manager: &Rc<RefCell<PanelManager>>) -> Result<()> {
     let mut pm = panel_manager.borrow_mut();
@@ -114,9 +131,12 @@ impl App {
         reactor_context: crate::reactor_host::ReactorBridge,
         exit_target: Rc<Cell<Option<HWND>>>,
     ) -> Result<AppCell> {
+        let startup_started = Instant::now();
         let cell: AppCell = Rc::new(RefCell::new(None));
 
+        let phase_started = Instant::now();
         let stack = Rc::new(RenderStack::new()?);
+        let composition_ms = phase_started.elapsed().as_secs_f64() * 1000.0;
         tracing::info!(
             queue = stack.queue_path,
             warp = stack.is_warp,
@@ -127,7 +147,9 @@ impl App {
         for w in &areas {
             tracing::info!(name = %w.device_path, dpi = w.dpi, work = ?(w.left, w.top, w.right, w.bottom), "monitor");
         }
+        let phase_started = Instant::now();
         let state = AppState::load(areas, args.portable, args.config_dir.as_deref());
+        let config_load_ms = phase_started.elapsed().as_secs_f64() * 1000.0;
         tracing::info!(path = %state.config_path().display(), first_run = state.first_run, fences = state.fences().len(), "config loaded");
         if let Some(p) = &state.recovered_from {
             tracing::warn!(from = %p.display(), "config recovered from backup");
@@ -141,6 +163,7 @@ impl App {
             state.config.settings.theme_style,
             accent.as_ref(),
         );
+        let phase_started = Instant::now();
         let (backdrops, wallpaper_sig) =
             match build_backdrop_sets(&theme, args.wallpaper_override.as_deref()) {
                 Ok((backdrops, signature)) => (backdrops, Some(signature)),
@@ -149,6 +172,7 @@ impl App {
                     (Rc::new(BackdropSets::default()), None)
                 }
             };
+        let backdrops_ms = phase_started.elapsed().as_secs_f64() * 1000.0;
 
         let queue = CommandQueue::new();
 
@@ -177,6 +201,7 @@ impl App {
         std::mem::forget(control_class); // class lives for the process
 
         // Desktop anchor (z-order, show desktop, quick hide, icon hiding).
+        let phase_started = Instant::now();
         let sentinel_class = anchor::register_sentinel_class()?;
         let zmode = match state.config.settings.zorder {
             ZOrderSetting::InsertAboveHost => ZMode::InsertAboveHost,
@@ -192,6 +217,7 @@ impl App {
             state.config.settings.quick_hide.enabled,
             &sentinel_class,
         )?;
+        let anchor_ms = phase_started.elapsed().as_secs_f64() * 1000.0;
         std::mem::forget(sentinel_class);
         if let Some(a) = anchor_cell.borrow_mut().as_mut() {
             let q = queue.clone();
@@ -437,6 +463,7 @@ impl App {
             }
         }
         // Initial desktop sync + windows.
+        let phase_started = Instant::now();
         if app.state.save_allowed {
             if app.state.first_run {
                 app.state.reflow_initial_defaults(
@@ -447,6 +474,7 @@ impl App {
             app.sync_desktop_if_available("startup");
             app.sync_fence_windows();
         }
+        let sync_windows_ms = phase_started.elapsed().as_secs_f64() * 1000.0;
         if app.state.save_allowed
             && let Some(folder) = args.portal.as_deref()
         {
@@ -506,7 +534,7 @@ impl App {
         app.request_save();
         window::set_coalescable_timer(app.control.hwnd(), TIMER_HOUSEKEEPING, 60_000, 5_000);
         window::set_coalescable_timer(app.control.hwnd(), TIMER_WALLPAPER_POLL, 5_000, 500);
-        window::set_coalescable_timer(app.control.hwnd(), TIMER_DESKTOP_ID, 100, 25);
+        window::set_coalescable_timer(app.control.hwnd(), TIMER_DESKTOP_ID, 3_000, 250);
         // Close the gap between the startup snapshot and installing the registry watchers.
         window::post_message(app.control.hwnd(), WM_APP_WALLPAPER, 0, 0);
 
@@ -534,6 +562,24 @@ impl App {
         if let Some(ms) = args.exit_after_ms {
             window::set_timer(app.control.hwnd(), TIMER_EXIT, ms.max(1));
         }
+        let phases = StartupPhases {
+            composition_ms,
+            config_load_ms,
+            backdrops_ms,
+            anchor_ms,
+            sync_windows_ms,
+            total_ms: startup_started.elapsed().as_secs_f64() * 1000.0,
+        };
+        let _ = STARTUP_PHASES.set(phases);
+        tracing::info!(
+            composition_ms = %format_args!("{:.1}", phases.composition_ms),
+            config_load_ms = %format_args!("{:.1}", phases.config_load_ms),
+            backdrops_ms = %format_args!("{:.1}", phases.backdrops_ms),
+            anchor_ms = %format_args!("{:.1}", phases.anchor_ms),
+            sync_windows_ms = %format_args!("{:.1}", phases.sync_windows_ms),
+            total_ms = %format_args!("{:.1}", phases.total_ms),
+            "startup.phases"
+        );
         *cell.borrow_mut() = Some(app);
         Ok(cell)
     }

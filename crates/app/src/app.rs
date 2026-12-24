@@ -198,15 +198,108 @@ pub struct App {
 
 pub type AppCell = Rc<RefCell<Option<App>>>;
 
-/// The variant name of a command (its `Debug` form up to the first `{`, `(` or space).
-fn command_name(cmd: &Command) -> String {
-    let s = match cmd {
-        Command::Fence(cmd) => format!("{cmd:?}"),
-        Command::Panel(cmd) => format!("{cmd:?}"),
-        Command::Settings(cmd) => format!("{cmd:?}"),
-        Command::Desktop(cmd) => format!("{cmd:?}"),
-    };
-    s.split(['{', '(', ' ']).next().unwrap_or("").to_string()
+/// Recent slow command sample recorded by `process_commands()`.
+#[derive(Clone, Copy, Debug)]
+pub(in crate::app) struct SlowCommandSample {
+    pub command: &'static str,
+    pub exec_ms: f64,
+    pub queue_wait_ms: f64,
+}
+
+const SLOW_COMMAND_RING_CAP: usize = 10;
+
+thread_local! {
+    static SLOW_COMMANDS: RefCell<std::collections::VecDeque<SlowCommandSample>> =
+        const { RefCell::new(std::collections::VecDeque::new()) };
+}
+
+fn record_slow_command(sample: SlowCommandSample) {
+    SLOW_COMMANDS.with(|ring| {
+        let mut ring = ring.borrow_mut();
+        if ring.len() >= SLOW_COMMAND_RING_CAP {
+            ring.pop_front();
+        }
+        ring.push_back(sample);
+    });
+}
+
+pub(in crate::app) fn recent_slow_commands_snapshot() -> Vec<SlowCommandSample> {
+    SLOW_COMMANDS.with(|ring| ring.borrow().iter().copied().collect())
+}
+
+/// Static variant name of a command.
+fn command_name(cmd: &Command) -> &'static str {
+    use crate::commands::{FenceCmd, PanelCmd};
+    match cmd {
+        Command::Fence(c) => match c {
+            FenceCmd::FenceBoundsChanged { .. } => "FenceBoundsChanged",
+            FenceCmd::FenceRollFinished { .. } => "FenceRollFinished",
+            FenceCmd::ToggleRollUp(_) => "ToggleRollUp",
+            FenceCmd::CommitExpanded(_) => "CommitExpanded",
+            FenceCmd::LaunchItem(_) => "LaunchItem",
+            FenceCmd::LaunchDrop { .. } => "LaunchDrop",
+            FenceCmd::MoveItems { .. } => "MoveItems",
+            FenceCmd::ReorderItems { .. } => "ReorderItems",
+            FenceCmd::DropIntoFolder { .. } => "DropIntoFolder",
+            FenceCmd::PortalEnter { .. } => "PortalEnter",
+            FenceCmd::PortalUp(_) => "PortalUp",
+            FenceCmd::MergeHint { .. } => "MergeHint",
+            FenceCmd::MergeFence { .. } => "MergeFence",
+            FenceCmd::SetColumnWidths { .. } => "SetColumnWidths",
+            FenceCmd::SwitchTab { .. } => "SwitchTab",
+            FenceCmd::DetachTab { .. } => "DetachTab",
+            FenceCmd::CancelDetach { .. } => "CancelDetach",
+            FenceCmd::ReorderTab { .. } => "ReorderTab",
+            FenceCmd::MoveItemsToInbox { .. } => "MoveItemsToInbox",
+            FenceCmd::ExternalDrop { .. } => "ExternalDrop",
+            FenceCmd::ExternalUrlDrop { .. } => "ExternalUrlDrop",
+            FenceCmd::HeaderMenu { .. } => "HeaderMenu",
+            FenceCmd::ClipboardVerb { .. } => "ClipboardVerb",
+            FenceCmd::Paste { .. } => "Paste",
+            FenceCmd::NewFolder { .. } => "NewFolder",
+            FenceCmd::StepIconSize { .. } => "StepIconSize",
+            FenceCmd::ItemProperties { .. } => "ItemProperties",
+            FenceCmd::RefreshFence(_) => "RefreshFence",
+            FenceCmd::FenceMenu { .. } => "FenceMenu",
+            FenceCmd::ItemMenu { .. } => "ItemMenu",
+            FenceCmd::RenameFence { .. } => "RenameFence",
+            FenceCmd::RenameItem { .. } => "RenameItem",
+            FenceCmd::RenameItemCommit { .. } => "RenameItemCommit",
+            FenceCmd::EndItemRename { .. } => "EndItemRename",
+            FenceCmd::DeleteItems { .. } => "DeleteItems",
+            #[cfg(feature = "test-script")]
+            FenceCmd::DeleteFence(_) => "DeleteFence",
+            FenceCmd::NewFence { .. } => "NewFence",
+            FenceCmd::NewFenceRect(_) => "NewFenceRect",
+            FenceCmd::RaiseFence(_) => "RaiseFence",
+            FenceCmd::SortColumn { .. } => "SortColumn",
+            FenceCmd::CloseFence(_) => "CloseFence",
+            FenceCmd::ToggleMaximize(_) => "ToggleMaximize",
+        },
+        Command::Panel(c) => match c {
+            PanelCmd::AppEvent { .. } => "AppEvent",
+            PanelCmd::ConfigChanged { .. } => "ConfigChanged",
+            PanelCmd::WakeChanged { .. } => "WakeChanged",
+            PanelCmd::TextRequested { .. } => "TextRequested",
+            PanelCmd::TextCommit { .. } => "TextCommit",
+        },
+        Command::Settings(c) => match c {
+            SettingsCmd::OpenSettings => "OpenSettings",
+            SettingsCmd::SettingsRequest { .. } => "SettingsRequest",
+            SettingsCmd::SettingsClosed { .. } => "SettingsClosed",
+        },
+        Command::Desktop(c) => match c {
+            DesktopCmd::DragOutFinished => "DragOutFinished",
+            DesktopCmd::DeviceLost => "DeviceLost",
+            DesktopCmd::TogglePeek => "TogglePeek",
+            DesktopCmd::EndPeek => "EndPeek",
+            DesktopCmd::ApplyRulesNow => "ApplyRulesNow",
+            DesktopCmd::ShellAction(_) => "ShellAction",
+            DesktopCmd::RedrawAll => "RedrawAll",
+            DesktopCmd::Quit => "Quit",
+            DesktopCmd::FadeOutDone(_) => "FadeOutDone",
+        },
+    }
 }
 
 impl App {
@@ -241,11 +334,14 @@ impl App {
         self.check_cut_clipboard();
         self.drain_fileops();
         for _ in 0..8 {
-            let cmds = self.queue.drain();
+            let mut cmds = Vec::new();
+            while let Some(item) = self.queue.pop_timed() {
+                cmds.push(item);
+            }
             if cmds.is_empty() {
                 return;
             }
-            for cmd in cmds {
+            for (cmd, wait) in cmds {
                 // A command that blocks the UI thread for more than a compositor frame delays
                 // the first frame of any animation it started (time-based tweens then appear
                 // to jump ahead): name it.
@@ -253,22 +349,33 @@ impl App {
                 let started = Instant::now();
                 self.handle(cmd);
                 let spent = started.elapsed();
-                let ms = spent.as_secs_f32() * 1000.0;
-                if ms >= 100.0 {
+                let exec_ms = spent.as_secs_f64() * 1000.0;
+                let queue_wait_ms = wait.as_secs_f64() * 1000.0;
+                if exec_ms >= 8.0 {
+                    record_slow_command(SlowCommandSample {
+                        command: name,
+                        exec_ms,
+                        queue_wait_ms,
+                    });
+                }
+                if exec_ms >= 100.0 {
                     tracing::warn!(
-                        ms = %format_args!("{ms:.1}"),
+                        ms = %format_args!("{exec_ms:.1}"),
+                        queue_wait_ms = %format_args!("{queue_wait_ms:.1}"),
                         command = name,
                         "slow command"
                     );
-                } else if ms >= 25.0 {
+                } else if exec_ms >= 25.0 {
                     tracing::info!(
-                        ms = %format_args!("{ms:.1}"),
+                        ms = %format_args!("{exec_ms:.1}"),
+                        queue_wait_ms = %format_args!("{queue_wait_ms:.1}"),
                         command = name,
                         "slow command"
                     );
-                } else if ms >= 8.0 {
+                } else if exec_ms >= 8.0 {
                     tracing::debug!(
-                        ms = %format_args!("{ms:.1}"),
+                        ms = %format_args!("{exec_ms:.1}"),
+                        queue_wait_ms = %format_args!("{queue_wait_ms:.1}"),
                         command = name,
                         "slow command"
                     );

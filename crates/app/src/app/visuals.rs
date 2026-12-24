@@ -127,6 +127,8 @@ fn build_backdrops(
     // Clear glass needs wallpaper detail for refraction. Acrylic intentionally discards it.
     let downscale = if theme.is_liquid_glass() { 1 } else { 4 };
     let infos = monitors::enumerate();
+    let mut decode_time = std::time::Duration::ZERO;
+    let mut build_time = std::time::Duration::ZERO;
     let mut out = Vec::new();
     for m in &snapshot.monitors {
         let w = m.rect.right - m.rect.left;
@@ -161,11 +163,13 @@ fn build_backdrops(
         let image = match &m.path {
             Some(p) => {
                 let decode_divisor = if theme.is_liquid_glass() { 1 } else { 2 };
+                let decode_started = Instant::now();
                 let d = wallpaper::decode_scaled(
                     p,
                     (w as u32 / decode_divisor).max(1),
                     (h as u32 / decode_divisor).max(1),
                 )?;
+                decode_time += decode_started.elapsed();
                 Image {
                     width: d.width,
                     height: d.height,
@@ -174,7 +178,8 @@ fn build_backdrops(
             }
             None => Image::solid(1, 1, snapshot.background),
         };
-        out.push(MonitorBackdrop::build(
+        let build_started = Instant::now();
+        let backdrop = MonitorBackdrop::build(
             &image,
             position,
             m.rect.left,
@@ -184,7 +189,9 @@ fn build_backdrops(
             snapshot.background,
             tint,
             downscale,
-        ));
+        );
+        build_time += build_started.elapsed();
+        out.push(backdrop);
     }
     if out.is_empty() {
         return Err(windows_core::Error::from_hresult(windows_core::HRESULT(
@@ -194,6 +201,8 @@ fn build_backdrops(
     tracing::info!(
         ?position,
         elapsed_ms = started.elapsed().as_millis(),
+        decode_ms = decode_time.as_millis(),
+        build_ms = build_time.as_millis(),
         count = out.len(),
         "backdrops ready"
     );
