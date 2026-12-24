@@ -11,6 +11,38 @@ use pecofence_platform::{desktop, process, shell_icons, window};
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+const HANG_PROBE_INTERVAL: Duration = Duration::from_secs(5);
+const HANG_THRESHOLD: Duration = Duration::from_secs(15);
+const HANG_LOG_REPEAT_INTERVAL: Duration = Duration::from_secs(60);
+
+const SYNCHRONIZE: u32 = 0x0010_0000;
+const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x1000;
+const WAIT_OBJECT_0: u32 = 0;
+const WAIT_TIMEOUT: u32 = 258;
+
+#[link(name = "kernel32")]
+unsafe extern "system" {
+    fn OpenProcess(
+        desired_access: u32,
+        inherit_handle: i32,
+        process_id: u32,
+    ) -> *mut core::ffi::c_void;
+    fn WaitForSingleObject(handle: *mut core::ffi::c_void, milliseconds: u32) -> u32;
+    fn GetExitCodeProcess(handle: *mut core::ffi::c_void, exit_code: *mut u32) -> i32;
+    fn CloseHandle(handle: *mut core::ffi::c_void) -> i32;
+}
+
+#[link(name = "user32")]
+unsafe extern "system" {
+    fn EnumWindows(
+        lp_enum_func: unsafe extern "system" fn(*mut core::ffi::c_void, isize) -> i32,
+        l_param: isize,
+    ) -> i32;
+    fn GetWindowThreadProcessId(hwnd: *mut core::ffi::c_void, process_id: *mut u32) -> u32;
+    fn IsHungAppWindow(hwnd: *mut core::ffi::c_void) -> i32;
+}
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -21,10 +53,18 @@ fn main() {
         return;
     };
     let record = args.get(2).map(PathBuf::from);
+    let instance = pecofence_core::brand::var("PECOFENCE_INSTANCE").ok();
+    let probe_log_path = record.as_deref().map(|r| {
+        let rec_instance = pecofence_core::session::load(r)
+            .ok()
+            .and_then(|rec| rec.instance);
+        log_path_for(r, rec_instance.as_deref().or(instance.as_deref()))
+    });
 
-    // Block until the parent exits. `None`: it could not be opened (already gone), so how it
-    // ended is unknown and the record is left as it is.
-    let exit_code = process::wait_for_exit_code(pid);
+    // Block until the parent exits, probing periodically for a hung UI window while waiting.
+    // `None`: it could not be opened (already gone), so how it ended is unknown and the record
+    // is left as it is.
+    let exit_code = wait_for_exit_code_with_hang_probe(pid, probe_log_path.as_deref());
     if let (Some(record), Some(code)) = (record, exit_code) {
         complete_record(&record, pid, code);
     }
@@ -36,7 +76,6 @@ fn main() {
     // so keep trying for a while; if it never works the marker stays, and the next start adopts
     // the hidden icons and restores them at exit. A PecoFence started meanwhile takes them
     // over: the icons and the marker are its own then.
-    let instance = pecofence_core::brand::var("PECOFENCE_INSTANCE").ok();
     let [mutex, _] = pecofence_core::brand::instance_mutex_names(instance.as_deref());
     std::thread::sleep(std::time::Duration::from_millis(300));
     for attempt in 0..10 {
@@ -58,6 +97,114 @@ fn main() {
     }
 }
 
+#[derive(Debug, Default)]
+struct HangTracker {
+    hung_since: Option<Instant>,
+    last_logged: Option<Instant>,
+}
+
+impl HangTracker {
+    /// Updates hang state with the latest probe result and returns the continuous hang
+    /// duration in seconds when a warning should be written to `pecofence.log`.
+    fn update(&mut self, is_hung: bool, now: Instant) -> Option<u64> {
+        if !is_hung {
+            self.hung_since = None;
+            self.last_logged = None;
+            return None;
+        }
+        let since = *self.hung_since.get_or_insert(now);
+        let duration = now.saturating_duration_since(since);
+        if duration < HANG_THRESHOLD {
+            return None;
+        }
+        let repeat_due = self
+            .last_logged
+            .is_none_or(|prev| now.saturating_duration_since(prev) >= HANG_LOG_REPEAT_INTERVAL);
+        if repeat_due {
+            self.last_logged = Some(now);
+            Some(duration.as_secs())
+        } else {
+            None
+        }
+    }
+}
+
+#[repr(C)]
+struct EnumHungCtx {
+    target_pid: u32,
+    found_hung: bool,
+}
+
+unsafe extern "system" fn enum_windows_hung_proc(
+    hwnd: *mut core::ffi::c_void,
+    lparam: isize,
+) -> i32 {
+    // SAFETY: `lparam` points to a live `EnumHungCtx` on the caller's stack for the
+    // synchronous duration of `EnumWindows`.
+    let ctx = unsafe { &mut *(lparam as *mut EnumHungCtx) };
+    let mut win_pid = 0u32;
+    // SAFETY: plain Win32 query on the enumerated window handle.
+    unsafe {
+        GetWindowThreadProcessId(hwnd, &mut win_pid);
+    }
+    if win_pid == ctx.target_pid {
+        // SAFETY: plain Win32 query on the enumerated window handle.
+        if unsafe { IsHungAppWindow(hwnd) } != 0 {
+            ctx.found_hung = true;
+            return 0;
+        }
+    }
+    1
+}
+
+fn has_hung_window(pid: u32) -> bool {
+    let mut ctx = EnumHungCtx {
+        target_pid: pid,
+        found_hung: false,
+    };
+    // SAFETY: `ctx` outlives the synchronous `EnumWindows` call.
+    unsafe {
+        EnumWindows(
+            enum_windows_hung_proc,
+            (&mut ctx as *mut EnumHungCtx) as isize,
+        );
+    }
+    ctx.found_hung
+}
+
+fn wait_for_exit_code_with_hang_probe(pid: u32, log_path: Option<&Path>) -> Option<u32> {
+    let Some(log_path) = log_path else {
+        return process::wait_for_exit_code(pid);
+    };
+    // SAFETY: plain Win32 process handle lifecycle; closed before returning.
+    unsafe {
+        let handle = OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if handle.is_null() {
+            return None;
+        }
+        let mut tracker = HangTracker::default();
+        let interval_ms = HANG_PROBE_INTERVAL.as_millis() as u32;
+        let exit_code = loop {
+            match WaitForSingleObject(handle, interval_ms) {
+                WAIT_OBJECT_0 => {
+                    let mut code = 0u32;
+                    let ok = GetExitCodeProcess(handle, &mut code) != 0;
+                    break ok.then_some(code);
+                }
+                WAIT_TIMEOUT => {
+                    if let Some(duration_s) = tracker.update(has_hung_window(pid), Instant::now()) {
+                        let line = format_hang_marker(pecofence_core::now_unix(), pid, duration_s);
+                        append_log_line(log_path, &line);
+                    }
+                }
+                _ => break None,
+            }
+        };
+        let _ = CloseHandle(handle);
+        exit_code
+    }
+}
+
 /// Marks the record crashed when it still belongs to `pid` and records no exit. A clean exit
 /// already closed it; a newer instance has replaced it with its own pid.
 fn complete_record(path: &Path, pid: u32, code: u32) {
@@ -69,7 +216,7 @@ fn complete_record(path: &Path, pid: u32, code: u32) {
         let _ = pecofence_core::session::store(path, &record);
         let log_path = log_path_for(path, record.instance.as_deref());
         let line = format_crash_marker(at, pid, code);
-        append_crash_marker(&log_path, &line);
+        append_log_line(&log_path, &line);
     }
 }
 
@@ -125,7 +272,12 @@ fn format_crash_marker(unix_secs: i64, pid: u32, code: u32) -> String {
     format!("{ts} ERROR pecofence_watchdog: process crashed pid={pid} exit_code=0x{code:08X} ({reason})\n")
 }
 
-fn append_crash_marker(log_path: &Path, line: &str) {
+fn format_hang_marker(unix_secs: i64, pid: u32, duration_s: u64) -> String {
+    let ts = format_utc_timestamp(unix_secs);
+    format!("{ts} WARN pecofence_watchdog: ui hang detected pid={pid} duration_s={duration_s}\n")
+}
+
+fn append_log_line(log_path: &Path, line: &str) {
     let Ok(mut file) = OpenOptions::new().create(true).append(true).open(log_path) else {
         return;
     };
@@ -163,6 +315,36 @@ mod tests {
             format_crash_marker(1_700_000_000, 4242, 0xC000_0409),
             "2023-11-14T22:13:20Z ERROR pecofence_watchdog: process crashed pid=4242 exit_code=0xC0000409 (FAST_FAIL/OOM_ABORT)\n"
         );
+    }
+
+    #[test]
+    fn formats_hang_marker_line() {
+        assert_eq!(
+            format_hang_marker(1_700_000_000, 4242, 15),
+            "2023-11-14T22:13:20Z WARN pecofence_watchdog: ui hang detected pid=4242 duration_s=15\n"
+        );
+    }
+
+    #[test]
+    fn hang_tracker_requires_threshold_and_rate_limits() {
+        let mut tracker = HangTracker::default();
+        let t0 = Instant::now();
+
+        assert_eq!(tracker.update(false, t0), None);
+        assert_eq!(tracker.update(true, t0), None);
+        assert_eq!(tracker.update(true, t0 + Duration::from_secs(10)), None);
+        assert_eq!(tracker.update(true, t0 + Duration::from_secs(14)), None);
+        assert_eq!(tracker.update(true, t0 + Duration::from_secs(15)), Some(15));
+        // Rate-limited within the same hang episode.
+        assert_eq!(tracker.update(true, t0 + Duration::from_secs(30)), None);
+        assert_eq!(tracker.update(true, t0 + Duration::from_secs(74)), None);
+        assert_eq!(tracker.update(true, t0 + Duration::from_secs(75)), Some(75));
+
+        // Recovery resets the episode so a new hang logs again after 15s.
+        assert_eq!(tracker.update(false, t0 + Duration::from_secs(80)), None);
+        let t1 = t0 + Duration::from_secs(85);
+        assert_eq!(tracker.update(true, t1), None);
+        assert_eq!(tracker.update(true, t1 + Duration::from_secs(15)), Some(15));
     }
 
     #[test]

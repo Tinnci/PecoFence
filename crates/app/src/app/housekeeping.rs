@@ -2,12 +2,91 @@
 
 use super::{App, TIMER_PLUGIN_RETRY};
 use pecofence_core::ContainerId;
+use pecofence_platform::os::memstats::{MemoryStats, SystemMemoryStats};
 use pecofence_platform::shell;
 use pecofence_platform::window;
+use std::cell::Cell;
 use std::time::{Duration, Instant};
+
+const MEMORY_HEARTBEAT_INTERVAL: Duration = Duration::from_secs(60);
+const MEMORY_COMMIT_WARN_PERCENT: f64 = 85.0;
+const MEMORY_LOAD_WARN_PERCENT: u32 = 90;
+
+thread_local! {
+    static LAST_MEMORY_HEARTBEAT: Cell<Option<Instant>> = const { Cell::new(None) };
+}
+
+fn heartbeat_due(last: Option<Instant>, now: Instant) -> bool {
+    last.is_none_or(|prev| now.saturating_duration_since(prev) >= MEMORY_HEARTBEAT_INTERVAL)
+}
+
+fn memory_pressure_high(sys: &SystemMemoryStats) -> bool {
+    sys.memory_load_percent >= MEMORY_LOAD_WARN_PERCENT
+        || sys
+            .commit_percent()
+            .is_some_and(|pct| pct >= MEMORY_COMMIT_WARN_PERCENT)
+}
+
+fn maybe_log_memory_heartbeat() {
+    let now = Instant::now();
+    let due = LAST_MEMORY_HEARTBEAT.with(|slot| {
+        if heartbeat_due(slot.get(), now) {
+            slot.set(Some(now));
+            true
+        } else {
+            false
+        }
+    });
+    if !due {
+        return;
+    }
+
+    let proc_mem = MemoryStats::current().ok();
+    let sys_mem = SystemMemoryStats::current();
+    if proc_mem.is_none() && sys_mem.is_none() {
+        return;
+    }
+
+    const MB: f64 = 1024.0 * 1024.0;
+    let private_ws_mb = proc_mem.map(|m| m.private_working_set as f64 / MB);
+    let working_set_mb = proc_mem.map(|m| m.working_set as f64 / MB);
+    let private_commit_mb = proc_mem.map(|m| m.private_commit as f64 / MB);
+    let shared_commit_mb = proc_mem.map(|m| m.shared_commit as f64 / MB);
+    let memory_load_pct = sys_mem.map(|s| s.memory_load_percent);
+    let commit_pct = sys_mem.and_then(|s| s.commit_percent());
+    let commit_used_mb = sys_mem.map(|s| s.commit_used_bytes() as f64 / MB);
+    let commit_limit_mb = sys_mem.map(|s| s.total_page_file_bytes as f64 / MB);
+
+    if sys_mem.as_ref().is_some_and(memory_pressure_high) {
+        tracing::warn!(
+            ?private_ws_mb,
+            ?working_set_mb,
+            ?private_commit_mb,
+            ?shared_commit_mb,
+            ?memory_load_pct,
+            ?commit_pct,
+            ?commit_used_mb,
+            ?commit_limit_mb,
+            "memory heartbeat: high system memory pressure"
+        );
+    } else {
+        tracing::debug!(
+            ?private_ws_mb,
+            ?working_set_mb,
+            ?private_commit_mb,
+            ?shared_commit_mb,
+            ?memory_load_pct,
+            ?commit_pct,
+            ?commit_used_mb,
+            ?commit_limit_mb,
+            "memory heartbeat"
+        );
+    }
+}
 
 impl App {
     pub(super) fn housekeeping(&mut self) {
+        maybe_log_memory_heartbeat();
         if !self.mutations_allowed() {
             return;
         }
@@ -53,6 +132,12 @@ impl App {
             .iter()
             .filter_map(|(&id, window)| window.check_dpi().then_some(id))
             .collect();
+        if !changed_dpi.is_empty() {
+            tracing::info!(
+                count = changed_dpi.len(),
+                "dpi change detected; snapping columns"
+            );
+        }
         // Ordinary housekeeping must preserve a tabbed window's shared geometry.
         for id in changed_dpi {
             self.apply_column_snap(id);
@@ -132,5 +217,53 @@ impl App {
         if borrowed_view {
             window::set_timer(self.control.hwnd(), TIMER_PLUGIN_RETRY, 50);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn heartbeat_rate_limits_to_60_seconds() {
+        let t0 = Instant::now();
+        assert!(heartbeat_due(None, t0));
+        assert!(!heartbeat_due(Some(t0), t0));
+        assert!(!heartbeat_due(Some(t0), t0 + Duration::from_secs(59)));
+        assert!(heartbeat_due(Some(t0), t0 + Duration::from_secs(60)));
+        assert!(heartbeat_due(Some(t0), t0 + Duration::from_secs(120)));
+    }
+
+    #[test]
+    fn memory_pressure_thresholds_match_policy() {
+        let normal = SystemMemoryStats {
+            memory_load_percent: 89,
+            total_page_file_bytes: 1000,
+            avail_page_file_bytes: 151, // 84.9%
+            ..Default::default()
+        };
+        assert!(!memory_pressure_high(&normal));
+
+        let high_commit = SystemMemoryStats {
+            memory_load_percent: 50,
+            total_page_file_bytes: 1000,
+            avail_page_file_bytes: 150, // 85.0%
+            ..Default::default()
+        };
+        assert!(memory_pressure_high(&high_commit));
+
+        let high_load = SystemMemoryStats {
+            memory_load_percent: 90,
+            total_page_file_bytes: 1000,
+            avail_page_file_bytes: 900, // 10.0%
+            ..Default::default()
+        };
+        assert!(memory_pressure_high(&high_load));
+
+        let zero_page_file = SystemMemoryStats {
+            memory_load_percent: 50,
+            ..Default::default()
+        };
+        assert!(!memory_pressure_high(&zero_page_file));
     }
 }
