@@ -1,6 +1,10 @@
 //! Soft drop shadow for a fence, drawn in a separate click-through layered window so the fence
 //! HWND stays exactly the size of its visible body (plan review: no dead zones around fences).
 
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::rc::Rc;
+
 use pecofence_platform::layered::LayeredImage;
 use pecofence_platform::window::{
     self, ClassOptions, MessageHandler, Window, WindowBuilder, WindowClass, style,
@@ -41,6 +45,62 @@ impl ShadowStyle {
     pub fn pad_px(&self, scale: f32) -> i32 {
         ((self.sigma * 3.0 + self.offset_y) * scale).ceil() as i32
     }
+
+    fn key(&self) -> ShadowStyleKey {
+        fn norm(v: f32) -> u32 {
+            (if v == 0.0 { 0.0 } else { v }).to_bits()
+        }
+        ShadowStyleKey {
+            sigma: norm(self.sigma),
+            offset_y: norm(self.offset_y),
+            opacity: norm(self.opacity),
+            radius: norm(self.radius),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+struct ShadowStyleKey {
+    sigma: u32,
+    offset_y: u32,
+    opacity: u32,
+    radius: u32,
+}
+
+type FullTemplateKey = (u32, ShadowStyleKey);
+type ShortTemplateKey = (u32, ShadowStyleKey, i32);
+
+thread_local! {
+    static FULL_TEMPLATES: RefCell<HashMap<FullTemplateKey, Rc<ShadowTemplate>>> =
+        RefCell::new(HashMap::new());
+    static SHORT_TEMPLATES: RefCell<HashMap<ShortTemplateKey, Rc<ShadowTemplate>>> =
+        RefCell::new(HashMap::new());
+}
+
+fn shared_full_template(dpi: u32, style: &ShadowStyle) -> Rc<ShadowTemplate> {
+    let key = (dpi, style.key());
+    FULL_TEMPLATES.with(|cache| {
+        if let Some(tpl) = cache.borrow().get(&key) {
+            return Rc::clone(tpl);
+        }
+        let scale = dpi.max(96) as f32 / 96.0;
+        let tpl = Rc::new(ShadowTemplate::build(scale, style));
+        cache.borrow_mut().insert(key, Rc::clone(&tpl));
+        tpl
+    })
+}
+
+fn shared_short_template(dpi: u32, style: &ShadowStyle, h: i32) -> Rc<ShadowTemplate> {
+    let key = (dpi, style.key(), h);
+    SHORT_TEMPLATES.with(|cache| {
+        if let Some(tpl) = cache.borrow().get(&key) {
+            return Rc::clone(tpl);
+        }
+        let scale = dpi.max(96) as f32 / 96.0;
+        let tpl = Rc::new(ShadowTemplate::build_for_height(scale, style, h));
+        cache.borrow_mut().insert(key, Rc::clone(&tpl));
+        tpl
+    })
 }
 
 /// Renders the shadow bitmap for a body of `w` x `h` pixels, returning the padded image.
@@ -213,11 +273,11 @@ impl ShadowTemplate {
 pub struct ShadowWindow {
     window: Window,
     style: ShadowStyle,
-    template: Option<(u32, ShadowTemplate)>,
+    template: Option<(u32, Rc<ShadowTemplate>)>,
     /// Horizontal-only template for the current short body height (DPI, body height): a
     /// rolled fence is 36 DIP tall, under the two-corner minimum of `template`, so its width
     /// changes would otherwise re-run the full Gaussian.
-    short: Option<(u32, i32, ShadowTemplate)>,
+    short: Option<(u32, i32, Rc<ShadowTemplate>)>,
     last: Option<(RECT, u32)>,
     /// The padded shadow bitmap for `last`, resident in a DIB section: `set_alpha` re-presents
     /// it with a new constant alpha without re-rendering or copying the pixels.
@@ -339,7 +399,7 @@ impl ShadowWindow {
             return;
         }
         if self.template.as_ref().is_none_or(|(d, _)| *d != dpi) {
-            self.template = Some((dpi, ShadowTemplate::build(scale, &self.style)));
+            self.template = Some((dpi, shared_full_template(dpi, &self.style)));
         }
         let tpl = &self.template.as_ref().unwrap().1;
         let min_body = tpl.min_body();
@@ -354,11 +414,7 @@ impl ShadowWindow {
                 .as_ref()
                 .is_none_or(|(d, sh, _)| (*d, *sh) != (dpi, h))
             {
-                self.short = Some((
-                    dpi,
-                    h,
-                    ShadowTemplate::build_for_height(scale, &self.style, h),
-                ));
+                self.short = Some((dpi, h, shared_short_template(dpi, &self.style, h)));
             }
             self.short.as_ref().unwrap().2.make_wide(w)
         } else {
@@ -519,5 +575,51 @@ mod tests {
             1,
             "200x200",
         );
+    }
+
+    #[test]
+    fn shared_full_template_reuses_arc_for_same_dpi_and_style() {
+        let a = shared_full_template(96, &ShadowStyle::DARK);
+        let b = shared_full_template(96, &ShadowStyle::DARK);
+        assert!(Rc::ptr_eq(&a, &b));
+
+        let neg_zero = ShadowStyle {
+            offset_y: -0.0,
+            ..ShadowStyle::DARK
+        };
+        let pos_zero = ShadowStyle {
+            offset_y: 0.0,
+            ..ShadowStyle::DARK
+        };
+        assert!(Rc::ptr_eq(
+            &shared_full_template(96, &neg_zero),
+            &shared_full_template(96, &pos_zero)
+        ));
+
+        let other_dpi = shared_full_template(144, &ShadowStyle::DARK);
+        assert!(!Rc::ptr_eq(&a, &other_dpi));
+
+        let other_style = shared_full_template(96, &ShadowStyle::LIGHT);
+        assert!(!Rc::ptr_eq(&a, &other_style));
+    }
+
+    #[test]
+    fn shared_short_template_reuses_arc_for_same_key() {
+        let a = shared_short_template(96, &ShadowStyle::DARK, 36);
+        let b = shared_short_template(96, &ShadowStyle::DARK, 36);
+        assert!(Rc::ptr_eq(&a, &b));
+
+        assert!(!Rc::ptr_eq(
+            &a,
+            &shared_short_template(96, &ShadowStyle::DARK, 40)
+        ));
+        assert!(!Rc::ptr_eq(
+            &a,
+            &shared_short_template(144, &ShadowStyle::DARK, 36)
+        ));
+        assert!(!Rc::ptr_eq(
+            &a,
+            &shared_short_template(96, &ShadowStyle::LIGHT, 36)
+        ));
     }
 }

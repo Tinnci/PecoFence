@@ -105,7 +105,7 @@ impl App {
                 };
                 // The window may have been kept across a layout switch (same ContainerId, other
                 // per-fence view flags): push every persisted flag, not just items/title.
-                self.apply_fence_view_with_snap(host, false);
+                self.apply_fence_view_inner(host, false, false);
                 continue;
             }
             let px = self.state.fence_px_rect(&fence);
@@ -115,7 +115,7 @@ impl App {
                 right: px.right,
                 bottom: px.bottom,
             };
-            match FenceWindow::create(
+            match FenceWindow::create_deferred(
                 &self.ctx,
                 crate::fence_window::FenceWindowSpec {
                     fence_id: host,
@@ -137,7 +137,7 @@ impl App {
                     self.fences.insert(host, w);
                     // Loading/synchronizing a saved fence must preserve its rectangle.
                     // User resizing and explicit icon/spacing changes still snap normally.
-                    self.apply_fence_view_with_snap(host, false);
+                    self.apply_fence_view_inner(host, false, false);
                 }
                 Err(e) => tracing::error!(
                     container_id = ?host,
@@ -325,6 +325,15 @@ impl App {
         id: ContainerId,
         snap_geometry: bool,
     ) {
+        self.apply_fence_view_inner(id, snap_geometry, true);
+    }
+
+    fn apply_fence_view_inner(
+        &mut self,
+        id: ContainerId,
+        snap_geometry: bool,
+        sync_content: bool,
+    ) {
         // Geometry-ish flags (rolled, auto height, lock, appearance) belong to the host window;
         // content flags (icon size, layout, sort) to the tab being shown.
         // A window showing a single widget is frameless and never rolled up.
@@ -346,7 +355,9 @@ impl App {
             let Some(w) = self.fences.get(&id) else {
                 return;
             };
-            w.set_content(&shown.content);
+            if sync_content {
+                w.set_content(&shown.content);
+            }
             if w.icon_size() != shown.view.icon_size {
                 // Drops cached icons/labels, so only when it actually differs.
                 if let Some(view) = w.files() {

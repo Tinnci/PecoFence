@@ -47,7 +47,25 @@ impl Drop for FenceWindow {
 }
 
 impl FenceWindow {
+    #[allow(dead_code)]
     pub fn create(ctx: &FenceContext, spec: FenceWindowSpec<'_>) -> Result<Self> {
+        Self::create_inner(ctx, spec, true)
+    }
+
+    /// Creates a window without the initial empty `redraw()`. Callers must immediately follow
+    /// with `set_content` and `set_tabs` before showing the window.
+    pub(crate) fn create_deferred(
+        ctx: &FenceContext,
+        spec: FenceWindowSpec<'_>,
+    ) -> Result<Self> {
+        Self::create_inner(ctx, spec, false)
+    }
+
+    fn create_inner(
+        ctx: &FenceContext,
+        spec: FenceWindowSpec<'_>,
+        initial_redraw: bool,
+    ) -> Result<Self> {
         let FenceWindowSpec {
             fence_id,
             content_id,
@@ -311,7 +329,9 @@ impl FenceWindow {
         state.snap_chrome_fades();
         let (w, h) = window.client_size();
         state.layout_panels(w, h)?;
-        state.redraw()?;
+        if initial_redraw {
+            state.redraw()?;
+        }
         state.update_shadow();
         let shadow_hwnd = state.shadow.hwnd();
         *view.borrow_mut() = Some(state);

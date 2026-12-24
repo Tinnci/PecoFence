@@ -35,6 +35,9 @@ impl FenceWindow {
 
     pub fn set_title(&self, title: &str) {
         self.with_view(|v| {
+            if v.title_bar.title == title {
+                return;
+            }
             v.title_bar.title = title.to_string();
             let _ = v.redraw();
         });
