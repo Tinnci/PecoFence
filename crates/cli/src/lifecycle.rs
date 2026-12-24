@@ -63,6 +63,10 @@ fn exit_key(kind: Option<ExitKind>) -> &'static str {
 const MAX_CRASH_DUMPS: usize = 5;
 const DEGRADED_LOG_LINES: usize = 40;
 const DEGRADED_LOG_TAIL_BYTES: u64 = 64 * 1024;
+const LOG_SUMMARY_LINES: usize = 200;
+const LOG_SUMMARY_TAIL_BYTES: u64 = 64 * 1024;
+const LATEST_ISSUE_MAX_CHARS: usize = 200;
+const DIAGNOSE_PID_MAX_BYTES: u64 = 4 * 1024 * 1024;
 const PREVIOUS_SESSION_MAX_BYTES: u64 = 64 * 1024;
 
 fn state_key(state: State) -> &'static str {
@@ -259,10 +263,26 @@ fn load_previous_session(path: &Path) -> Option<(Option<u32>, Value)> {
     }
 }
 
-fn diagnose_metadata(path: &Path, now: i64) -> Option<Value> {
-    let meta = std::fs::metadata(path).ok()?;
+fn read_diagnose_pid(path: &Path) -> Option<u32> {
+    use std::io::Read;
+    let mut bytes = Vec::new();
+    std::fs::File::open(path)
+        .ok()?
+        .take(DIAGNOSE_PID_MAX_BYTES)
+        .read_to_end(&mut bytes)
+        .ok()?;
+    let val: Value = serde_json::from_slice(&bytes).ok()?;
+    val.get("pid")
+        .and_then(Value::as_u64)
+        .and_then(|v| u32::try_from(v).ok())
+}
+
+fn diagnose_metadata(path: &Path, now: i64, session_pid: Option<u32>) -> (Option<Value>, Option<u32>, bool) {
+    let Ok(meta) = std::fs::metadata(path) else {
+        return (None, None, false);
+    };
     if !meta.is_file() {
-        return None;
+        return (None, None, false);
     }
     let modified_at = meta
         .modified()
@@ -270,11 +290,308 @@ fn diagnose_metadata(path: &Path, now: i64) -> Option<Value> {
         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
         .map(|d| d.as_secs() as i64);
     let age_seconds = modified_at.map(|at| (now - at).max(0));
-    Some(json!({
+    let pid = read_diagnose_pid(path);
+    let stale = match (pid, session_pid) {
+        (Some(diag_pid), Some(sess_pid)) => diag_pid != sess_pid,
+        _ => false,
+    };
+    let value = json!({
         "path": path.display().to_string(),
         "modifiedAt": modified_at,
         "ageSeconds": age_seconds,
-    }))
+        "pid": pid,
+        "stale": stale,
+    });
+    (Some(value), pid, stale)
+}
+
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+struct RecentLogSummary {
+    warn_count: usize,
+    error_count: usize,
+    panic_count: usize,
+    hang_count: usize,
+    latest_issue: Option<String>,
+}
+
+impl RecentLogSummary {
+    fn to_json(&self) -> Value {
+        json!({
+            "warnCount": self.warn_count,
+            "errorCount": self.error_count,
+            "panicCount": self.panic_count,
+            "hangCount": self.hang_count,
+            "latestIssue": self.latest_issue,
+        })
+    }
+}
+
+fn truncate_chars(text: &str, max_chars: usize) -> String {
+    let mut out = String::new();
+    for ch in text.chars().take(max_chars) {
+        out.push(ch);
+    }
+    out
+}
+
+fn has_word_token(upper: &str, keyword: &str) -> bool {
+    upper
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .any(|tok| tok == keyword)
+}
+
+fn has_log_level(upper: &str, level: &str) -> bool {
+    if upper
+        .split_ascii_whitespace()
+        .any(|tok| tok.trim_matches(|c| matches!(c, '[' | ']' | ':' | ',' | '(' | ')')) == level)
+    {
+        return true;
+    }
+    let json_pat = format!("\"LEVEL\":\"{level}\"");
+    upper.contains(&json_pat)
+}
+
+fn summarize_log_lines(lines: &[String]) -> RecentLogSummary {
+    let mut summary = RecentLogSummary::default();
+    for line in lines {
+        let upper = line.to_ascii_uppercase();
+        let is_panic = upper.contains("PANIC");
+        let is_hang = has_word_token(&upper, "HANG")
+            || has_word_token(&upper, "HUNG")
+            || has_word_token(&upper, "UNRESPONSIVE")
+            || has_word_token(&upper, "FROZEN")
+            || upper.contains("WATCHDOG.HANG")
+            || upper.contains("APP_HANG");
+        let is_error = has_log_level(&upper, "ERROR");
+        let is_warn = has_log_level(&upper, "WARN");
+
+        if is_panic {
+            summary.panic_count += 1;
+        }
+        if is_hang {
+            summary.hang_count += 1;
+        }
+        if is_error {
+            summary.error_count += 1;
+        }
+        if is_warn {
+            summary.warn_count += 1;
+        }
+        if is_panic || is_hang || is_error {
+            summary.latest_issue = Some(truncate_chars(line.trim(), LATEST_ISSUE_MAX_CHARS));
+        }
+    }
+    summary
+}
+
+fn scan_recent_log_summary(path: &Path) -> RecentLogSummary {
+    let lines = read_tail_lines(path, LOG_SUMMARY_LINES, LOG_SUMMARY_TAIL_BYTES);
+    summarize_log_lines(&lines)
+}
+
+fn anomaly(
+    code: &'static str,
+    severity: &'static str,
+    summary: impl Into<String>,
+    impact: impl Into<String>,
+    next_action: impl Into<String>,
+) -> Value {
+    json!({
+        "code": code,
+        "severity": severity,
+        "summary": summary.into(),
+        "impact": impact.into(),
+        "nextAction": next_action.into(),
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn evaluate_health(
+    state: &str,
+    record: &Session,
+    watchdog_alive: Option<bool>,
+    diagnose_pid: Option<u32>,
+    diagnose_stale: bool,
+    log_summary: &RecentLogSummary,
+    crash_dumps: &[CrashDump],
+    session_pids: &[u32],
+) -> (&'static str, Vec<Value>) {
+    let mut anomalies = Vec::new();
+    let live = matches!(state, "running" | "closing");
+
+    match state {
+        "crashed" => {
+            let detail = match record.exit_code {
+                Some(code) => match exit_code_reason(code) {
+                    Some(reason) => format!("0x{code:08X} {reason}"),
+                    None => format!("0x{code:08X}"),
+                },
+                None => "unknown exit code".into(),
+            };
+            anomalies.push(anomaly(
+                "CRASHED",
+                "critical",
+                format!("PecoFence crashed ({detail})"),
+                "Desktop fences stopped until restart",
+                "Inspect crash dumps and previous.crash.log before restarting",
+            ));
+        }
+        "endedUnexpectedly" => {
+            anomalies.push(anomaly(
+                "ENDED_UNEXPECTEDLY",
+                "critical",
+                format!("PecoFence (pid {}) vanished without an exit record", record.pid),
+                "Crash or forced termination went unrecorded by the watchdog",
+                "Check Windows Event Viewer and CrashDumps, then restart PecoFence",
+            ));
+        }
+        "exited" => match record.exit {
+            Some(ExitKind::StartupError) => anomalies.push(anomaly(
+                "STARTUP_ERROR",
+                "critical",
+                "PecoFence exited with a fatal startup error",
+                "App failed to initialize and is not running",
+                "Inspect pecofence.log and session error field",
+            )),
+            Some(ExitKind::FatalError) => anomalies.push(anomaly(
+                "FATAL_ERROR",
+                "critical",
+                "PecoFence exited with a fatal runtime error",
+                "App stopped abnormally during execution",
+                "Inspect pecofence.log and crash dumps",
+            )),
+            Some(ExitKind::DiscardedChanges) => anomalies.push(anomaly(
+                "DISCARDED_CHANGES",
+                "warning",
+                "Last exit discarded unsaved workspace changes after a failed save",
+                "Recent fence layout or rule edits may have been lost",
+                "Verify workspace.v2.json contents and disk permissions",
+            )),
+            Some(ExitKind::PumpFallback) => anomalies.push(anomaly(
+                "PUMP_FALLBACK",
+                "warning",
+                "WinUI did not shut down cleanly; native message pump forced exit",
+                "Shutdown path hung after save committed",
+                "Inspect exit logs around native_pump_fallback_after_committed_close",
+            )),
+            Some(ExitKind::Unclosed) => anomalies.push(anomaly(
+                "UNCLOSED_EXIT",
+                "warning",
+                "Last exit completed without its close transaction",
+                "Final state may not have flushed cleanly",
+                "Inspect pecofence.log for abrupt shutdown or UI error",
+            )),
+            Some(ExitKind::Normal) | None => {}
+        },
+        _ => {}
+    }
+
+    if live && !matches!(watchdog_alive, Some(true)) {
+        match record.watchdog_pid {
+            Some(wpid) => anomalies.push(anomaly(
+                "WATCHDOG_DEAD",
+                "warning",
+                format!("Watchdog (pid {wpid}) is not running while PecoFence is active"),
+                "A crash during this session would go unrecorded",
+                "Restart PecoFence to re-establish watchdog supervision",
+            )),
+            None => anomalies.push(anomaly(
+                "WATCHDOG_MISSING",
+                "warning",
+                "No watchdog process recorded while PecoFence is active",
+                "A crash during this session would go unrecorded",
+                "Restart PecoFence to re-establish watchdog supervision",
+            )),
+        }
+    }
+
+    if record.unsaved {
+        anomalies.push(anomaly(
+            "UNSAVED_STATE",
+            "warning",
+            "Session record indicates unsaved workspace changes",
+            "Recent edits may not be persisted to workspace.v2.json",
+            "Check save errors in pecofence.log and verify config directory permissions",
+        ));
+    }
+
+    if diagnose_stale && let Some(diag_pid) = diagnose_pid {
+        anomalies.push(anomaly(
+            "STALE_DIAGNOSE",
+            "warning",
+            format!("diagnose.json belongs to pid {diag_pid}, not session pid {}", record.pid),
+            "Cached diagnostics describe a different process instance",
+            "Run `pecofence-cli diagnose --json` to capture a fresh snapshot",
+        ));
+    }
+
+    if log_summary.panic_count > 0 {
+        anomalies.push(anomaly(
+            "RECENT_PANIC",
+            "critical",
+            format!("{} panic line(s) found in recent pecofence.log tail", log_summary.panic_count),
+            "Process hit an unrecoverable or caught Rust panic",
+            "Inspect recentLogSummary.latestIssue and full pecofence.log",
+        ));
+    }
+    if log_summary.hang_count > 0 {
+        anomalies.push(anomaly(
+            "RECENT_HANG",
+            "warning",
+            format!("{} hang/unresponsive line(s) found in recent pecofence.log tail", log_summary.hang_count),
+            "UI thread or shutdown path experienced stalls",
+            "Inspect recentLogSummary.latestIssue and run `pecofence-cli diagnose`",
+        ));
+    }
+    if log_summary.error_count > 0 {
+        anomalies.push(anomaly(
+            "RECENT_ERRORS",
+            "warning",
+            format!("{} ERROR line(s) found in recent pecofence.log tail", log_summary.error_count),
+            "Runtime operations reported failures",
+            "Inspect recentLogSummary.latestIssue and pecofence.log",
+        ));
+    }
+
+    let current_dump = crash_dumps.iter().find(|d| d.pid == Some(record.pid));
+    let any_session_dump = crash_dumps
+        .iter()
+        .find(|d| d.pid.is_some_and(|pid| session_pids.contains(&pid)));
+    if let Some(dump) = current_dump {
+        anomalies.push(anomaly(
+            "MATCHING_CRASH_DUMP",
+            "critical",
+            format!("Crash dump matches current session pid {}: {}", record.pid, dump.path.display()),
+            "A crash dump was produced for this session",
+            "Analyze the dump file alongside pecofence.log",
+        ));
+    } else if let Some(dump) = any_session_dump {
+        anomalies.push(anomaly(
+            "MATCHING_CRASH_DUMP",
+            "warning",
+            format!(
+                "Crash dump matches previous session pid {}: {}",
+                dump.pid.unwrap_or_default(),
+                dump.path.display()
+            ),
+            "A recent prior session produced a crash dump",
+            "Analyze the dump file and previous.crash.log",
+        ));
+    }
+
+    let has_critical = anomalies
+        .iter()
+        .any(|a| a.get("severity").and_then(Value::as_str) == Some("critical"));
+    let health = if has_critical || matches!(state, "crashed" | "endedUnexpectedly") {
+        "broken"
+    } else if !anomalies.is_empty() {
+        "degraded"
+    } else if state == "exited" {
+        "stopped"
+    } else {
+        "healthy"
+    };
+    (health, anomalies)
 }
 
 fn log_base(dir: &Path, instance: Option<&str>, suffix: &str) -> PathBuf {
@@ -364,7 +681,7 @@ fn build_degraded_diagnose(
         .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok());
     let has_prev = previous_diagnose.is_some();
     let recent_count = recent_logs.len();
-    let diagnose_meta = diagnose_metadata(diagnose_path, now);
+    let (diagnose_meta, _, _) = diagnose_metadata(diagnose_path, now, Some(pid));
     let mut data = json!({
         "degraded": true,
         "reason": "timeout",
@@ -476,7 +793,6 @@ pub fn status(options: &Options, env: &Env, now: i64) -> Result<Output, Failure>
     let diagnose_path = dir.join(pecofence_shell_contract::diagnose_file_name(
         options.instance.as_deref(),
     ));
-    let diagnose_meta = diagnose_metadata(&diagnose_path, now);
     let prev_session_path = previous_session_path(&dir, options.instance.as_deref());
     let previous_session = load_previous_session(&prev_session_path);
     let meta = json!({ "record": path.display().to_string(), "readOnly": true });
@@ -484,7 +800,11 @@ pub fn status(options: &Options, env: &Env, now: i64) -> Result<Output, Failure>
         Ok(record) => record,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
             return Ok(Output {
-                data: json!({ "state": "noRecord" }),
+                data: json!({
+                    "state": "noRecord",
+                    "health": "stopped",
+                    "anomalies": [],
+                }),
                 text: format!(
                     "No session record at {}.\nPecoFence has not run since lifecycle records \
                      were added (or under this --instance).\n",
@@ -502,6 +822,9 @@ pub fn status(options: &Options, env: &Env, now: i64) -> Result<Output, Failure>
             });
         }
     };
+    let (diagnose_meta, diagnose_pid, diagnose_stale) =
+        diagnose_metadata(&diagnose_path, now, Some(record.pid));
+    let recent_log_summary = scan_recent_log_summary(&current_log);
     let alive = record
         .is_open()
         .then(|| (env.alive)(record.pid, record.started_at))
@@ -532,7 +855,19 @@ pub fn status(options: &Options, env: &Env, now: i64) -> Result<Output, Failure>
         session_pids.push(*prev_pid);
     }
     let live = matches!(state, "running" | "closing");
+    let (health, anomalies) = evaluate_health(
+        state,
+        &record,
+        watchdog_alive,
+        diagnose_pid,
+        diagnose_stale,
+        &recent_log_summary,
+        &crash_dumps,
+        &session_pids,
+    );
     let mut data = json!({
+        "health": health,
+        "anomalies": anomalies,
         "state": state,
         "pid": record.pid,
         "instance": record.instance,
@@ -555,6 +890,7 @@ pub fn status(options: &Options, env: &Env, now: i64) -> Result<Output, Failure>
             "previousCrash": previous_crash_log.is_file().then(|| previous_crash_log.display().to_string()),
             "rotated": rotated_logs,
         },
+        "recentLogSummary": recent_log_summary.to_json(),
         "diagnose": diagnose_meta,
     });
     if let Some(ref error) = record.error {
@@ -609,6 +945,27 @@ pub fn status(options: &Options, env: &Env, now: i64) -> Result<Output, Failure>
             record.pid
         ),
     };
+    text.push_str(&format!("  health:     {health}\n"));
+    if !anomalies.is_empty() {
+        let codes: Vec<&str> = anomalies
+            .iter()
+            .take(3)
+            .filter_map(|a| a.get("code").and_then(Value::as_str))
+            .collect();
+        if anomalies.len() == 1 {
+            let summary = anomalies[0]
+                .get("summary")
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            text.push_str(&format!("  anomalies:  {} ({summary})\n", codes[0]));
+        } else {
+            text.push_str(&format!(
+                "  anomalies:  {} ({} total)\n",
+                codes.join(", "),
+                anomalies.len()
+            ));
+        }
+    }
     text.push_str(&format!("  exe:        {}\n", record.exe));
     text.push_str(&format!(
         "  workspace:  {}{}\n",
@@ -661,8 +1018,17 @@ pub fn status(options: &Options, env: &Env, now: i64) -> Result<Output, Failure>
     if let Some(ref dm) = diagnose_meta
         && let Some(age) = dm.get("ageSeconds").and_then(Value::as_i64)
     {
+        let stale_note = if diagnose_stale {
+            format!(
+                " [stale: pid {} != {}]",
+                diagnose_pid.unwrap_or_default(),
+                record.pid
+            )
+        } else {
+            String::new()
+        };
         text.push_str(&format!(
-            "  diagnose:   {} ({} ago)\n",
+            "  diagnose:   {} ({} ago){stale_note}\n",
             diagnose_path.display(),
             ago(age)
         ));
@@ -1205,5 +1571,172 @@ mod tests {
         let missing = Path::new("/nonexistent/pecofence/crash/dumps");
         let dumps = discover_crash_dumps(&[(missing, "crash-", "inproc")], MAX_CRASH_DUMPS);
         assert!(dumps.is_empty());
+    }
+
+    #[test]
+    fn tail_scan_counts_issues_and_truncates_latest_issue() {
+        let root = TempDir::new("log-summary");
+        let log_path = root.0.join("pecofence.log");
+        let long_error = format!("2026-12-24T03:00:00Z ERROR pecofence::io: {}", "x".repeat(260));
+        let mut content = String::new();
+        // Push an early error beyond the 200-line window so it must be excluded.
+        content.push_str("2026-12-24T01:00:00Z ERROR old: outside window\n");
+        for i in 0..195 {
+            // Word "changed" must not trigger hang detection.
+            content.push_str(&format!(
+                "2026-12-24T02:00:00Z INFO pecofence::app: wallpaper changed #{i}\n"
+            ));
+        }
+        content.push_str("2026-12-24T02:59:00Z WARN pecofence::save: slow save\n");
+        content.push_str("2026-12-24T02:59:10Z WARN pecofence::ui: frame drop\n");
+        content.push_str("2026-12-24T02:59:20Z ERROR pecofence::watchdog: watchdog.hang detected\n");
+        content.push_str("2026-12-24T02:59:30Z ERROR pecofence::core: thread panicked at foo.rs:1\n");
+        content.push_str(&long_error);
+        content.push('\n');
+        std::fs::write(&log_path, content).unwrap();
+
+        let summary = scan_recent_log_summary(&log_path);
+        assert_eq!(summary.warn_count, 2);
+        assert_eq!(summary.error_count, 3);
+        assert_eq!(summary.hang_count, 1);
+        assert_eq!(summary.panic_count, 1);
+        let latest = summary.latest_issue.as_deref().unwrap();
+        assert_eq!(latest.chars().count(), LATEST_ISSUE_MAX_CHARS);
+        assert!(latest.starts_with("2026-12-24T03:00:00Z ERROR pecofence::io: "));
+    }
+
+    #[test]
+    fn health_and_anomalies_cover_all_verdicts() {
+        let root = TempDir::new("health-verdicts");
+        let make_session = |pid: u32| {
+            Session::running(
+                None,
+                pid,
+                Path::new(r"C:\PecoFence\pecofence.exe"),
+                &root.0,
+                1_000,
+            )
+        };
+        let empty_log = RecentLogSummary::default();
+
+        // Healthy running session with live watchdog and no issues.
+        let mut s = make_session(100);
+        s.watchdog_pid = Some(101);
+        let (health, anomalies) = evaluate_health(
+            "running", &s, Some(true), Some(100), false, &empty_log, &[], &[100],
+        );
+        assert_eq!(health, "healthy");
+        assert!(anomalies.is_empty());
+
+        // Clean exited session is stopped.
+        let mut s = make_session(100);
+        s.state = State::Exited;
+        s.exit = Some(ExitKind::Normal);
+        let (health, anomalies) = evaluate_health(
+            "exited", &s, None, None, false, &empty_log, &[], &[100],
+        );
+        assert_eq!(health, "stopped");
+        assert!(anomalies.is_empty());
+
+        // Degraded: dead watchdog + unsaved + stale diagnose + recent hang/error.
+        let mut s = make_session(200);
+        s.watchdog_pid = Some(201);
+        s.unsaved = true;
+        let degraded_log = RecentLogSummary {
+            warn_count: 1,
+            error_count: 2,
+            panic_count: 0,
+            hang_count: 1,
+            latest_issue: Some("hang".into()),
+        };
+        let (health, anomalies) = evaluate_health(
+            "running",
+            &s,
+            Some(false),
+            Some(999),
+            true,
+            &degraded_log,
+            &[],
+            &[200],
+        );
+        assert_eq!(health, "degraded");
+        let codes: Vec<&str> = anomalies
+            .iter()
+            .filter_map(|a| a.get("code").and_then(Value::as_str))
+            .collect();
+        assert!(codes.contains(&"WATCHDOG_DEAD"));
+        assert!(codes.contains(&"UNSAVED_STATE"));
+        assert!(codes.contains(&"STALE_DIAGNOSE"));
+        assert!(codes.contains(&"RECENT_HANG"));
+        assert!(codes.contains(&"RECENT_ERRORS"));
+
+        // Broken: crashed + recent panic + matching dump for current session pid.
+        let mut s = make_session(300);
+        s.state = State::Crashed;
+        s.exit_code = Some(0xC000_0005);
+        let panic_log = RecentLogSummary {
+            panic_count: 1,
+            ..Default::default()
+        };
+        let dump = CrashDump {
+            path: root.0.join("pecofence.exe.300.dmp"),
+            bytes: 1024,
+            modified_at: 1_050,
+            modified_time: None,
+            source: "wer",
+            pid: Some(300),
+        };
+        let (health, anomalies) = evaluate_health(
+            "crashed",
+            &s,
+            None,
+            Some(300),
+            false,
+            &panic_log,
+            &[dump],
+            &[300],
+        );
+        assert_eq!(health, "broken");
+        let codes: Vec<&str> = anomalies
+            .iter()
+            .filter_map(|a| a.get("code").and_then(Value::as_str))
+            .collect();
+        assert!(codes.contains(&"CRASHED"));
+        assert!(codes.contains(&"RECENT_PANIC"));
+        assert!(codes.contains(&"MATCHING_CRASH_DUMP"));
+    }
+
+    #[test]
+    fn status_detects_stale_diagnose_pid() {
+        let root = TempDir::new("stale-diag");
+        let app_dir = root.0.join("PecoFence");
+        std::fs::create_dir_all(&app_dir).unwrap();
+
+        let mut sess = Session::running(
+            None,
+            444,
+            Path::new(r"C:\PecoFence\pecofence.exe"),
+            &root.0,
+            1_000,
+        );
+        sess.watchdog_pid = Some(555);
+        session::store(&app_dir.join("session.json"), &sess).unwrap();
+        std::fs::write(app_dir.join("diagnose.json"), r#"{"pid":123}"#).unwrap();
+
+        let local_app_data = root.0.display().to_string();
+        let env = Env {
+            var: Box::new(move |key| (key == "LOCALAPPDATA").then(|| local_app_data.clone())),
+            exe_dir: None,
+            alive: Box::new(|pid, _| Some(pid == 444 || pid == 555)),
+            request_quit: Box::new(|_| None),
+            wait_exit: Box::new(|_, _| None),
+        };
+        let out = status(&Options::default(), &env, 1_100).unwrap();
+        assert_eq!(out.data["diagnose"]["pid"], 123);
+        assert_eq!(out.data["diagnose"]["stale"], true);
+        assert_eq!(out.data["health"], "degraded");
+        assert!(out.text.contains("health:     degraded"));
+        assert!(out.text.contains("STALE_DIAGNOSE"));
+        assert!(out.text.contains("stale: pid 123 != 444"));
     }
 }

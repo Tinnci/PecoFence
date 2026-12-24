@@ -159,20 +159,22 @@ pub(super) fn build_control_handler(
                             })
                         })
                         .unwrap_or(serde_json::Value::Null);
-                    let system_memory_json =
-                        pecofence_platform::memstats::SystemMemoryStats::current()
-                            .map(|s| {
-                                serde_json::json!({
-                                    "memoryLoadPercent": s.memory_load_percent,
-                                    "totalPhysBytes": s.total_phys_bytes,
-                                    "availPhysBytes": s.avail_phys_bytes,
-                                    "totalPageFileBytes": s.total_page_file_bytes,
-                                    "availPageFileBytes": s.avail_page_file_bytes,
-                                    "commitUsedBytes": s.commit_used_bytes(),
-                                    "commitPercent": s.commit_percent(),
-                                })
+                    let system_memory_stats =
+                        pecofence_platform::memstats::SystemMemoryStats::current();
+                    let system_memory_json = system_memory_stats
+                        .as_ref()
+                        .map(|s| {
+                            serde_json::json!({
+                                "memoryLoadPercent": s.memory_load_percent,
+                                "totalPhysBytes": s.total_phys_bytes,
+                                "availPhysBytes": s.avail_phys_bytes,
+                                "totalPageFileBytes": s.total_page_file_bytes,
+                                "availPageFileBytes": s.avail_page_file_bytes,
+                                "commitUsedBytes": s.commit_used_bytes(),
+                                "commitPercent": s.commit_percent(),
                             })
-                            .unwrap_or(serde_json::Value::Null);
+                        })
+                        .unwrap_or(serde_json::Value::Null);
                     let monitors: Vec<serde_json::Value> = monitors::enumerate()
                         .into_iter()
                         .map(|m| {
@@ -186,13 +188,72 @@ pub(super) fn build_control_handler(
                         })
                         .collect();
                     let (gdi_handles, user_handles) = gui_resource_counts();
+                    let dropped_log_events = crate::logging::dropped_events();
+                    let mut anomalies = Vec::new();
+                    if borrowed {
+                        anomalies.push(serde_json::json!({
+                            "code": "BORROW_CONTENTION",
+                            "severity": "warning",
+                            "summary": "AppCell was borrowed when diagnose snapshot ran",
+                            "impact": "Anchor and runtime state could not be captured",
+                            "nextAction": "Retry diagnose once any modal dialog or menu closes",
+                        }));
+                    }
+                    if dropped_log_events > 0 {
+                        anomalies.push(serde_json::json!({
+                            "code": "DROPPED_LOG_EVENTS",
+                            "severity": "warning",
+                            "summary": format!("{dropped_log_events} log event(s) dropped"),
+                            "impact": "Recent diagnostics in pecofence.log may have gaps",
+                            "nextAction": "Lower log verbosity or inspect log burst source",
+                        }));
+                    }
+                    if let Some(sys) = system_memory_stats.as_ref() {
+                        if sys.memory_load_percent >= 90 {
+                            anomalies.push(serde_json::json!({
+                                "code": "HIGH_SYSTEM_MEMORY",
+                                "severity": "warning",
+                                "summary": format!("System memory load is {}%", sys.memory_load_percent),
+                                "impact": "Paging and slow desktop operations may occur",
+                                "nextAction": "Check top memory consumers on the system",
+                            }));
+                        }
+                        if let Some(commit_pct) = sys.commit_percent()
+                            && commit_pct >= 85.0
+                        {
+                            anomalies.push(serde_json::json!({
+                                "code": "HIGH_SYSTEM_COMMIT",
+                                "severity": "warning",
+                                "summary": format!("System commit charge is {commit_pct:.1}%"),
+                                "impact": "Allocations may fail or trigger heavy paging",
+                                "nextAction": "Free committed memory or inspect process commit usage",
+                            }));
+                        }
+                    }
+                    if anchor_json.get("anchored").and_then(serde_json::Value::as_bool) == Some(false) {
+                        anomalies.push(serde_json::json!({
+                            "code": "UNANCHORED_FENCES",
+                            "severity": "warning",
+                            "summary": "Desktop fences are not currently anchored to the desktop host",
+                            "impact": "Fences may cover other apps or disappear behind the wallpaper",
+                            "nextAction": "Inspect anchor.zorder and anchor.host in diagnose.json",
+                        }));
+                    }
+                    let health = if anomalies.is_empty() {
+                        "healthy"
+                    } else {
+                        "degraded"
+                    };
                     let snapshot = serde_json::json!({
+                        "schema": 1,
+                        "health": health,
+                        "anomalies": anomalies,
                         "generatedAt": pecofence_core::now_unix(),
                         "version": env!("PECOFENCE_DISPLAY_VERSION"),
                         "pid": std::process::id(),
                         "borrowed": borrowed,
                         "logFilter": crate::logging::current_filter(),
-                        "droppedLogEvents": crate::logging::dropped_events(),
+                        "droppedLogEvents": dropped_log_events,
                         "memory": memory_json,
                         "handles": {
                             "gdiHandles": gdi_handles,
@@ -360,7 +421,7 @@ pub(super) fn build_control_handler(
                             match committed {
                                 Some(true) => {
                                     window::kill_timer(hwnd, TIMER_EXIT_WATCHDOG);
-                                    tracing::warn!(
+                                    tracing::error!(
                                         "exit.native_pump_fallback_after_committed_close"
                                     );
                                     crate::lifecycle::note_exit(
