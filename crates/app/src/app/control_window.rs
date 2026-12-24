@@ -103,18 +103,54 @@ pub(super) fn build_control_handler(
                     let Some(path) = crate::logging::diagnose_path() else {
                         return Some(0);
                     };
-                    let anchor_json = cell
-                        .try_borrow()
-                        .ok()
-                        .and_then(|g| {
-                            g.as_ref().and_then(|app| {
-                                app.anchor
+                    let (anchor_json, runtime_json) = match cell.try_borrow() {
+                        Ok(g) => match g.as_ref() {
+                            Some(app) => {
+                                let anchor = app
+                                    .anchor
                                     .try_borrow()
                                     .ok()
                                     .and_then(|a| a.as_ref().map(|anc| anc.diagnose_snapshot()))
+                                    .unwrap_or(serde_json::Value::Null);
+                                let runtime = serde_json::json!({
+                                    "fences": app.fences.len(),
+                                    "dying": app.dying.len(),
+                                    "panelMounts": app.panel_mounts.len(),
+                                    "wallpaperSigPresent": app.wallpaper_sig.is_some(),
+                                });
+                                (anchor, runtime)
+                            }
+                            None => (serde_json::Value::Null, serde_json::Value::Null),
+                        },
+                        Err(_) => (serde_json::Value::Null, serde_json::Value::Null),
+                    };
+                    let memory_json = pecofence_platform::memstats::MemoryStats::current()
+                        .ok()
+                        .map(|m| {
+                            serde_json::json!({
+                                "workingSetBytes": m.working_set,
+                                "privateWorkingSetBytes": m.private_working_set,
+                                "peakWorkingSetBytes": m.peak_working_set,
+                                "privateUsageBytes": m.private_commit,
+                                "sharedCommitBytes": m.shared_commit,
+                                "pageFaultCount": m.page_faults,
                             })
                         })
                         .unwrap_or(serde_json::Value::Null);
+                    let system_memory_json =
+                        pecofence_platform::memstats::SystemMemoryStats::current()
+                            .map(|s| {
+                                serde_json::json!({
+                                    "memoryLoadPercent": s.memory_load_percent,
+                                    "totalPhysBytes": s.total_phys_bytes,
+                                    "availPhysBytes": s.avail_phys_bytes,
+                                    "totalPageFileBytes": s.total_page_file_bytes,
+                                    "availPageFileBytes": s.avail_page_file_bytes,
+                                    "commitUsedBytes": s.commit_used_bytes(),
+                                    "commitPercent": s.commit_percent(),
+                                })
+                            })
+                            .unwrap_or(serde_json::Value::Null);
                     let monitors: Vec<serde_json::Value> = monitors::enumerate()
                         .into_iter()
                         .map(|m| {
@@ -133,6 +169,9 @@ pub(super) fn build_control_handler(
                         "pid": std::process::id(),
                         "logFilter": crate::logging::current_filter(),
                         "droppedLogEvents": crate::logging::dropped_events(),
+                        "memory": memory_json,
+                        "systemMemory": system_memory_json,
+                        "runtime": runtime_json,
                         "monitors": monitors,
                         "anchor": anchor_json,
                         "recentLogs": crate::logging::recent_logs(),

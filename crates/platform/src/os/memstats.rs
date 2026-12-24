@@ -97,10 +97,117 @@ fn private_pages_in_working_set() -> Option<usize> {
     None
 }
 
+/// System-wide physical memory and commit-limit statistics from `GlobalMemoryStatusEx`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SystemMemoryStats {
+    /// Approximate percentage of physical memory in use (`0..=100`).
+    pub memory_load_percent: u32,
+    /// Total actual physical memory in bytes.
+    pub total_phys_bytes: u64,
+    /// Available physical memory in bytes.
+    pub avail_phys_bytes: u64,
+    /// Current committed memory limit in bytes (RAM + pagefile).
+    pub total_page_file_bytes: u64,
+    /// Maximum amount of memory available to commit in bytes.
+    pub avail_page_file_bytes: u64,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default)]
+#[allow(non_snake_case)]
+struct MEMORYSTATUSEX {
+    dwLength: u32,
+    dwMemoryLoad: u32,
+    ullTotalPhys: u64,
+    ullAvailPhys: u64,
+    ullTotalPageFile: u64,
+    ullAvailPageFile: u64,
+    ullTotalVirtual: u64,
+    ullAvailVirtual: u64,
+    ullAvailExtendedVirtual: u64,
+}
+
+windows_core::link!("kernel32.dll" "system" fn GlobalMemoryStatusEx(lpbuffer: *mut MEMORYSTATUSEX) -> windows_core::BOOL);
+
+impl SystemMemoryStats {
+    pub fn current() -> Option<Self> {
+        let mut status = MEMORYSTATUSEX {
+            dwLength: size_of::<MEMORYSTATUSEX>() as u32,
+            ..Default::default()
+        };
+        // SAFETY: `status` is a `#[repr(C)]` `MEMORYSTATUSEX` initialized with its exact size.
+        let ok = unsafe { GlobalMemoryStatusEx(&mut status) };
+        if !ok.as_bool() {
+            return None;
+        }
+        Some(Self {
+            memory_load_percent: status.dwMemoryLoad,
+            total_phys_bytes: status.ullTotalPhys,
+            avail_phys_bytes: status.ullAvailPhys,
+            total_page_file_bytes: status.ullTotalPageFile,
+            avail_page_file_bytes: status.ullAvailPageFile,
+        })
+    }
+
+    /// Bytes currently committed (`total_page_file_bytes - avail_page_file_bytes`, saturating).
+    pub fn commit_used_bytes(&self) -> u64 {
+        self.total_page_file_bytes
+            .saturating_sub(self.avail_page_file_bytes)
+    }
+
+    /// Percentage of the system commit limit currently used, or `None` when total is zero.
+    pub fn commit_percent(&self) -> Option<f64> {
+        if self.total_page_file_bytes == 0 {
+            return None;
+        }
+        Some(self.commit_used_bytes() as f64 * 100.0 / self.total_page_file_bytes as f64)
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use super::{MEMORYSTATUSEX, SystemMemoryStats};
+
     #[test]
     fn query_working_set_counts_resident_private_pages() {
         assert!(super::private_pages_in_working_set().unwrap() > 0);
+    }
+
+    #[test]
+    fn memory_status_ex_layout_matches_win32() {
+        assert_eq!(size_of::<MEMORYSTATUSEX>(), 64);
+    }
+
+    #[test]
+    fn commit_math_handles_normal_full_saturating_and_zero() {
+        let s = SystemMemoryStats {
+            memory_load_percent: 50,
+            total_phys_bytes: 16 * 1024,
+            avail_phys_bytes: 8 * 1024,
+            total_page_file_bytes: 2000,
+            avail_page_file_bytes: 500,
+        };
+        assert_eq!(s.commit_used_bytes(), 1500);
+        assert_eq!(s.commit_percent(), Some(75.0));
+
+        let full = SystemMemoryStats {
+            total_page_file_bytes: 2000,
+            avail_page_file_bytes: 0,
+            ..Default::default()
+        };
+        assert_eq!(full.commit_used_bytes(), 2000);
+        assert_eq!(full.commit_percent(), Some(100.0));
+
+        let saturating = SystemMemoryStats {
+            total_page_file_bytes: 1000,
+            avail_page_file_bytes: 1500,
+            ..Default::default()
+        };
+        assert_eq!(saturating.commit_used_bytes(), 0);
+        assert_eq!(saturating.commit_percent(), Some(0.0));
+
+        let zero = SystemMemoryStats::default();
+        assert_eq!(zero.commit_used_bytes(), 0);
+        assert_eq!(zero.commit_percent(), None);
     }
 }
