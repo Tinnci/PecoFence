@@ -61,6 +61,18 @@ fn exit_key(kind: Option<ExitKind>) -> &'static str {
 }
 
 const MAX_CRASH_DUMPS: usize = 5;
+const DEGRADED_LOG_LINES: usize = 40;
+const DEGRADED_LOG_TAIL_BYTES: u64 = 64 * 1024;
+const PREVIOUS_SESSION_MAX_BYTES: u64 = 64 * 1024;
+
+fn state_key(state: State) -> &'static str {
+    match state {
+        State::Running => "running",
+        State::Closing => "closing",
+        State::Exited => "exited",
+        State::Crashed => "crashed",
+    }
+}
 
 fn exit_code_reason(code: u32) -> Option<&'static str> {
     match code {
@@ -87,6 +99,22 @@ struct CrashDump {
     bytes: u64,
     modified_at: i64,
     modified_time: Option<std::time::SystemTime>,
+    source: &'static str,
+    pid: Option<u32>,
+}
+
+fn inproc_dump_prefix(instance: Option<&str>) -> String {
+    match instance.map(str::trim).filter(|name| !name.is_empty()) {
+        Some(name) => format!("crash-{name}-"),
+        None => "crash-".to_string(),
+    }
+}
+
+fn parse_wer_dump_pid(file_name: &str) -> Option<u32> {
+    let lower = file_name.to_ascii_lowercase();
+    let rest = lower.strip_prefix("pecofence.exe.")?;
+    let pid = rest.strip_suffix(".dmp")?;
+    pid.parse::<u32>().ok()
 }
 
 fn is_crash_dump_match(file_name: &str, prefix: &str) -> bool {
@@ -95,11 +123,11 @@ fn is_crash_dump_match(file_name: &str, prefix: &str) -> bool {
     lower.starts_with(&prefix_lower) && lower.ends_with(".dmp")
 }
 
-/// Discovers crash dump files across `(directory, filename_prefix)` pairs.
+/// Discovers crash dump files across `(directory, filename_prefix, source)` triples.
 /// Returns at most `limit` entries sorted newest-first by modification time.
-fn discover_crash_dumps(dirs: &[(&Path, &str)], limit: usize) -> Vec<CrashDump> {
+fn discover_crash_dumps(dirs: &[(&Path, &str, &'static str)], limit: usize) -> Vec<CrashDump> {
     let mut dumps = Vec::new();
-    for (dir, prefix) in dirs {
+    for (dir, prefix, source) in dirs {
         let Ok(entries) = std::fs::read_dir(dir) else {
             continue;
         };
@@ -121,11 +149,18 @@ fn discover_crash_dumps(dirs: &[(&Path, &str)], limit: usize) -> Vec<CrashDump> 
             let modified_at = modified_time
                 .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
                 .map_or(0, |d| d.as_secs() as i64);
+            let pid = if *source == "wer" {
+                parse_wer_dump_pid(name)
+            } else {
+                None
+            };
             dumps.push(CrashDump {
                 path: entry.path(),
                 bytes: meta.len(),
                 modified_at,
                 modified_time,
+                source,
+                pid,
             });
         }
     }
@@ -138,17 +173,246 @@ fn discover_crash_dumps(dirs: &[(&Path, &str)], limit: usize) -> Vec<CrashDump> 
     dumps
 }
 
-fn crash_dumps_json(dumps: &[CrashDump]) -> Vec<Value> {
+fn crash_dumps_json(dumps: &[CrashDump], session_pids: &[u32]) -> Vec<Value> {
     dumps
         .iter()
         .map(|d| {
+            let matches_session = d.pid.is_some_and(|pid| session_pids.contains(&pid));
             json!({
                 "path": d.path.display().to_string(),
                 "bytes": d.bytes,
                 "modifiedAt": d.modified_at,
+                "source": d.source,
+                "pid": d.pid,
+                "matchesSession": matches_session,
             })
         })
         .collect()
+}
+
+fn previous_session_path(dir: &Path, instance: Option<&str>) -> PathBuf {
+    match instance.map(str::trim).filter(|name| !name.is_empty()) {
+        Some(name) => dir.join(format!("session.{name}.previous.json")),
+        None => dir.join("session.previous.json"),
+    }
+}
+
+fn load_previous_session(path: &Path) -> Option<(Option<u32>, Value)> {
+    if !path.is_file() {
+        return None;
+    }
+    let path_str = path.display().to_string();
+    if let Ok(record) = session::load(path) {
+        let exit = (record.state == State::Exited).then(|| exit_key(record.exit));
+        let mut obj = json!({
+            "path": path_str,
+            "state": state_key(record.state),
+            "pid": record.pid,
+            "exit": exit,
+            "exitCode": record.exit_code,
+        });
+        if let Some(error) = record.error {
+            obj.as_object_mut()
+                .unwrap()
+                .insert("error".into(), json!(error));
+        }
+        return Some((Some(record.pid), obj));
+    }
+    use std::io::Read;
+    let mut text = String::new();
+    if std::fs::File::open(path)
+        .and_then(|f| f.take(PREVIOUS_SESSION_MAX_BYTES).read_to_string(&mut text))
+        .is_err()
+    {
+        return Some((
+            None,
+            json!({
+                "path": path_str,
+                "error": "unreadable",
+            }),
+        ));
+    }
+    match serde_json::from_str::<Value>(&text) {
+        Ok(raw) => {
+            let pid = raw.get("pid").and_then(Value::as_u64).and_then(|v| u32::try_from(v).ok());
+            let mut obj = json!({
+                "path": path_str,
+                "state": raw.get("state").cloned().unwrap_or(Value::Null),
+                "pid": pid,
+                "exit": raw.get("exit").cloned().unwrap_or(Value::Null),
+                "exitCode": raw.get("exitCode").cloned().unwrap_or(Value::Null),
+            });
+            if let Some(error) = raw.get("error").filter(|v| !v.is_null()) {
+                obj.as_object_mut()
+                    .unwrap()
+                    .insert("error".into(), error.clone());
+            }
+            Some((pid, obj))
+        }
+        Err(error) => Some((
+            None,
+            json!({
+                "path": path_str,
+                "error": format!("invalid JSON: {error}"),
+            }),
+        )),
+    }
+}
+
+fn diagnose_metadata(path: &Path, now: i64) -> Option<Value> {
+    let meta = std::fs::metadata(path).ok()?;
+    if !meta.is_file() {
+        return None;
+    }
+    let modified_at = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_secs() as i64);
+    let age_seconds = modified_at.map(|at| (now - at).max(0));
+    Some(json!({
+        "path": path.display().to_string(),
+        "modifiedAt": modified_at,
+        "ageSeconds": age_seconds,
+    }))
+}
+
+fn log_base(dir: &Path, instance: Option<&str>, suffix: &str) -> PathBuf {
+    let base = match instance.map(str::trim).filter(|name| !name.is_empty()) {
+        Some(name) => format!("pecofence.{name}"),
+        None => "pecofence".into(),
+    };
+    dir.join(format!("{base}.{suffix}"))
+}
+
+fn read_tail_lines(path: &Path, max_lines: usize, max_bytes: u64) -> Vec<String> {
+    use std::io::{Read, Seek, SeekFrom};
+    let Ok(mut file) = std::fs::File::open(path) else {
+        return Vec::new();
+    };
+    let Ok(len) = file.metadata().map(|m| m.len()) else {
+        return Vec::new();
+    };
+    let start = len.saturating_sub(max_bytes);
+    if start > 0 && file.seek(SeekFrom::Start(start)).is_err() {
+        return Vec::new();
+    }
+    let mut buf = Vec::new();
+    if file.read_to_end(&mut buf).is_err() {
+        return Vec::new();
+    }
+    let text = String::from_utf8_lossy(&buf);
+    let mut lines: Vec<&str> = text.lines().collect();
+    if start > 0 && !lines.is_empty() {
+        // Drop a potentially truncated first line when seeking mid-file.
+        lines.remove(0);
+    }
+    let skip = lines.len().saturating_sub(max_lines);
+    lines
+        .into_iter()
+        .skip(skip)
+        .map(str::to_string)
+        .collect()
+}
+
+fn build_degraded_diagnose(
+    dir: &Path,
+    instance: Option<&str>,
+    diagnose_path: &Path,
+    pid: u32,
+    env: &Env,
+    now: i64,
+) -> Output {
+    let session_path = session::path(dir, instance);
+    let (session_val, watchdog_val) = match session::load(&session_path) {
+        Ok(record) => {
+            let alive = record
+                .is_open()
+                .then(|| (env.alive)(record.pid, record.started_at))
+                .flatten();
+            let wd_alive = record
+                .watchdog_pid
+                .filter(|_| record.is_open())
+                .and_then(|wpid| (env.alive)(wpid, record.started_at));
+            let mut s = json!({
+                "state": derive(&record, alive),
+                "pid": record.pid,
+                "version": record.version,
+                "startedAt": record.started_at,
+                "endedAt": record.ended_at,
+                "exit": (record.state == State::Exited).then(|| exit_key(record.exit)),
+                "exitCode": record.exit_code,
+                "alive": alive,
+            });
+            if let Some(error) = record.error {
+                s.as_object_mut()
+                    .unwrap()
+                    .insert("error".into(), json!(error));
+            }
+            let w = json!({
+                "pid": record.watchdog_pid,
+                "alive": wd_alive,
+            });
+            (s, w)
+        }
+        Err(_) => (Value::Null, Value::Null),
+    };
+    let log_path = log_base(dir, instance, "log");
+    let recent_logs = read_tail_lines(&log_path, DEGRADED_LOG_LINES, DEGRADED_LOG_TAIL_BYTES);
+    let previous_diagnose = std::fs::read(diagnose_path)
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok());
+    let has_prev = previous_diagnose.is_some();
+    let recent_count = recent_logs.len();
+    let diagnose_meta = diagnose_metadata(diagnose_path, now);
+    let mut data = json!({
+        "degraded": true,
+        "reason": "timeout",
+        "session": session_val,
+        "watchdog": watchdog_val,
+        "recentLogs": recent_logs,
+    });
+    if let Some(prev) = previous_diagnose {
+        data.as_object_mut()
+            .unwrap()
+            .insert("previousDiagnose".into(), prev);
+    }
+    let text = format!(
+        "PecoFence (pid {pid}) diagnose timed out after 2 s; returning degraded snapshot \
+         (recentLogs={recent_count}, previousDiagnose={}).\n",
+        if has_prev { "present" } else { "absent" }
+    );
+    let mut meta = json!({
+        "readOnly": true,
+        "degraded": true,
+        "path": diagnose_path.to_string_lossy(),
+    });
+    if let Some(dm) = diagnose_meta {
+        meta.as_object_mut()
+            .unwrap()
+            .insert("previousDiagnose".into(), dm);
+    }
+    Output { data, text, meta }
+}
+
+fn control_window_exists(title: &str) -> bool {
+    #[cfg(windows)]
+    {
+        use std::ffi::c_void;
+        #[link(name = "user32")]
+        unsafe extern "system" {
+            fn FindWindowW(class: *const u16, title: *const u16) -> *mut c_void;
+        }
+        let wide: Vec<u16> = title.encode_utf16().chain(Some(0)).collect();
+        // SAFETY: null class matches any class; title is NUL-terminated.
+        let window = unsafe { FindWindowW(std::ptr::null(), wide.as_ptr()) };
+        !window.is_null()
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = title;
+        false
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -197,14 +461,24 @@ fn derive(record: &Session, alive: Option<bool>) -> &'static str {
 pub fn status(options: &Options, env: &Env, now: i64) -> Result<Output, Failure> {
     let dir = local_dir(env)?;
     let path = session::path(&dir, options.instance.as_deref());
-    let logs = |name: &str| {
-        let base = match options.instance.as_deref() {
-            Some(instance) => format!("pecofence.{instance}"),
-            None => "pecofence".into(),
-        };
-        dir.join(format!("{base}.{name}"))
-    };
-    let (current_log, previous_log) = (logs("log"), logs("previous.log"));
+    let logs = |name: &str| log_base(&dir, options.instance.as_deref(), name);
+    let (current_log, previous_log, previous_crash_log) = (
+        logs("log"),
+        logs("previous.log"),
+        logs("previous.crash.log"),
+    );
+    let rotated_logs: Vec<String> = ["1", "2", "3"]
+        .iter()
+        .map(|n| logs(&format!("{n}.log")))
+        .filter(|p| p.is_file())
+        .map(|p| p.display().to_string())
+        .collect();
+    let diagnose_path = dir.join(pecofence_shell_contract::diagnose_file_name(
+        options.instance.as_deref(),
+    ));
+    let diagnose_meta = diagnose_metadata(&diagnose_path, now);
+    let prev_session_path = previous_session_path(&dir, options.instance.as_deref());
+    let previous_session = load_previous_session(&prev_session_path);
     let meta = json!({ "record": path.display().to_string(), "readOnly": true });
     let record = match session::load(&path) {
         Ok(record) => record,
@@ -244,13 +518,21 @@ pub fn status(options: &Options, env: &Env, now: i64) -> Result<Output, Failure>
         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
         .map(|d| d.as_secs() as i64);
     let wer_dir = dir.parent().map(|base| base.join("CrashDumps"));
-    let mut dump_dirs: Vec<(&Path, &str)> = vec![(&dir, "crash-")];
+    let inproc_prefix = inproc_dump_prefix(options.instance.as_deref());
+    let mut dump_dirs: Vec<(&Path, &str, &'static str)> =
+        vec![(&dir, inproc_prefix.as_str(), "inproc")];
     if let Some(ref wer) = wer_dir {
-        dump_dirs.push((wer.as_path(), "pecofence.exe."));
+        dump_dirs.push((wer.as_path(), "pecofence.exe.", "wer"));
     }
     let crash_dumps = discover_crash_dumps(&dump_dirs, MAX_CRASH_DUMPS);
+    let mut session_pids = vec![record.pid];
+    if let Some((Some(prev_pid), _)) = &previous_session
+        && *prev_pid != record.pid
+    {
+        session_pids.push(*prev_pid);
+    }
     let live = matches!(state, "running" | "closing");
-    let data = json!({
+    let mut data = json!({
         "state": state,
         "pid": record.pid,
         "instance": record.instance,
@@ -264,14 +546,27 @@ pub fn status(options: &Options, env: &Env, now: i64) -> Result<Output, Failure>
         "exitCode": record.exit_code,
         "exitCodeHex": record.exit_code.map(|code| format!("0x{code:08X}")),
         "exitCodeReason": record.exit_code.and_then(exit_code_reason),
-        "crashDumps": crash_dumps_json(&crash_dumps),
+        "crashDumps": crash_dumps_json(&crash_dumps, &session_pids),
         "watchdog": { "pid": record.watchdog_pid, "alive": watchdog_alive },
         "workspace": { "path": workspace.display().to_string(), "savedAt": saved_at },
         "logs": {
             "current": current_log.display().to_string(),
             "previous": previous_log.is_file().then(|| previous_log.display().to_string()),
+            "previousCrash": previous_crash_log.is_file().then(|| previous_crash_log.display().to_string()),
+            "rotated": rotated_logs,
         },
+        "diagnose": diagnose_meta,
     });
+    if let Some(ref error) = record.error {
+        data.as_object_mut()
+            .unwrap()
+            .insert("error".into(), json!(error));
+    }
+    if let Some((_, ref prev_json)) = previous_session {
+        data.as_object_mut()
+            .unwrap()
+            .insert("previousSession".into(), prev_json.clone());
+    }
     let ended = record.ended_at.map(|at| ago(now - at)).unwrap_or_default();
     let mut text = match state {
         "running" | "closing" => format!(
@@ -333,9 +628,44 @@ pub fn status(options: &Options, env: &Env, now: i64) -> Result<Output, Failure>
             }
         ));
     }
+    if let Some(ref error) = record.error {
+        text.push_str(&format!("  error:      {error}\n"));
+    }
+    if let Some((_, ref prev)) = previous_session {
+        let prev_state = prev.get("state").and_then(Value::as_str).unwrap_or("unknown");
+        let prev_pid = prev
+            .get("pid")
+            .and_then(Value::as_u64)
+            .map_or_else(|| "?".into(), |p| p.to_string());
+        let prev_err = prev
+            .get("error")
+            .and_then(Value::as_str)
+            .map_or_else(String::new, |e| format!(", error={e}"));
+        text.push_str(&format!(
+            "  prev sess:  state={prev_state} pid={prev_pid}{prev_err}\n"
+        ));
+    }
     text.push_str(&format!("  log:        {}\n", current_log.display()));
     if previous_log.is_file() {
         text.push_str(&format!("  previous:   {}\n", previous_log.display()));
+    }
+    if previous_crash_log.is_file() {
+        text.push_str(&format!(
+            "  prev crash: {}\n",
+            previous_crash_log.display()
+        ));
+    }
+    if !rotated_logs.is_empty() {
+        text.push_str(&format!("  rotated:    {} file(s)\n", rotated_logs.len()));
+    }
+    if let Some(ref dm) = diagnose_meta
+        && let Some(age) = dm.get("ageSeconds").and_then(Value::as_i64)
+    {
+        text.push_str(&format!(
+            "  diagnose:   {} ({} ago)\n",
+            diagnose_path.display(),
+            ago(age)
+        ));
     }
     if let Some(latest) = crash_dumps.first() {
         text.push_str(&format!(
@@ -443,6 +773,15 @@ pub(crate) fn set_log_level(options: &Options, env: &Env) -> Result<Output, Fail
                 "unknown log level {raw:?}; use error, warn, info, debug, trace, or a module filter like info,pecofence::anchor=debug"
             )));
         }
+        if !control_window_exists(&title) {
+            return Err(Failure {
+                code: "NOT_RUNNING",
+                message: "PecoFence is not running".into(),
+                action: "Start PecoFence first, or pass --instance NAME for a named instance."
+                    .into(),
+                exit: 1,
+            });
+        }
         let dir = local_dir(env)?;
         std::fs::create_dir_all(&dir).map_err(|e| Failure {
             code: "LOG_FILTER_WRITE_FAILED",
@@ -516,16 +855,17 @@ pub(crate) fn diagnose(options: &Options, env: &Env) -> Result<Output, Failure> 
         std::thread::sleep(std::time::Duration::from_millis(40));
     }
     if !updated {
-        return Err(Failure {
-            code: "DIAGNOSE_TIMEOUT",
-            message: format!(
-                "PecoFence (pid {pid}) did not update {} within 2 s",
-                path.display()
-            ),
-            action: "Verify the running PecoFence build supports WM_APP_DIAGNOSE and is responsive."
-                .into(),
-            exit: 1,
-        });
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs() as i64);
+        return Ok(build_degraded_diagnose(
+            &dir,
+            options.instance.as_deref(),
+            &path,
+            pid,
+            env,
+            now,
+        ));
     }
     let bytes = std::fs::read(&path).map_err(|e| Failure {
         code: "DIAGNOSE_TIMEOUT",
@@ -668,7 +1008,7 @@ mod tests {
         }
 
         let dumps = discover_crash_dumps(
-            &[(&app_dir, "crash-"), (&wer_dir, "pecofence.exe.")],
+            &[(&app_dir, "crash-", "inproc"), (&wer_dir, "pecofence.exe.", "wer")],
             MAX_CRASH_DUMPS,
         );
         assert_eq!(dumps.len(), MAX_CRASH_DUMPS);
@@ -680,7 +1020,149 @@ mod tests {
         let expected_top_5: Vec<_> = expected_names.into_iter().rev().take(5).collect();
         assert_eq!(found_names, expected_top_5);
         assert_eq!(dumps[0].bytes, 600);
+        assert_eq!(dumps[0].source, "wer");
+        assert_eq!(dumps[0].pid, Some(300));
         assert!(dumps[0].modified_at >= dumps[4].modified_at);
+        let json_dumps = crash_dumps_json(&dumps, &[300]);
+        assert_eq!(json_dumps[0]["source"], "wer");
+        assert_eq!(json_dumps[0]["pid"], 300);
+        assert_eq!(json_dumps[0]["matchesSession"], true);
+        assert_eq!(json_dumps[1]["source"], "inproc");
+        assert!(json_dumps[1]["pid"].is_null());
+        assert_eq!(json_dumps[1]["matchesSession"], false);
+    }
+
+    #[test]
+    fn parses_wer_dump_pid_and_filters_inproc_prefix_by_instance() {
+        assert_eq!(parse_wer_dump_pid("pecofence.exe.1234.dmp"), Some(1234));
+        assert_eq!(parse_wer_dump_pid("PecoFence.EXE.42.DMP"), Some(42));
+        assert_eq!(parse_wer_dump_pid("pecofence.exe.notapid.dmp"), None);
+        assert_eq!(parse_wer_dump_pid("crash-1234.dmp"), None);
+
+        assert_eq!(inproc_dump_prefix(None), "crash-");
+        assert_eq!(inproc_dump_prefix(Some("  ")), "crash-");
+        assert_eq!(inproc_dump_prefix(Some("lab")), "crash-lab-");
+
+        let root = TempDir::new("instance-dumps");
+        std::fs::write(root.0.join("crash-lab-1.dmp"), b"a").unwrap();
+        std::fs::write(root.0.join("crash-other-2.dmp"), b"b").unwrap();
+        std::fs::write(root.0.join("crash-3.dmp"), b"c").unwrap();
+        let prefix = inproc_dump_prefix(Some("lab"));
+        let dumps = discover_crash_dumps(&[(&root.0, prefix.as_str(), "inproc")], MAX_CRASH_DUMPS);
+        assert_eq!(dumps.len(), 1);
+        assert_eq!(
+            dumps[0].path.file_name().unwrap().to_string_lossy(),
+            "crash-lab-1.dmp"
+        );
+        assert_eq!(dumps[0].source, "inproc");
+        assert_eq!(dumps[0].pid, None);
+    }
+
+    #[test]
+    fn status_surfaces_error_previous_session_logs_and_diagnose_meta() {
+        let root = TempDir::new("status-rich");
+        let app_dir = root.0.join("PecoFence");
+        let wer_dir = root.0.join("CrashDumps");
+        std::fs::create_dir_all(&app_dir).unwrap();
+        std::fs::create_dir_all(&wer_dir).unwrap();
+
+        let mut prev = Session::running(
+            None,
+            111,
+            Path::new(r"C:\PecoFence\pecofence.exe"),
+            &root.0,
+            1_000,
+        );
+        prev.state = State::Crashed;
+        prev.ended_at = Some(1_050);
+        prev.exit_code = Some(0xC000_0005);
+        prev.error = Some("access violation".into());
+        session::store(&app_dir.join("session.previous.json"), &prev).unwrap();
+
+        let mut curr = Session::running(
+            None,
+            222,
+            Path::new(r"C:\PecoFence\pecofence.exe"),
+            &root.0,
+            1_100,
+        );
+        curr.state = State::Exited;
+        curr.ended_at = Some(1_110);
+        curr.exit = Some(ExitKind::StartupError);
+        curr.error = Some("WinUI init failed".into());
+        session::store(&app_dir.join("session.json"), &curr).unwrap();
+
+        std::fs::write(app_dir.join("pecofence.log"), "line1\n").unwrap();
+        std::fs::write(app_dir.join("pecofence.previous.crash.log"), "crash\n").unwrap();
+        std::fs::write(app_dir.join("pecofence.1.log"), "rot1\n").unwrap();
+        std::fs::write(app_dir.join("pecofence.3.log"), "rot3\n").unwrap();
+        std::fs::write(app_dir.join("diagnose.json"), r#"{"ok":true}"#).unwrap();
+        std::fs::write(wer_dir.join("pecofence.exe.111.dmp"), b"wer1").unwrap();
+        std::fs::write(wer_dir.join("pecofence.exe.999.dmp"), b"wer2").unwrap();
+
+        let local_app_data = root.0.display().to_string();
+        let env = Env {
+            var: Box::new(move |key| (key == "LOCALAPPDATA").then(|| local_app_data.clone())),
+            exe_dir: None,
+            alive: Box::new(|_, _| Some(false)),
+            request_quit: Box::new(|_| None),
+            wait_exit: Box::new(|_, _| None),
+        };
+        let out = status(&Options::default(), &env, 2_000).unwrap();
+        assert_eq!(out.data["error"], "WinUI init failed");
+        assert_eq!(out.data["previousSession"]["pid"], 111);
+        assert_eq!(out.data["previousSession"]["state"], "crashed");
+        assert_eq!(out.data["previousSession"]["error"], "access violation");
+        assert!(out.data["logs"]["previousCrash"].is_string());
+        assert_eq!(out.data["logs"]["rotated"].as_array().unwrap().len(), 2);
+        assert!(out.data["diagnose"]["path"].is_string());
+        assert!(out.data["diagnose"]["ageSeconds"].is_number());
+        let dumps = out.data["crashDumps"].as_array().unwrap();
+        let matched = dumps.iter().find(|d| d["pid"] == 111).unwrap();
+        assert_eq!(matched["matchesSession"], true);
+        let unmatched = dumps.iter().find(|d| d["pid"] == 999).unwrap();
+        assert_eq!(unmatched["matchesSession"], false);
+        assert!(out.text.contains("error:      WinUI init failed"));
+        assert!(out.text.contains("prev crash:"));
+    }
+
+    #[test]
+    fn degraded_diagnose_includes_session_tail_and_previous_snapshot() {
+        let root = TempDir::new("degraded-diag");
+        let mut sess = Session::running(
+            None,
+            321,
+            Path::new(r"C:\PecoFence\pecofence.exe"),
+            &root.0,
+            1_000,
+        );
+        sess.watchdog_pid = Some(654);
+        session::store(&root.0.join("session.json"), &sess).unwrap();
+
+        let log_lines: String = (1..=50).map(|i| format!("log line {i}\n")).collect();
+        std::fs::write(root.0.join("pecofence.log"), log_lines).unwrap();
+        let diag_path = root.0.join("diagnose.json");
+        std::fs::write(&diag_path, r#"{"logFilter":"debug","marker":7}"#).unwrap();
+
+        let env = Env {
+            var: Box::new(|_| None),
+            exe_dir: None,
+            alive: Box::new(|pid, _| Some(pid == 321 || pid == 654)),
+            request_quit: Box::new(|_| None),
+            wait_exit: Box::new(|_, _| None),
+        };
+        let out = build_degraded_diagnose(&root.0, None, &diag_path, 321, &env, 1_200);
+        assert_eq!(out.meta["degraded"], true);
+        assert_eq!(out.data["degraded"], true);
+        assert_eq!(out.data["reason"], "timeout");
+        assert_eq!(out.data["session"]["pid"], 321);
+        assert_eq!(out.data["watchdog"]["pid"], 654);
+        assert_eq!(out.data["watchdog"]["alive"], true);
+        let recent = out.data["recentLogs"].as_array().unwrap();
+        assert_eq!(recent.len(), 40);
+        assert_eq!(recent[0], "log line 11");
+        assert_eq!(recent[39], "log line 50");
+        assert_eq!(out.data["previousDiagnose"]["marker"], 7);
     }
 
     #[test]
@@ -721,7 +1203,7 @@ mod tests {
     #[test]
     fn discover_crash_dumps_returns_empty_for_missing_dirs() {
         let missing = Path::new("/nonexistent/pecofence/crash/dumps");
-        let dumps = discover_crash_dumps(&[(missing, "crash-")], MAX_CRASH_DUMPS);
+        let dumps = discover_crash_dumps(&[(missing, "crash-", "inproc")], MAX_CRASH_DUMPS);
         assert!(dumps.is_empty());
     }
 }
