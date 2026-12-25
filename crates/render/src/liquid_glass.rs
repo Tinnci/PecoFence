@@ -31,7 +31,7 @@ pub fn draw_reflection(
         Vector2::new(0.0, 0.0),
         Vector2::new(width * 0.3, height.max(1.0)),
         &[
-            GradientStop::new(0.0, with_alpha(white, 0.018 * light)),
+            GradientStop::new(0.0, with_alpha(white, (0.018 * light).clamp(0.0, 1.0))),
             GradientStop::new(0.18, clear),
             GradientStop::new(0.88, clear),
             GradientStop::new(1.0, with_alpha(white, 0.008)),
@@ -52,10 +52,13 @@ pub fn draw_reflection(
             Vector2::new(0.0, 0.0),
             Vector2::new(width * 0.7, height.max(1.0)),
             &[
-                GradientStop::new(0.0, with_alpha(theme.glass_rim_top, alpha * light)),
-                GradientStop::new(0.34, with_alpha(white, alpha * 0.12)),
-                GradientStop::new(0.64, ColorF::new(0.1, 0.12, 0.15, alpha * 0.18)),
-                GradientStop::new(1.0, with_alpha(white, alpha * 0.65)),
+                GradientStop::new(0.0, with_alpha(theme.glass_rim_top, (alpha * light).clamp(0.0, 1.0))),
+                GradientStop::new(0.34, with_alpha(white, (alpha * 0.12).clamp(0.0, 1.0))),
+                GradientStop::new(
+                    0.64,
+                    ColorF::new(0.1, 0.12, 0.15, (alpha * 0.18).clamp(0.0, 1.0)),
+                ),
+                GradientStop::new(1.0, with_alpha(white, (alpha * 0.65).clamp(0.0, 1.0))),
             ],
         )?;
         session.draw_rounded_rect(

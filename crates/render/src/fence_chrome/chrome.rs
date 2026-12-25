@@ -557,13 +557,19 @@ impl FenceChrome {
                         theme.material().pressed_fill(theme),
                         title_a,
                     ))?;
-                    session.fill_rounded_rect(&RoundedRect::uniform(box_r, 4.0), &pill);
+                    session.fill_rounded_rect(
+                        &RoundedRect::uniform(box_r, header_control_radius(theme, box_r)),
+                        &pill,
+                    );
                 } else if state.up_hover > 0.0 {
                     let pill = session.create_solid_brush(with_alpha(
                         theme.material().hover_fill(theme),
                         state.up_hover * title_a,
                     ))?;
-                    session.fill_rounded_rect(&RoundedRect::uniform(box_r, 4.0), &pill);
+                    session.fill_rounded_rect(
+                        &RoundedRect::uniform(box_r, header_control_radius(theme, box_r)),
+                        &pill,
+                    );
                 }
                 session.draw_text(
                     "\u{E74A}",
@@ -664,7 +670,9 @@ impl FenceChrome {
         // with the pointer off the title row (context menu, keyboard) does not pop it to the
         // hover alpha on its first frame.
         if deco.captions {
-            self.draw_caption_buttons(session, theme, px, title_a, controls)?;
+            self.draw_caption_buttons(
+                session, theme, px, title_a, controls, &backdrop, scale, opacity, style,
+            )?;
             return Ok(());
         }
         let chevron_a = if theme.material().outline_feedback() || rolled_up || roll_t > 0.0 {
@@ -706,13 +714,19 @@ impl FenceChrome {
                     theme.material().pressed_fill(theme),
                     chevron_a,
                 ))?;
-                session.fill_rounded_rect(&RoundedRect::uniform(box_r, 4.0), &pill);
+                session.fill_rounded_rect(
+                    &RoundedRect::uniform(box_r, header_control_radius(theme, box_r)),
+                    &pill,
+                );
             } else if state.chevron_hover > 0.0 {
                 let pill = session.create_solid_brush(with_alpha(
                     theme.material().hover_fill(theme),
                     state.chevron_hover * chevron_a,
                 ))?;
-                session.fill_rounded_rect(&RoundedRect::uniform(box_r, 4.0), &pill);
+                session.fill_rounded_rect(
+                    &RoundedRect::uniform(box_r, header_control_radius(theme, box_r)),
+                    &pill,
+                );
             }
             let color = if state.chevron_pressed {
                 foreground.text_tertiary
@@ -747,6 +761,10 @@ impl FenceChrome {
         px: Px,
         alpha: f32,
         controls: &[TitleControl],
+        backdrop: &Backdrop<'_>,
+        scale: f32,
+        opacity: f32,
+        style: FenceStyle,
     ) -> Result<()> {
         let alpha = alpha.max(if theme.material().outline_feedback() {
             1.0
@@ -762,6 +780,14 @@ impl FenceChrome {
                 continue;
             };
             let box_r = control.draw_rect();
+            let key = 0xCA00
+                + match button {
+                    CaptionButton::Minimize => 0,
+                    CaptionButton::Maximize => 1,
+                    CaptionButton::Close => 2,
+                };
+            let foreground =
+                header_foreground(backdrop, theme, key, box_r, scale, opacity, style.tint);
             let hover = control.state.hover > 0.0;
             let pressed = control.state.pressed;
             let close = button == CaptionButton::Close;
@@ -775,19 +801,19 @@ impl FenceChrome {
                 session.fill_rect(&box_r, &fill);
             } else if pressed {
                 let fill = session
-                    .create_solid_brush(with_alpha(theme.material().pressed_fill(theme), alpha))?;
+                    .create_solid_brush(with_alpha(foreground.material().pressed_fill(&foreground), alpha))?;
                 session.fill_rect(&box_r, &fill);
             } else if hover {
                 let fill = session
-                    .create_solid_brush(with_alpha(theme.material().hover_fill(theme), alpha))?;
+                    .create_solid_brush(with_alpha(foreground.material().hover_fill(&foreground), alpha))?;
                 session.fill_rect(&box_r, &fill);
             }
             let ink = if close && (hover || pressed) && !theme.material().outline_feedback() {
                 ColorF::from_rgba8(0xFF, 0xFF, 0xFF, 0xFF)
             } else if pressed {
-                theme.text_secondary
+                foreground.text_secondary
             } else {
-                theme.text_primary
+                foreground.text_primary
             };
             let mut encoded = [0; 4];
             let glyph = control.glyph.encode_utf8(&mut encoded);
@@ -838,13 +864,19 @@ impl FenceChrome {
             } else if command.pressed {
                 let pill = session
                     .create_solid_brush(with_alpha(theme.material().pressed_fill(theme), alpha))?;
-                session.fill_rounded_rect(&RoundedRect::uniform(box_r, 4.0), &pill);
+                session.fill_rounded_rect(
+                    &RoundedRect::uniform(box_r, header_control_radius(theme, box_r)),
+                    &pill,
+                );
             } else if command.hover > 0.0 {
                 let pill = session.create_solid_brush(with_alpha(
                     theme.material().hover_fill(theme),
                     command.hover * alpha,
                 ))?;
-                session.fill_rounded_rect(&RoundedRect::uniform(box_r, 4.0), &pill);
+                session.fill_rounded_rect(
+                    &RoundedRect::uniform(box_r, header_control_radius(theme, box_r)),
+                    &pill,
+                );
             }
             let color = if !control.enabled || command.pressed {
                 foreground.text_tertiary

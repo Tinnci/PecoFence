@@ -579,10 +579,21 @@ impl MonitorBackdrop {
 
     /// Crops the backdrop under a screen rectangle (virtual-screen pixels).
     pub fn crop_screen_rect(&self, x: i32, y: i32, w: i32, h: i32) -> Image {
-        let d = self.downscale as i32;
-        let lx = (x - self.left) / d;
-        let ly = (y - self.top) / d;
-        self.image.crop(lx, ly, (w / d).max(1), (h / d).max(1))
+        let d = self.downscale.max(1) as i64;
+        let buf_w = self.image.width as i64;
+        let buf_h = self.image.height as i64;
+        let rx0 = x as i64 - self.left as i64;
+        let ry0 = y as i64 - self.top as i64;
+        let x0 = rx0.div_euclid(d).clamp(0, buf_w);
+        let y0 = ry0.div_euclid(d).clamp(0, buf_h);
+        let x1 = (rx0 + w as i64 + d - 1).div_euclid(d).clamp(x0, buf_w);
+        let y1 = (ry0 + h as i64 + d - 1).div_euclid(d).clamp(y0, buf_h);
+        self.image.crop(
+            x0 as i32,
+            y0 as i32,
+            (x1 - x0).max(1) as i32,
+            (y1 - y0).max(1) as i32,
+        )
     }
 }
 
@@ -654,6 +665,52 @@ mod pixel_regressions {
                 }
             }
         }
+    }
+    #[test]
+    fn crop_screen_rect_uses_euclid_floor_ceil_for_negative_offsets() {
+        let (buf_w, buf_h) = (10u32, 8u32);
+        let mut image = Image::solid(buf_w, buf_h, [0; 3]);
+        for y in 0..buf_h {
+            for x in 0..buf_w {
+                let i = ((y * buf_w + x) * 4) as usize;
+                image.bgra[i] = 0;
+                image.bgra[i + 1] = y as u8;
+                image.bgra[i + 2] = x as u8;
+                image.bgra[i + 3] = 255;
+            }
+        }
+        let backdrop = MonitorBackdrop {
+            left: 100,
+            top: 50,
+            width: (buf_w * 3) as i32,
+            height: (buf_h * 3) as i32,
+            downscale: 3,
+            wallpaper_luminance: 0.0,
+            image,
+        };
+
+        // Window crosses left/top edges with non-divisible downscale=3.
+        // rx: [-3, 5) -> floor(-3/3)=-1..ceil(5/3)=2 -> clamped [0, 2)
+        // ry: [-2, 5) -> floor(-2/3)=-1..ceil(5/3)=2 -> clamped [0, 2)
+        let neg = backdrop.crop_screen_rect(97, 48, 8, 7);
+        assert_eq!((neg.width, neg.height), (2, 2));
+        assert_eq!((neg.px(0, 0)[2], neg.px(0, 0)[1]), (0, 0));
+        assert_eq!((neg.px(1, 1)[2], neg.px(1, 1)[1]), (1, 1));
+
+        // Negative offset where truncating division (-4/3=-1, 10/3=3 -> [0, 2)) differs
+        // from floor/ceil (-4..6 -> clamped [0, 2)) vs (-5..5 -> [0, 2)).
+        // Also check (-3..6): truncating gave lx=-1, w=3 -> [0, 2); floor/ceil gives [0, 2).
+        // For (-4..7): truncating gave lx=-1, w=11/3=3 -> [0, 2); floor/ceil gives [0, 3).
+        let neg_wide = backdrop.crop_screen_rect(96, 50, 11, 6);
+        assert_eq!((neg_wide.width, neg_wide.height), (3, 2));
+        assert_eq!((neg_wide.px(0, 0)[2], neg_wide.px(0, 0)[1]), (0, 0));
+        assert_eq!((neg_wide.px(2, 1)[2], neg_wide.px(2, 1)[1]), (2, 1));
+
+        // Positive aligned rect stays identical.
+        let pos = backdrop.crop_screen_rect(106, 56, 6, 9);
+        assert_eq!((pos.width, pos.height), (2, 3));
+        assert_eq!((pos.px(0, 0)[2], pos.px(0, 0)[1]), (2, 2));
+        assert_eq!((pos.px(1, 2)[2], pos.px(1, 2)[1]), (3, 4));
     }
 }
 

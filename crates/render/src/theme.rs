@@ -130,7 +130,7 @@ impl Theme {
             glass_layer_fill: ColorF::from_rgba8(0xFF, 0xFF, 0xFF, 0x40),
             glass_rim_top: ColorF::from_rgba8(0xFF, 0xFF, 0xFF, 0xB0),
             glass_rim_bottom: ColorF::from_rgba8(0x23, 0x42, 0x53, 0x23),
-            text_tertiary: ColorF::from_rgba8(0x00, 0x00, 0x00, 0x72),
+            text_tertiary: ColorF::from_rgba8(0x00, 0x00, 0x00, 0x90),
             control_strong: ColorF::from_rgba8(0x00, 0x00, 0x00, 0x72),
             drop_highlight: ColorF::from_rgba8(0x00, 0x5F, 0xB8, 0x14),
             tab_active_fill: ColorF::from_rgba8(0xFF, 0xFF, 0xFF, 0x99),
@@ -233,7 +233,7 @@ impl Theme {
                 self.glass_layer_fill = ColorF::from_rgba8(0xFF, 0xFF, 0xFF, 0x03);
                 self.glass_rim_bottom = ColorF::from_rgba8(0x4A, 0x61, 0x86, 0x40);
                 self.tab_active_fill = ColorF::from_rgba8(0xFF, 0xFF, 0xFF, 0xAE);
-                self.subtle_hover = ColorF::from_rgba8(0xFF, 0xFF, 0xFF, 0x60);
+                self.subtle_hover = ColorF::from_rgba8(0x20, 0x36, 0x55, 0x10);
                 self.subtle_pressed = ColorF::from_rgba8(0x20, 0x36, 0x55, 0x15);
                 self.text_primary = ColorF::from_rgba8(0x13, 0x20, 0x36, 0xFF);
                 self.text_secondary = ColorF::from_rgba8(0x20, 0x30, 0x49, 0xEB);
@@ -273,7 +273,7 @@ impl Theme {
                 self.stroke = ColorF::from_rgba8(0x2B, 0x27, 0x22, 0x24);
                 self.text_primary = ColorF::from_rgba8(0x2B, 0x27, 0x22, 0xFF);
                 self.text_secondary = ColorF::from_rgba8(0x68, 0x5F, 0x55, 0xFF);
-                self.text_tertiary = ColorF::from_rgba8(0x9A, 0x8F, 0x80, 0xFF);
+                self.text_tertiary = ColorF::from_rgba8(0x6F, 0x65, 0x59, 0xFF);
                 self.control_strong = ColorF::from_rgba8(0x68, 0x5F, 0x55, 0xC0);
                 self.subtle_hover = ColorF::from_rgba8(0x2B, 0x27, 0x22, 0x0E);
                 self.subtle_pressed = ColorF::from_rgba8(0x2B, 0x27, 0x22, 0x08);
@@ -393,6 +393,7 @@ impl Theme {
         self.selection_stroke_inactive = foreground.selection_stroke_inactive;
         self.focus_outer = foreground.focus_outer;
         self.focus_inner = foreground.focus_inner;
+        self.stroke = foreground.stroke;
         self
     }
 
