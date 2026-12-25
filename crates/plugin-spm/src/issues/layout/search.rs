@@ -364,7 +364,7 @@ pub(super) fn suggestions(b: &mut B<'_>, state: &State, lang: Lang, x: f32, y: f
                         400
                     },
                     if verdict == SuggestionVerdict::Accept {
-                        p.chip_on_text
+                        p.accent_on_ink
                     } else {
                         p.primary
                     },

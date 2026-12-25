@@ -126,7 +126,6 @@ const ZH: &[(&str, &str)] = &[
     ("Accepted by", "验收人"),
     ("Code history", "代码历史"),
     ("Contact", "联系人"),
-    ("Loading evidence…", "正在加载证据…"),
     ("Evidence did not load.", "证据未能加载。"),
     ("Open source", "打开来源"),
     ("Copy reference", "复制引用"),

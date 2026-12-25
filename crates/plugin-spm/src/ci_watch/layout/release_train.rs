@@ -71,7 +71,7 @@ pub(super) fn release_train(
             rows
         };
         if detailed {
-            let card_h = 36.0 + rows.len() as f32 * 38.0;
+            let card_h = 36.0 + rows.len() as f32 * 44.0;
             b.node(
                 &format!("train:{}", entry.job),
                 r(14.0, y, w - 28.0, card_h),
@@ -114,7 +114,7 @@ pub(super) fn release_train(
                     SourceSystem::Jenkins,
                 )
             });
-            let row_h = 34.0;
+            let row_h = 40.0;
             let (x, row_w) = if detailed {
                 (20.0, w - 40.0)
             } else {
@@ -162,7 +162,7 @@ pub(super) fn release_train(
             };
             b.label(
                 &format!("{key}:name"),
-                r(x + 28.0, y + 3.0, row_w - 150.0, 18.0),
+                r(x + 28.0, y + 4.0, row_w - 150.0, 18.0),
                 name,
                 b.p.primary,
                 13.0,
@@ -170,7 +170,7 @@ pub(super) fn release_train(
             );
             b.label(
                 &format!("{key}:detail"),
-                r(x + 28.0, y + 18.0, row_w - 150.0, 14.0),
+                r(x + 28.0, y + 22.0, row_w - 150.0, 14.0),
                 detail,
                 b.p.secondary,
                 11.0,

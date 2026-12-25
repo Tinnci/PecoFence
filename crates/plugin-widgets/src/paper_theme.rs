@@ -2,7 +2,12 @@
 use super::{Colors, paper};
 use pecofence_plugin_api::ThemeSnapshot;
 pub(crate) use pecofence_plugin_api::paper::{contrast, readable};
-use pecofence_plugin_api::paper::{luminance, mix};
+use pecofence_plugin_api::paper::{luminance, mix, srgb};
+
+const DARK_STAGE: [f32; 4] = srgb(0x29, 0x26, 0x22);
+const DARK_CARD: [f32; 4] = srgb(0x33, 0x2F, 0x2A);
+const DARK_SHAPE: [f32; 4] = srgb(0x3D, 0x38, 0x32);
+const DARK_BAR: [f32; 4] = srgb(0x4C, 0x45, 0x3D);
 
 pub(super) fn resolve(theme: Option<&ThemeSnapshot>) -> Colors {
     let p = pecofence_plugin_api::paper::resolve(theme);
@@ -63,7 +68,17 @@ impl Colors {
             return color;
         }
         let mut surface = if luminance(ground) < 0.18 {
-            mix(self.subtle, color, 0.08)
+            if color == paper::STAGE {
+                DARK_STAGE
+            } else if color == paper::CARD {
+                DARK_CARD
+            } else if color == paper::SHAPE {
+                DARK_SHAPE
+            } else if color == paper::BAR {
+                DARK_BAR
+            } else {
+                mix(self.subtle, color, 0.08)
+            }
         } else {
             let ratio = ground[0] / paper::GROUND[0];
             [

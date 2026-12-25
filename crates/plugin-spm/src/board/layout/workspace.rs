@@ -429,8 +429,6 @@ pub(super) fn workspace(b: &mut Builder, input: &Input, viewport: RectDip) {
             input,
             rect(area.x + 4.0, area.y + 4.0, area.w - 8.0, area.h - 8.0),
         );
-    } else if !b.out.nav.is_empty() && dock && input.selected.is_none() && board_w > 1300.0 {
-        let _ = lang.t("Select a card to see its evidence.");
     }
 }
 

@@ -305,7 +305,7 @@ fn proposal_card(
                 FontRole::Text,
                 12.0,
                 if primary { 700 } else { 400 },
-                if primary { p.chip_on_text } else { p.primary },
+                if primary { p.accent_on_ink } else { p.primary },
                 Some(if primary { p.accent } else { p.base }),
                 Some(Target::Proposal(proposal.id.clone(), action)),
             );

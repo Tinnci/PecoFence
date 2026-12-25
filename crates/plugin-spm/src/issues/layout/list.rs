@@ -48,7 +48,7 @@ fn item_row(b: &mut B<'_>, item: &IssueItem, selected: bool, lang: Lang, x: f32,
     let (flag_text, flag_tone) = flag(item, lang, &p);
     b.node(
         &key,
-        r(x, y, w, 60.0),
+        r(x, y, w, 64.0),
         "listitem",
         format!(
             "{} {} {}, {flag_text}, {}",
@@ -66,12 +66,17 @@ fn item_row(b: &mut B<'_>, item: &IssueItem, selected: bool, lang: Lang, x: f32,
         Some(Target::Select(item.id.clone())),
     );
     let tone = kind_tone(item.kind, &p);
+    let kind_text = lang.kind(item.kind);
+    let kind_w = b.fitter.width(kind_text, 11.0, 700) + 4.0;
+    let id_x = x + 8.0 + kind_w + 4.0;
+    let fw = (b.fitter.width(&flag_text, 12.0, 700) + 14.0).min(w * 0.5);
+    let id_w = (x + w - fw - 8.0 - id_x).clamp(0.0, 80.0);
     b.node(
         &format!("{key}:kind"),
-        r(x + 8.0, y + 6.0, 40.0, 18.0),
+        r(x + 8.0, y + 6.0, kind_w, 18.0),
         "text",
-        lang.kind(item.kind).into(),
-        lang.kind(item.kind).into(),
+        kind_text.into(),
+        kind_text.into(),
         FontRole::Display,
         11.0,
         700,
@@ -81,13 +86,12 @@ fn item_row(b: &mut B<'_>, item: &IssueItem, selected: bool, lang: Lang, x: f32,
     );
     b.label(
         &format!("{key}:id"),
-        r(x + 44.0, y + 4.0, 80.0, 22.0),
+        r(id_x, y + 4.0, id_w, 22.0),
         item.id.clone(),
         p.primary,
         15.0,
         FontRole::Display,
     );
-    let fw = (b.fitter.width(&flag_text, 12.0, 700) + 14.0).min(w * 0.5);
     b.node(
         &format!("{key}:flag"),
         r(x + w - fw - 4.0, y + 5.0, fw, 20.0),
@@ -111,7 +115,7 @@ fn item_row(b: &mut B<'_>, item: &IssueItem, selected: bool, lang: Lang, x: f32,
     );
     b.label(
         &format!("{key}:meta"),
-        r(x + 2.0, y + 41.0, w - 4.0, 16.0),
+        r(x + 2.0, y + 43.0, w - 4.0, 16.0),
         meta(item, lang),
         p.secondary,
         11.0,
@@ -131,7 +135,7 @@ pub(super) fn issue_list(b: &mut B<'_>, state: &State, lang: Lang, x: f32, y: f3
             y,
             w - 16.0,
         );
-        y += 64.0;
+        y += 68.0;
     }
     y
 }
@@ -164,7 +168,7 @@ pub(super) fn inbox(b: &mut B<'_>, state: &State, lang: Lang, x: f32, mut y: f32
         for item in items {
             shown.insert(item.id.clone());
             item_row(b, item, false, lang, x, y, w);
-            y += 64.0;
+            y += 68.0;
         }
     }
     if shown.is_empty() {

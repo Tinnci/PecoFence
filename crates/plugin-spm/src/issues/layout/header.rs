@@ -56,7 +56,7 @@ pub(super) fn header(b: &mut B<'_>, state: &State, lang: Lang, w: f32, wide: boo
                 FontRole::Text,
                 12.0,
                 if c.current { 700 } else { 400 },
-                if c.current { p.chip_on_text } else { p.primary },
+                if c.current { p.accent_on_ink } else { p.primary },
                 Some(if c.current { p.accent } else { p.card }),
                 None,
             );
@@ -83,9 +83,51 @@ pub(super) fn header(b: &mut B<'_>, state: &State, lang: Lang, w: f32, wide: boo
         .next_gate_due
         .map(|d| d.format("%m-%d").to_string())
         .unwrap_or_default();
+    let verdict_w = 110.0;
+    let verdict_x = w - 24.0 - verdict_w;
+    let stacked = !wide && w < 520.0;
+    let di_tone = if view.di > view.threshold {
+        p.danger
+    } else {
+        p.success
+    };
+    let (name_rect, title_rect, di_rect, bar_x, bar_y, bar_w, bar_h, tick_y, tick_h, verdict_y, verdict_h) =
+        if stacked {
+            let name_w = (verdict_x - 32.0).clamp(60.0, 170.0);
+            let di_x = 200.0;
+            let di_w = (w - 24.0 - di_x).clamp(80.0, 170.0);
+            let bw = (w - 24.0 - di_x).clamp(60.0, 118.0);
+            (
+                r(24.0, y + 5.0, name_w, 18.0),
+                r(24.0, y + 25.0, 170.0, 24.0),
+                r(di_x, y + 24.0, di_w, 20.0),
+                di_x,
+                y + 46.0,
+                bw,
+                5.0,
+                y + 43.0,
+                11.0,
+                y + 4.0,
+                20.0,
+            )
+        } else {
+            (
+                r(24.0, y + 6.0, 170.0, 18.0),
+                r(24.0, y + 24.0, 170.0, 26.0),
+                r(200.0, y + 8.0, 130.0, 28.0),
+                206.0,
+                y + 40.0,
+                118.0,
+                6.0,
+                y + 36.0,
+                14.0,
+                y + 16.0,
+                26.0,
+            )
+        };
     b.label(
         "gate:name",
-        r(24.0, y + 6.0, 170.0, 18.0),
+        name_rect,
         lang.t("Next gate").into(),
         p.secondary,
         11.0,
@@ -93,7 +135,7 @@ pub(super) fn header(b: &mut B<'_>, state: &State, lang: Lang, w: f32, wide: boo
     );
     b.node(
         "gate:title",
-        r(24.0, y + 24.0, 170.0, 26.0),
+        title_rect,
         "text",
         format!("{} {due}", view.gate),
         format!("{} · {due}", view.gate),
@@ -104,30 +146,23 @@ pub(super) fn header(b: &mut B<'_>, state: &State, lang: Lang, w: f32, wide: boo
         None,
         None,
     );
-    let di_tone = if view.di > view.threshold {
-        p.danger
-    } else {
-        p.success
-    };
     b.node(
         "gate:di",
-        r(200.0, y + 8.0, 130.0, 28.0),
+        di_rect,
         "text",
         view.di_text.clone(),
         view.di_text.clone(),
         FontRole::Display,
-        20.0,
+        if stacked { 16.0 } else { 20.0 },
         700,
         di_tone,
         None,
         None,
     );
     // The DI bar: value fill and a threshold tick, both fractions of the larger number.
-    let bar_x = 206.0;
-    let bar_w = 118.0;
     b.node(
         "gate:bar",
-        r(bar_x, y + 40.0, bar_w, 6.0),
+        r(bar_x, bar_y, bar_w, bar_h),
         "decoration",
         String::new(),
         String::new(),
@@ -140,7 +175,12 @@ pub(super) fn header(b: &mut B<'_>, state: &State, lang: Lang, w: f32, wide: boo
     );
     b.node(
         "gate:fill",
-        r(bar_x, y + 40.0, bar_w * view.bar_value as f32, 6.0),
+        r(
+            bar_x,
+            bar_y,
+            bar_w * (view.bar_value as f32).clamp(0.0, 1.0),
+            bar_h,
+        ),
         "decoration",
         String::new(),
         String::new(),
@@ -154,10 +194,10 @@ pub(super) fn header(b: &mut B<'_>, state: &State, lang: Lang, w: f32, wide: boo
     b.node(
         "gate:tick",
         r(
-            bar_x + bar_w * view.bar_threshold as f32 - 1.0,
-            y + 36.0,
+            bar_x + bar_w * (view.bar_threshold as f32).clamp(0.0, 1.0) - 1.0,
+            tick_y,
             2.0,
-            14.0,
+            tick_h,
         ),
         "decoration",
         String::new(),
@@ -169,10 +209,9 @@ pub(super) fn header(b: &mut B<'_>, state: &State, lang: Lang, w: f32, wide: boo
         Some(p.primary),
         None,
     );
-    let verdict_w = 110.0;
     b.node(
         "gate:verdict",
-        r(w - 24.0 - verdict_w, y + 16.0, verdict_w, 26.0),
+        r(verdict_x, verdict_y, verdict_w, verdict_h),
         "status",
         view.verdict.into(),
         format!(

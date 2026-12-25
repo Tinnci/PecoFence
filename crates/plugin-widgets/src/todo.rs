@@ -244,7 +244,7 @@ fn field_style(config: &TodoConfig, layout: FieldLayout, field: Field) -> Option
                     w: (row.w - 40.0).max(1.0),
                     h: (row.h - 8.0).max(1.0),
                 },
-                [4.0, 0.0, 6.0, 2.0],
+                [4.0, 0.0, 4.0, 2.0],
                 colors,
                 page,
                 TextInputFont::Body,

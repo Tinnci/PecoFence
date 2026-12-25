@@ -1095,7 +1095,7 @@ pub(crate) fn build_calendar_with_data(
             } else {
                 (colors.secondary, None)
             };
-            let labeled = rect.w >= 40.0 && rect.h >= 28.0;
+            let labeled = rect.w >= 36.0 && rect.h >= 28.0;
             let side = if labeled { 12.0 } else { 3.0 };
             let badge = RectDip {
                 x: rect.x + rect.w - side - 1.0,
@@ -1162,7 +1162,7 @@ pub(crate) fn build_calendar_with_data(
         );
         if let Some(note) = lunar::day_note(date) {
             let ink = if is_today && !colors.high_contrast {
-                fade(colors.panel, 0.85)
+                colors.panel
             } else if note.highlight && in_month {
                 colors.accent_ink
             } else {

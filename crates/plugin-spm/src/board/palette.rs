@@ -13,6 +13,8 @@ pub struct Palette {
     pub secondary: [f32; 4],
     /// Solid emphasis: selection outlines, progress fills.
     pub accent: [f32; 4],
+    /// High-contrast text and glyphs drawn directly on a solid `accent` fill.
+    pub accent_on_ink: [f32; 4],
     /// The accent as text and glyphs.
     pub accent_ink: [f32; 4],
     pub danger: [f32; 4],
@@ -52,12 +54,26 @@ impl Palette {
         }
         let p = paper::resolve(Some(theme));
         let on = if p.dark { p.accent_ink } else { p.accent };
+        let white = paper::srgb(255, 255, 255);
+        let black = paper::srgb(0, 0, 0);
+        let c_white = paper::contrast(white, p.accent);
+        let c_ink = paper::contrast(p.ink, p.accent);
+        let accent_on_ink = if c_white >= c_ink && c_white >= 4.5 {
+            white
+        } else if c_ink >= 4.5 {
+            p.ink
+        } else if c_white >= paper::contrast(black, p.accent) {
+            white
+        } else {
+            black
+        };
         Self {
             hc: false,
             dark: p.dark,
             primary: p.ink,
             secondary: p.ink_secondary,
             accent: p.accent,
+            accent_on_ink,
             accent_ink: p.accent_ink,
             danger: p.tone(paper::ERROR.0, paper::ERROR.1),
             warning: p.tone(paper::WARNING.0, paper::WARNING.1),
@@ -85,16 +101,16 @@ impl Palette {
             BoardStage::NotStarted | BoardStage::Unmapped => self.skeleton,
             BoardStage::Implementation | BoardStage::Review => {
                 if self.dark {
-                    paper::srgb(240, 162, 122)
+                    paper::mix(self.accent, self.primary, 0.32)
                 } else {
-                    paper::srgb(232, 130, 75)
+                    paper::mix(self.accent, self.card, 0.28)
                 }
             }
             BoardStage::Done => {
                 if self.dark {
-                    paper::srgb(126, 58, 30)
+                    paper::mix(self.accent, self.card, 0.45)
                 } else {
-                    paper::srgb(92, 41, 20)
+                    paper::mix(self.accent, self.primary, 0.45)
                 }
             }
             _ => self.accent,
@@ -132,6 +148,7 @@ impl Palette {
             primary: p,
             secondary: theme.text_secondary,
             accent: theme.accent,
+            accent_on_ink: base,
             accent_ink: theme.accent,
             danger: theme.danger,
             warning: theme.warning,

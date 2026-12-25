@@ -217,6 +217,9 @@ pub(crate) const HEADER_META: u64 = 20;
 /// (DeskBox capsules) instead of a clipped full layout.
 pub(crate) const CAPSULE_HEIGHT: f32 = 120.0;
 
+/// Below this logical width widgets collapse text buttons to icons.
+pub const NARROW_WIDTH: f32 = 300.0;
+
 /// Single-line capsule: an optional leading control and a summary that fills the rest.
 pub(crate) fn build_capsule(
     frame: &mut WidgetFrame,

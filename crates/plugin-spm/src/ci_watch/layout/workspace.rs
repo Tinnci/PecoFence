@@ -65,11 +65,21 @@ pub(super) fn workspace(
         lang.t("Merge to release, median"),
     );
     let verify = match k.verify_pass_7d {
-        Some(r) if r.total > 0 => (
-            format!("{}/{} · {}%", r.passed, r.total, r.passed * 100 / r.total),
-            lang.t("Verify pass, 7 days").to_owned(),
-            p.warning,
-        ),
+        Some(r) if r.total > 0 => {
+            let pct = r.passed * 100 / r.total;
+            let tone = if pct >= 90 {
+                p.success
+            } else if pct >= 70 {
+                p.warning
+            } else {
+                p.danger
+            };
+            (
+                format!("{}/{} · {}%", r.passed, r.total, pct),
+                lang.t("Verify pass, 7 days").to_owned(),
+                tone,
+            )
+        }
         _ => (
             "—".into(),
             format!("{}, {unavailable}", lang.t("Verify pass, 7 days")),
@@ -429,9 +439,11 @@ pub(super) fn workspace(
         p.accent_ink,
         1.5,
     );
+    let today_lw = 60.0_f32;
+    let today_lx = (today_x - today_lw / 2.0).clamp(ax0, (ax1 - today_lw).max(ax0));
     b.label(
         "lanes:today:label",
-        r(today_x - 30.0, lanes_bottom + 2.0, 60.0, 14.0),
+        r(today_lx, lanes_bottom + 2.0, today_lw, 14.0),
         lang.t("Today").into(),
         p.accent_ink,
         10.0,
@@ -454,9 +466,11 @@ pub(super) fn workspace(
         let date = crate::board::text::short_time(milestone.at, timezone)
             .split_once(' ')
             .map_or_else(|| "?".into(), |(d, _)| d.to_owned());
+        let ms_lw = 80.0_f32;
+        let ms_lx = (x - ms_lw / 2.0).clamp(ax0, (ax1 - ms_lw).max(ax0));
         b.label(
             &format!("lanes:milestone:{mi}:label"),
-            r(x - 40.0, lanes_bottom + 2.0, 80.0, 14.0),
+            r(ms_lx, lanes_bottom + 2.0, ms_lw, 14.0),
             format!("{name} {date}"),
             p.secondary,
             10.0,

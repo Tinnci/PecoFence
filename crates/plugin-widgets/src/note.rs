@@ -61,7 +61,7 @@ impl Tint {
         use super::srgb;
         Some(match self {
             Tint::Default => return None,
-            Tint::Yellow => (srgb(0xF3, 0xE3, 0xB0), srgb(0x8C, 0x6A, 0x1C)),
+            Tint::Yellow => (srgb(0xF3, 0xE3, 0xB0), srgb(0x85, 0x63, 0x18)),
             Tint::Green => (srgb(0xDC, 0xE8, 0xC8), srgb(0x4F, 0x6B, 0x2E)),
             Tint::Pink => (srgb(0xF2, 0xD6, 0xD3), srgb(0x8E, 0x4A, 0x47)),
             Tint::Purple => (srgb(0xE2, 0xDA, 0xEE), srgb(0x5E, 0x4C, 0x85)),
@@ -569,13 +569,15 @@ fn build_note(
         return;
     }
     // Empty state: a centered invitation that also teaches the editor keys.
+    let show_hint = inner.h >= 120.0 && inner.w >= 160.0;
     let middle = inner.y + inner.h / 2.0;
+    let icon_y = (middle - if show_hint { 52.0 } else { 38.0 }).max(inner.y);
     frame.add(
         WidgetElement::text(
             8,
             RectDip {
                 x: inner.x,
-                y: middle - 52.0,
+                y: icon_y,
                 w: inner.w,
                 h: 36.0,
             },
@@ -590,12 +592,17 @@ fn build_note(
         .align(TextAlign::Center),
     );
     frame.set_last_accessible_name(String::new());
+    let title_y = if show_hint {
+        middle - 12.0
+    } else {
+        (middle + 2.0).max(icon_y + 36.0)
+    };
     frame.add(
         WidgetElement::text(
             5,
             RectDip {
                 x: inner.x,
-                y: middle - 12.0,
+                y: title_y,
                 w: inner.w,
                 h: 24.0,
             },
@@ -611,27 +618,29 @@ fn build_note(
         .parent(4)
         .align(TextAlign::Center),
     );
-    frame.add(
-        WidgetElement::text(
-            7,
-            RectDip {
-                x: inner.x,
-                y: middle + 14.0,
-                w: inner.w,
-                h: 20.0,
-            },
-            if chinese {
-                "Ctrl+Enter 或失焦保存 · Esc 取消"
-            } else {
-                "Ctrl+Enter / blur saves; Esc cancels"
-            },
-            design::CAPTION,
-            400,
-            colors.secondary,
-        )
-        .parent(4)
-        .align(TextAlign::Center),
-    );
+    if show_hint {
+        frame.add(
+            WidgetElement::text(
+                7,
+                RectDip {
+                    x: inner.x,
+                    y: middle + 14.0,
+                    w: inner.w,
+                    h: 20.0,
+                },
+                if chinese {
+                    "Ctrl+Enter 或失焦保存 · Esc 取消"
+                } else {
+                    "Ctrl+Enter / blur saves; Esc cancels"
+                },
+                design::CAPTION,
+                400,
+                colors.secondary,
+            )
+            .parent(4)
+            .align(TextAlign::Center),
+        );
+    }
 }
 
 #[cfg(test)]
@@ -865,11 +874,29 @@ mod tests {
                     assert!(hit.rect.y + hit.rect.h <= body.y);
                 }
                 crate::assert_controls_fit(&scene);
+                let inner = note_text_rect(
+                    design::ContentScale::new(
+                        RectDip {
+                            x: 0.0,
+                            y: 0.0,
+                            w: 420.0,
+                            h: 370.0,
+                        },
+                        scale,
+                    )
+                    .logical_viewport(),
+                );
                 let hint = scene
                     .semantics()
                     .iter()
                     .any(|n| n.name == "Ctrl+Enter / blur saves; Esc cancels");
-                assert_eq!(hint, text.is_empty());
+                assert_eq!(hint, text.is_empty() && inner.h >= 120.0 && inner.w >= 160.0);
+                if text.is_empty() {
+                    let icon = scene.nodes().iter().find(|n| n.id == 8).unwrap();
+                    let title = scene.nodes().iter().find(|n| n.id == 5).unwrap();
+                    assert!(icon.rect.y >= inner.y * scale - 0.01);
+                    assert!(title.rect.y >= icon.rect.y + icon.rect.h - 0.01);
+                }
             }
         }
     }

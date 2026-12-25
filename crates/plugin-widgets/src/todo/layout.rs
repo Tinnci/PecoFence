@@ -1,6 +1,7 @@
 //! Scene layout and pagination for the TODO widget.
 
 use super::*;
+use crate::NARROW_WIDTH;
 
 pub(super) const LIST_TOP: f32 = 78.0;
 pub(super) const ROW_HEIGHT: f32 = 40.0;
@@ -63,7 +64,7 @@ pub(super) fn build_todo(
         return;
     }
     // Narrow panels (small fences or large text scales) collapse labels to icons.
-    let narrow = frame.viewport.w - design::CONTENT_INSET * 2.0 < 300.0;
+    let narrow = frame.viewport.w < NARROW_WIDTH;
     let meta = match (chinese, total, pending) {
         (true, 0, _) => "没有任务".to_string(),
         (false, 0, _) => "No tasks".to_string(),
@@ -83,7 +84,7 @@ pub(super) fn build_todo(
                 (true, false, _) => Control::Text("Full"),
                 (false, true, true) => Control::Icon(glyph::ADD, "添加"),
                 (false, false, true) => Control::Icon(glyph::ADD, "Add"),
-                (false, true, false) => Control::Text("＋ 添加"),
+                (false, true, false) => Control::Text("+ 添加"),
                 (false, false, false) => Control::Text("+ Add"),
             },
             kind: design::ButtonKind::Accent,
@@ -270,7 +271,7 @@ pub(super) fn build_todo(
                 18.0 * (1.0 + 0.25 * (std::f32::consts::PI * toggle.unwrap_or(1.0)).sin()),
                 400,
                 if task.done {
-                    fade(colors.accent, opacity)
+                    fade(colors.accent_ink, opacity)
                 } else {
                     ink
                 },

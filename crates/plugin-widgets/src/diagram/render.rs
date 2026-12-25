@@ -1,6 +1,7 @@
 //! Scene rendering for flowcharts, Gantt charts, and diagnostic banners.
 
 use super::*;
+use pecofence_plugin_api::paper::mix;
 
 pub(super) struct View<'a> {
     pub(super) empty: bool,
@@ -158,8 +159,8 @@ pub(super) fn build_diagram(frame: &mut WidgetFrame, view: &View, colors: Colors
                 .collect()
         })
         .unwrap_or_default();
-    let warning_banner = (!warnings.is_empty()).then(|| {
-        let h = BANNER_H.min(area.h);
+    let warning_banner = warnings.first().map(|first| {
+        let h = banner_height(first).min(area.h);
         area.h = (area.h - h - 8.0).max(0.0);
         RectDip {
             y: area.y + area.h + 8.0,
@@ -224,7 +225,7 @@ pub(super) fn build_diagram(frame: &mut WidgetFrame, view: &View, colors: Colors
         _ => {}
     }
     if let Some(error) = view.error {
-        let h = BANNER_H.min(area.h);
+        let h = banner_height(error).min(area.h);
         let y = if view.rendered.is_some() {
             area.y + area.h - h
         } else {
@@ -794,10 +795,15 @@ fn draw_gantt(
                 fade(colors.panel, ink.opacity),
             )
         } else if task.active {
-            (
-                ink.surface(colors.accent_wash()),
-                fade(colors.accent_ink, ink.opacity),
-            )
+            let fill = if colors.high_contrast {
+                ink.surface(colors.accent_wash())
+            } else {
+                fade(
+                    mix(colors.ground.unwrap_or(colors.subtle), colors.accent, 0.22),
+                    ink.opacity,
+                )
+            };
+            (fill, fade(colors.accent_ink, ink.opacity))
         } else if task.done {
             (ink.surface(paper::CARD), ink.secondary())
         } else {
@@ -848,6 +854,15 @@ fn draw_gantt(
 
 /// Height of the banner that reports an error or the first warning.
 const BANNER_H: f32 = 76.0;
+const BANNER_COMPACT_H: f32 = 44.0;
+
+fn banner_height(problem: &Diagnostic) -> f32 {
+    if problem.line == 0 {
+        BANNER_COMPACT_H
+    } else {
+        BANNER_H
+    }
+}
 
 /// A banner for one diagnostic (`more` further warnings are counted in its title).
 fn draw_banner(

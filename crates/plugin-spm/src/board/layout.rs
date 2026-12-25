@@ -610,7 +610,11 @@ pub(super) fn freshness(
     if !board.totals_complete {
         warnings.push(lang.t("Totals may be low").to_owned());
     }
-    let info_w = b.fit.width(&text, META, 400).min(w * 0.55);
+    let info_w = if warnings.is_empty() {
+        b.fit.width(&text, META, 400).min(w)
+    } else {
+        b.fit.width(&text, META, 400).min(w * 0.55)
+    };
     let (fitted, _) = b.fit.fit(&text, META, 400, info_w + 1.0, 1);
     b.text(
         "fresh:info".into(),

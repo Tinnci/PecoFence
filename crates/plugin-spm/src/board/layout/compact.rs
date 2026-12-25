@@ -187,9 +187,9 @@ pub(super) fn compact(b: &mut Builder, input: &Input, viewport: RectDip) {
             || lang.t("Unassigned").to_owned(),
             |a| a.person.display_name.clone(),
         );
-        let (who_fit, _) = b.fit.fit(&who, META, 400, w * 0.35, 1);
+        let (who_fit, _) = b.fit.fit(&who, META, 400, (w * 0.28).min(88.0), 1);
         let who_w = b.fit.width(&who_fit, META, 400) + 4.0;
-        let nx = x + 34.0;
+        let nx = if lead.is_some() { x + 34.0 } else { x + 12.0 };
         let nw = b.fit.width(&number, NUMBER, 700) + 2.0;
         b.text(
             format!("{key}:number"),
@@ -239,10 +239,11 @@ pub(super) fn compact(b: &mut Builder, input: &Input, viewport: RectDip) {
             (Some(signal), None) => model::signal_text(info.card, signal, lang),
             (None, None) => model::fact_line(info.card, lang),
         };
-        let (fitted, _) = b.fit.fit(&second, META, 400, w - 46.0, 1);
+        let second_w = (x + w - 12.0 - nx).max(0.0);
+        let (fitted, _) = b.fit.fit(&second, META, 400, second_w, 1);
         b.text(
             format!("{key}:second"),
-            rect(nx, y + 27.0, w - 46.0, 18.0),
+            rect(nx, y + 27.0, second_w, 18.0),
             &fitted,
             META,
             400,

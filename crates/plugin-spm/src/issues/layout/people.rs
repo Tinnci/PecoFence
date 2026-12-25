@@ -40,9 +40,12 @@ pub(super) fn people(b: &mut B<'_>, state: &State, lang: Lang, x: f32, y: f32, w
             Some(p.card),
             None,
         );
+        let name_w = (b.fitter.width(&person.display_name, 14.0, 400) + 4.0).min(w * 0.5);
+        let rel_x = x + 4.0 + name_w + 6.0;
+        let rel_w = (x + w - 4.0 - rel_x).max(0.0);
         b.label(
             &format!("person:{i}:name"),
-            r(x + 4.0, y + 3.0, w * 0.45, 20.0),
+            r(x + 4.0, y + 3.0, name_w, 20.0),
             person.display_name.clone(),
             p.primary,
             14.0,
@@ -50,7 +53,7 @@ pub(super) fn people(b: &mut B<'_>, state: &State, lang: Lang, x: f32, y: f32, w
         );
         b.node(
             &format!("person:{i}:rel"),
-            r(x + w * 0.42, y + 4.0, w * 0.58 - 4.0, 18.0),
+            r(rel_x, y + 4.0, rel_w, 18.0),
             "text",
             relations.clone(),
             relations,
