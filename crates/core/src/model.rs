@@ -941,7 +941,10 @@ impl Layout {
         for monitor in &self.fingerprint {
             if !monitors.insert(&monitor.device_path)
                 || monitor.dpi == 0
-                || monitor.work_dip.iter().any(|v| !v.is_finite() || *v < 1.0)
+                || monitor
+                    .work_dip
+                    .iter()
+                    .any(|v| !v.is_finite() || !(1.0..=MAX_WORK_DIP).contains(v))
             {
                 return Err("invalid monitor fingerprint".into());
             }
@@ -949,14 +952,16 @@ impl Layout {
         Ok(())
     }
 }
+pub(crate) const MAX_WORK_DIP: f32 = 65536.0;
+
 pub(crate) fn validate_geometry(g: &NormGeometry) -> Result<(), String> {
     if [g.x, g.y, g.w, g.h, g.work_w, g.work_h]
         .iter()
         .any(|v| !v.is_finite())
         || !(1.0..=8192.0).contains(&g.w)
         || !(1.0..=8192.0).contains(&g.h)
-        || g.work_w < 1.0
-        || g.work_h < 1.0
+        || !(1.0..=MAX_WORK_DIP).contains(&g.work_w)
+        || !(1.0..=MAX_WORK_DIP).contains(&g.work_h)
     {
         return Err("invalid container geometry".into());
     }
@@ -1202,6 +1207,33 @@ mod widget_span_tests {
         assert_eq!(json["span"], serde_json::json!({"columns": 5, "rows": 4}));
         let loaded: Container = serde_json::from_value(json).unwrap();
         assert_eq!(loaded, container);
+    }
+
+    #[test]
+    fn oversized_work_dimensions_are_rejected() {
+        let mut bad_geo = geometry();
+        bad_geo.work_w = MAX_WORK_DIP + 1.0;
+        assert!(validate_geometry(&bad_geo).is_err());
+
+        let mut bad_geo_h = geometry();
+        bad_geo_h.work_h = MAX_WORK_DIP + 1.0;
+        assert!(validate_geometry(&bad_geo_h).is_err());
+
+        let mut valid = geometry();
+        valid.work_w = MAX_WORK_DIP;
+        valid.work_h = MAX_WORK_DIP;
+        assert!(validate_geometry(&valid).is_ok());
+
+        let layout = Layout {
+            fingerprint: vec![MonitorIdentity {
+                device_path: "m".into(),
+                work_dip: [MAX_WORK_DIP + 1.0, 1080.0],
+                dpi: 96,
+            }],
+            containers: Vec::new(),
+            contents: Vec::new(),
+        };
+        assert!(layout.validate().is_err());
     }
 }
 

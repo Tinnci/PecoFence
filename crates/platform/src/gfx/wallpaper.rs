@@ -40,6 +40,9 @@ impl WallpaperSnapshot {
     pub fn signature(&self) -> String {
         let mut sig = format!("{:?}|{:?}", self.position, self.background);
         for m in &self.monitors {
+            if m.rect.right <= m.rect.left || m.rect.bottom <= m.rect.top {
+                continue;
+            }
             sig.push('|');
             sig.push_str(&m.monitor_id);
             sig.push_str(&format!(
@@ -408,6 +411,31 @@ mod tests {
         let moved = snapshot.signature();
         snapshot.monitors[0].rect.bottom = 1200;
         assert_ne!(moved, snapshot.signature());
+    }
+
+    #[test]
+    fn signature_skips_empty_disconnected_monitors() {
+        let base = WallpaperSnapshot {
+            position: Position::Fill,
+            background: [10, 20, 30],
+            monitors: vec![MonitorWallpaper {
+                monitor_id: "display-live".into(),
+                rect: RECT {
+                    left: 0,
+                    top: 0,
+                    right: 1920,
+                    bottom: 1080,
+                },
+                path: None,
+            }],
+        };
+        let mut with_disconnected = base.clone();
+        with_disconnected.monitors.push(MonitorWallpaper {
+            monitor_id: "display-disconnected".into(),
+            rect: RECT::default(),
+            path: None,
+        });
+        assert_eq!(base.signature(), with_disconnected.signature());
     }
 
     #[test]

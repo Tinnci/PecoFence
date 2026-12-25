@@ -21,6 +21,13 @@ fn monitor_topology_eq(a: &[WorkArea], b: &[WorkArea]) -> bool {
         })
 }
 
+fn filter_valid_work_areas(areas: Vec<WorkArea>) -> Vec<WorkArea> {
+    areas
+        .into_iter()
+        .filter(|a| a.mon_right > a.mon_left && a.mon_bottom > a.mon_top)
+        .collect()
+}
+
 fn summarize_work_areas(areas: &[WorkArea]) -> String {
     areas
         .iter()
@@ -728,7 +735,11 @@ impl App {
 
     pub(in crate::app) fn on_display_changed(&mut self) {
         self.end_peek_now();
-        let next = work_areas();
+        let next = filter_valid_work_areas(work_areas());
+        if next.is_empty() {
+            tracing::warn!("display change reported no valid monitors; keeping previous layout");
+            return;
+        }
         let topology_changed = !monitor_topology_eq(&self.state.work_areas, &next);
         let before = summarize_work_areas(&self.state.work_areas);
         let after = summarize_work_areas(&next);
@@ -758,7 +769,7 @@ impl App {
     }
 
     /// One ordered layout transition for monitor changes and restored/imported layouts.
-    fn sync_layout_windows(&mut self, rebuild_backdrops: bool) {
+    pub(in crate::app) fn sync_layout_windows(&mut self, rebuild_backdrops: bool) {
         let before: Vec<HWND> = self.fences.values().map(|w| w.hwnd()).collect();
         self.sync_fence_windows();
         for fence in self.state.host_fences() {
@@ -814,6 +825,19 @@ mod tests {
         assert!(monitor_topology_eq(&a, &taskbar_moved));
         assert!(!monitor_topology_eq(&a, &dpi_changed));
         assert!(!monitor_topology_eq(&a, &res_changed));
+    }
+
+    #[test]
+    fn filter_valid_work_areas_drops_empty_monitors() {
+        let valid = sample_area(r"\\.\DISPLAY1", 1032, 1080, 120);
+        let mut empty_w = sample_area(r"\\.\DISPLAY2", 1032, 1080, 96);
+        empty_w.mon_right = empty_w.mon_left;
+        let mut empty_h = sample_area(r"\\.\DISPLAY3", 1032, 1080, 96);
+        empty_h.mon_bottom = empty_h.mon_top;
+
+        let filtered = filter_valid_work_areas(vec![empty_w, valid.clone(), empty_h]);
+        assert_eq!(filtered.len(), 1);
+        assert_eq!(filtered[0].device_path, valid.device_path);
     }
 }
 

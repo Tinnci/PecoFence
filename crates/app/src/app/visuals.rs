@@ -19,7 +19,9 @@ use std::time::Instant;
 use windows_core::Result;
 
 enum WallpaperJobResult {
-    Unchanged,
+    Unchanged {
+        generation: u64,
+    },
     SolidFallback {
         generation: u64,
         signature: String,
@@ -378,18 +380,22 @@ impl App {
     pub(super) fn check_wallpaper(&mut self, reason: &str) {
         let current_gen = WALLPAPER_GEN.load(Ordering::Acquire);
         let (_, rx) = wallpaper_channel();
-        let mut drained = false;
+        let mut handled_current = false;
         if let Ok(guard) = rx.try_lock() {
             while let Ok(result) = guard.try_recv() {
-                drained = true;
                 match result {
-                    WallpaperJobResult::Unchanged => {}
+                    WallpaperJobResult::Unchanged { generation } => {
+                        if generation == current_gen {
+                            handled_current = true;
+                        }
+                    }
                     WallpaperJobResult::Failed {
                         generation,
                         reason,
                         error,
                     } => {
                         if generation == current_gen {
+                            handled_current = true;
                             tracing::debug!(
                                 reason,
                                 %error,
@@ -406,6 +412,7 @@ impl App {
                         if generation != current_gen {
                             continue;
                         }
+                        handled_current = true;
                         let backdrops = Rc::new(BackdropSets::default());
                         self.wallpaper_cache
                             .insert(signature.clone(), backdrops.clone());
@@ -431,6 +438,7 @@ impl App {
                         if generation != current_gen {
                             continue;
                         }
+                        handled_current = true;
                         let (backdrops, cache_hit) = match self.wallpaper_cache.get(&signature) {
                             Some(cached) => (cached, true),
                             None => {
@@ -452,7 +460,7 @@ impl App {
                 }
             }
         }
-        if drained {
+        if handled_current {
             return;
         }
         if WALLPAPER_IN_FLIGHT
@@ -486,12 +494,16 @@ impl App {
                     }
                 };
                 let Ok(snapshot) = wallpaper_snapshot(override_path.as_deref()) else {
-                    let _ = tx.send(WallpaperJobResult::Unchanged);
+                    let _ = tx.send(WallpaperJobResult::Unchanged {
+                        generation: current_gen,
+                    });
                     return;
                 };
                 let signature = snapshot.signature();
                 if expected_sig.as_deref() == Some(signature.as_str()) {
-                    let _ = tx.send(WallpaperJobResult::Unchanged);
+                    let _ = tx.send(WallpaperJobResult::Unchanged {
+                        generation: current_gen,
+                    });
                     return;
                 }
                 let started = Instant::now();

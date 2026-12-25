@@ -255,7 +255,7 @@ mod candidate_error_tests {
             "capture loss keeps keyboard focus"
         );
         assert!(content.interaction.hovered.is_none());
-        assert!(content.repaint_feedback(&surface, 96).unwrap());
+        assert!(content.repaint_feedback(&surface, 96, 1).unwrap());
         assert_eq!(
             content.release_at(10.0, 10.0),
             None,
@@ -302,7 +302,7 @@ mod candidate_error_tests {
         assert_eq!(content.hit_at(10.0, 10.0).unwrap().action, 7);
         assert!(content.invalidation.needs_layout());
         fail.set(false);
-        assert!(content.repaint_feedback(&surface, 96).unwrap());
+        assert!(content.repaint_feedback(&surface, 96, 1).unwrap());
         assert_eq!(
             prepares.get(),
             2,

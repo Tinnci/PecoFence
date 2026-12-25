@@ -7,8 +7,9 @@ use pecofence_plugin_api::{Exposure, HostCommand, PanelEvent, PanelUpdate};
 
 impl FenceViewState {
     pub(in crate::fence_window) fn redraw_plugin_feedback(&mut self) {
+        let device_epoch = (u64::from(self.stack.device_generation()) << 32) | u64::from(self.dpi);
         if let Some(panel) = &mut self.panel_host.plugin_panel {
-            match panel.repaint_feedback(&self.content_panel, self.dpi) {
+            match panel.repaint_feedback(&self.content_panel, self.dpi, device_epoch) {
                 Ok(ok) => self.note_draw_result(ok),
                 Err(error) => tracing::warn!(%error, "panel feedback redraw failed"),
             }

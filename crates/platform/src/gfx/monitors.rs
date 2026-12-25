@@ -24,7 +24,7 @@ pub struct MonitorInfo {
 
 impl MonitorInfo {
     pub fn scale(&self) -> f32 {
-        self.dpi as f32 / USER_DEFAULT_SCREEN_DPI as f32
+        self.dpi.max(1) as f32 / USER_DEFAULT_SCREEN_DPI as f32
     }
 }
 
@@ -72,7 +72,15 @@ pub fn query(monitor: HMONITOR) -> Option<MonitorInfo> {
         }
         let mut dpi_x = USER_DEFAULT_SCREEN_DPI as u32;
         let mut dpi_y = dpi_x;
-        let _ = GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut dpi_x, &mut dpi_y);
+        let hr = GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut dpi_x, &mut dpi_y);
+        if hr.is_err() || dpi_x == 0 {
+            tracing::debug!(
+                hresult = ?hr,
+                dpi_x,
+                "GetDpiForMonitor failed or returned 0; falling back to default DPI"
+            );
+            dpi_x = USER_DEFAULT_SCREEN_DPI as u32;
+        }
         let refresh_hz = query_refresh_hz(&info.szDevice);
         Some(MonitorInfo {
             handle: monitor,

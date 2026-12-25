@@ -434,16 +434,33 @@ pub(super) fn on_dpichanged(
     lparam: isize,
 ) -> Option<isize> {
     let HandlerCtx { view, .. } = h;
-    let new_dpi = msg::lo_u16(wparam);
+    let new_dpi = msg::lo_u16(wparam) as u32;
     // SAFETY: WM_DPICHANGED's lParam points to a RECT owned by the system for the
     // duration of the message.
     let suggested = unsafe { *(lparam as *const RECT) };
     {
         let mut guard = view.borrow_mut();
         if let Some(v) = guard.as_mut() {
-            v.apply_dpi(new_dpi as u32);
+            let old_dpi = v.dpi;
+            let effective_dpi = new_dpi.max(96);
+            if old_dpi > 0 && new_dpi > 0 && effective_dpi != old_dpi {
+                let ratio = effective_dpi as f32 / old_dpi as f32;
+                let (gx, gy) = h.grab_offset.get();
+                h.grab_offset.set((
+                    (gx as f32 * ratio).round() as i32,
+                    (gy as f32 * ratio).round() as i32,
+                ));
+                if let Some(drag) = v.title_bar.remote_drag.as_mut() {
+                    drag.offset = (
+                        (drag.offset.0 as f32 * ratio).round() as i32,
+                        (drag.offset.1 as f32 * ratio).round() as i32,
+                    );
+                }
+            }
+            v.apply_dpi(new_dpi);
         }
     }
+    let prev_size = window::window_rect_size(hwnd);
     let _ = window::set_window_bounds(
         hwnd,
         suggested.left,
@@ -451,12 +468,25 @@ pub(super) fn on_dpichanged(
         suggested.right - suggested.left,
         suggested.bottom - suggested.top,
     );
-    // Windows need not send WM_SIZE when the recommended physical size is unchanged.
-    // DPI still changes the optical bezel, root clip and content layout in that case.
-    if let Some(v) = view.borrow_mut().as_mut() {
+    let next_size = window::window_rect_size(hwnd);
+    // Windows sends WM_SIZE synchronously when set_window_bounds changes the size,
+    // which already updates backdrop, layout, redraw, and shadow. Only run this
+    // fallback when the recommended physical size is unchanged.
+    if next_size == prev_size
+        && let Some(v) = view.borrow_mut().as_mut()
+    {
         v.update_backdrop();
-        let (w, h) = window::window_rect_size(hwnd);
-        if let Err(error) = v.layout_panels(w, h).and_then(|_| v.redraw()) {
+        let (w, h) = next_size;
+        let drawn = if v.height_animating() {
+            // Frame-clock resize: the content surface is frozen at its
+            // expanded size; only the chrome (backdrop, rim) follows.
+            v.update_shape_clip(w, h)
+                .and_then(|_| v.chrome_panel.resize(w, h))
+                .and_then(|_| v.draw_chrome_panel())
+        } else {
+            v.layout_panels(w, h).and_then(|_| v.redraw())
+        };
+        if let Err(error) = drawn {
             tracing::error!(%error, "redraw after DPI change failed");
         }
         v.update_shadow();

@@ -39,7 +39,11 @@ impl App {
         // What the file (plus the desktop-path migration) wants the settings to be.
         let new_settings = self.state.config.settings.clone();
         self.sync_desktop_if_available("config adopted");
-        self.relayout_from_state();
+        if self.state.save_allowed {
+            self.state.ensure_layout();
+            self.sync_layout_windows(false);
+            self.refresh_all();
+        }
         // Re-apply the settings through the diff path so the anchor / Run-key side effects
         // (hide_real_icons, quick_hide.enabled, show_desktop, autostart) and the ctx.behavior
         // cells update exactly as if the user had changed them on the page.
@@ -59,7 +63,11 @@ impl App {
         self.end_peek_now();
         let new_settings = self.state.config.settings.clone();
         self.apply_settings_from(old_settings, new_settings, false);
-        self.relayout_from_state();
+        if self.state.save_allowed {
+            self.state.ensure_layout();
+            self.sync_layout_windows(false);
+            self.refresh_all();
+        }
         self.refresh_portals();
         self.refresh_visuals(true);
         self.push_settings_state();

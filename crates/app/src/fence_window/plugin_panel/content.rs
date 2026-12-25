@@ -343,16 +343,20 @@ impl PluginPanelContent {
             .unwrap_or_default()
     }
 
-    pub(super) fn repaint_feedback(&mut self, surface: &Panel, dpi: u32) -> Result<bool> {
+    pub(super) fn repaint_feedback(
+        &mut self,
+        surface: &Panel,
+        dpi: u32,
+        device_epoch: u64,
+    ) -> Result<bool> {
         self.invalidation.request(FrameInvalidation::Feedback);
-        if !self.storage.is_some_and(|(epoch, frame_dpi, _)| {
-            epoch == surface.surface_epoch() && frame_dpi == dpi
-        }) {
+        if self.storage != Some((surface.surface_epoch(), dpi, device_epoch)) {
             return Ok(true);
         }
         let Some(frame) = &self.committed else {
             return Ok(true);
         };
+        let scale = dpi.max(96) as f32 / 96.0;
         let mut error = None;
         let mut formats = self.text_formats.borrow_mut();
         let drawn = surface.draw_candidate(dpi, |session, _, _| {
@@ -366,7 +370,7 @@ impl PluginPanelContent {
                     &self.interaction,
                     frame.as_ref(),
                     &self.feedback_theme,
-                    dpi as f32 / 96.0,
+                    scale,
                     self.fallback_feedback_radius,
                     self.grab,
                 )

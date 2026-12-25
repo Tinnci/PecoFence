@@ -139,13 +139,25 @@ pub fn denormalize(geo: &NormGeometry, work: &WorkArea) -> PxRect {
     let x = x.clamp(0.0, (work_w - w).max(0.0));
     let y = y.clamp(0.0, (work_h - h).max(0.0));
 
-    let left = work.left + (x * s).round() as i32;
-    let top = work.top + (y * s).round() as i32;
+    let mut left = work.left + (x * s).round() as i32;
+    let mut top = work.top + (y * s).round() as i32;
+    let mut right = left + (w * s).round() as i32;
+    let mut bottom = top + (h * s).round() as i32;
+    if right > work.right {
+        let shift = right - work.right;
+        left = (left - shift).max(work.left);
+        right = work.right;
+    }
+    if bottom > work.bottom {
+        let shift = bottom - work.bottom;
+        top = (top - shift).max(work.top);
+        bottom = work.bottom;
+    }
     PxRect {
         left,
         top,
-        right: left + (w * s).round() as i32,
-        bottom: top + (h * s).round() as i32,
+        right,
+        bottom,
     }
 }
 
@@ -241,5 +253,228 @@ mod tests {
         assert!(r.left >= 0 && r.right <= 800 && r.top >= 0 && r.bottom <= 600);
         assert_eq!(r.width(), MIN_W_DIP as i32);
         assert_eq!(r.height(), MIN_H_DIP as i32);
+    }
+
+    #[test]
+    fn negative_coordinate_secondary_monitors_roundtrip_and_clamp() {
+        let left_mon = WorkArea {
+            device_path: "left".into(),
+            left: -1920,
+            top: 0,
+            right: 0,
+            bottom: 1040,
+            dpi: 96,
+            mon_left: -1920,
+            mon_top: 0,
+            mon_right: 0,
+            mon_bottom: 1080,
+        };
+        let r_left = PxRect {
+            left: -1920 + 16,
+            top: 24,
+            right: -1920 + 336,
+            bottom: 424,
+        };
+        let g_left = normalize(r_left, &left_mon);
+        assert_eq!(g_left.anchor, Anchor::LeftTop);
+        assert_eq!(denormalize(&g_left, &left_mon), r_left);
+
+        let r_left_right_edge = PxRect {
+            left: -336,
+            top: 1040 - 400,
+            right: -16,
+            bottom: 1040 - 16,
+        };
+        let g_edge = normalize(r_left_right_edge, &left_mon);
+        assert_eq!(g_edge.anchor, Anchor::RightBottom);
+        assert_eq!(denormalize(&g_edge, &left_mon), r_left_right_edge);
+
+        let above_mon = WorkArea {
+            device_path: "above".into(),
+            left: 0,
+            top: -1080,
+            right: 1920,
+            bottom: -40,
+            dpi: 120,
+            mon_left: 0,
+            mon_top: -1080,
+            mon_right: 1920,
+            mon_bottom: 0,
+        };
+        let r_above = PxRect {
+            left: 120,
+            top: -980,
+            right: 520,
+            bottom: -680,
+        };
+        let g_above = normalize(r_above, &above_mon);
+        assert_eq!(denormalize(&g_above, &above_mon), r_above);
+
+        let oob = NormGeometry {
+            monitor: "above".into(),
+            x: 5000.0,
+            y: 5000.0,
+            w: 300.0,
+            h: 200.0,
+            work_w: above_mon.width_dip(),
+            work_h: above_mon.height_dip(),
+            anchor: Anchor::LeftTop,
+        };
+        let clamped = denormalize(&oob, &above_mon);
+        assert!(clamped.left >= above_mon.left && clamped.right <= above_mon.right);
+        assert!(clamped.top >= above_mon.top && clamped.bottom <= above_mon.bottom);
+    }
+
+    #[test]
+    fn fractional_dpi_edges_never_overflow_work_area() {
+        for (dpi, w, h) in [
+            (120, 1920, 1032),
+            (120, 1921, 1041),
+            (144, 2560, 1390),
+            (144, 1921, 1041),
+            (168, 2560, 1380),
+            (168, 1921, 1041),
+        ] {
+            let wa = work(dpi, w, h);
+            let r = PxRect {
+                left: w - 320,
+                top: h - 240,
+                right: w,
+                bottom: h,
+            };
+            let g = normalize(r, &wa);
+            let back = denormalize(&g, &wa);
+            assert!(
+                back.left >= wa.left
+                    && back.right <= wa.right
+                    && back.top >= wa.top
+                    && back.bottom <= wa.bottom,
+                "dpi={dpi} wa={w}x{h} back={back:?}"
+            );
+            assert_eq!(back.right, wa.right, "dpi={dpi} wa={w}x{h}");
+            assert_eq!(back.bottom, wa.bottom, "dpi={dpi} wa={w}x{h}");
+        }
+
+        // Direct case where independent round(x * s) + round(w * s) overflows by 1px:
+        // At 125% DPI (s = 1.25), work is 125x125px (100x100 DIP).
+        // x = 0.4 -> x * s = 0.5 -> round 1; w = 99.6 -> w * s = 124.5 -> round 125; 1 + 125 = 126 > 125.
+        let wa = work(120, 125, 125);
+        let g = NormGeometry {
+            monitor: "m".into(),
+            x: 0.4,
+            y: 0.4,
+            w: 99.6,
+            h: 99.6,
+            work_w: 100.0,
+            work_h: 100.0,
+            anchor: Anchor::LeftTop,
+        };
+        let back = denormalize(&g, &wa);
+        assert_eq!(back.left, 0);
+        assert_eq!(back.top, 0);
+        assert_eq!(back.right, 125);
+        assert_eq!(back.bottom, 125);
+    }
+
+    #[test]
+    fn taskbar_left_and_top_offsets_are_respected() {
+        let wa = WorkArea {
+            device_path: "m".into(),
+            left: 64,
+            top: 48,
+            right: 1920,
+            bottom: 1080,
+            dpi: 120,
+            mon_left: 0,
+            mon_top: 0,
+            mon_right: 1920,
+            mon_bottom: 1080,
+        };
+        let r = PxRect {
+            left: 64,
+            top: 48,
+            right: 64 + 350,
+            bottom: 48 + 250,
+        };
+        let g = normalize(r, &wa);
+        assert_eq!(g.anchor, Anchor::LeftTop);
+        assert_eq!(denormalize(&g, &wa), r);
+
+        let oob = NormGeometry {
+            monitor: "m".into(),
+            x: -200.0,
+            y: -100.0,
+            w: 200.0,
+            h: 160.0,
+            work_w: wa.width_dip(),
+            work_h: wa.height_dip(),
+            anchor: Anchor::LeftTop,
+        };
+        let clamped = denormalize(&oob, &wa);
+        assert_eq!(clamped.left, wa.left);
+        assert_eq!(clamped.top, wa.top);
+        assert!(clamped.right <= wa.right && clamped.bottom <= wa.bottom);
+    }
+
+    #[test]
+    fn straddling_fence_clamps_and_resolve_work_area_falls_back() {
+        let primary = WorkArea {
+            device_path: "primary".into(),
+            left: 0,
+            top: 0,
+            right: 1920,
+            bottom: 1040,
+            dpi: 96,
+            mon_left: 0,
+            mon_top: 0,
+            mon_right: 1920,
+            mon_bottom: 1080,
+        };
+        let secondary = WorkArea {
+            device_path: "secondary".into(),
+            left: 1920,
+            top: 0,
+            right: 3840,
+            bottom: 1040,
+            dpi: 144,
+            mon_left: 1920,
+            mon_top: 0,
+            mon_right: 3840,
+            mon_bottom: 1080,
+        };
+        let straddling = PxRect {
+            left: 1700,
+            top: 100,
+            right: 2100,
+            bottom: 400,
+        };
+        let g = normalize(straddling, &primary);
+        let back = denormalize(&g, &primary);
+        assert!(back.left >= primary.left && back.right <= primary.right);
+        assert_eq!(back.right, primary.right);
+        assert_eq!(back.width(), 400);
+
+        let areas = [primary.clone(), secondary.clone()];
+        assert_eq!(
+            resolve_work_area(&g, &areas).map(|a| a.device_path.as_str()),
+            Some("primary")
+        );
+        let on_secondary = NormGeometry {
+            monitor: "secondary".into(),
+            ..g.clone()
+        };
+        assert_eq!(
+            resolve_work_area(&on_secondary, &areas).map(|a| a.device_path.as_str()),
+            Some("secondary")
+        );
+        let unplugged = NormGeometry {
+            monitor: "missing".into(),
+            ..g
+        };
+        assert_eq!(
+            resolve_work_area(&unplugged, &areas).map(|a| a.device_path.as_str()),
+            Some("primary")
+        );
+        assert_eq!(resolve_work_area(&unplugged, &[]), None);
     }
 }
