@@ -37,12 +37,14 @@ pub(crate) fn notice(error: bool, message: &str) -> View {
 
 /// Width of the control column in a settings row (combo boxes, sliders).
 pub(super) const ROW_CONTROL_WIDTH: f64 = 240.0;
+/// Hero card corners at the top of a page.
+pub(super) const HERO_RADIUS: f64 = 12.0;
 /// Outer corners of a settings group, as on Windows 11 cards.
-const OUTER_RADIUS: f64 = 8.0;
+pub(super) const OUTER_RADIUS: f64 = 8.0;
 /// Corners between rows of one group. The small inner radius and 2 px gap make a section
 /// read as one connected list (Material 3 Expressive grouped lists) while every row keeps
 /// its own card.
-const INNER_RADIUS: f64 = 3.0;
+pub(super) const INNER_RADIUS: f64 = 3.0;
 const GROUP_GAP: f64 = 2.0;
 
 /// Segoe Fluent Icons glyphs used by the settings rows.
@@ -351,7 +353,7 @@ pub(super) fn slider_row(
 pub(crate) fn card(content: View) -> View {
     surface(
         content,
-        windows_reactor::CornerRadius::new(8.0, 8.0, 8.0, 8.0),
+        windows_reactor::CornerRadius::new(OUTER_RADIUS, OUTER_RADIUS, OUTER_RADIUS, OUTER_RADIUS),
     )
 }
 

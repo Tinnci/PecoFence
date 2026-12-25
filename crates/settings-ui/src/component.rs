@@ -125,7 +125,7 @@ impl Component for SettingsComponent {
             WindowVisuals::new()
                 .client_size(1080.0, 780.0)
                 .constraints(WindowConstraints {
-                    min_width: Some(560.0),
+                    min_width: Some(680.0),
                     min_height: Some(520.0),
                     max_width: None,
                     max_height: None,
@@ -308,7 +308,7 @@ impl SettingsComponent {
             .is_back_button_visible(NavigationViewBackButtonVisible::Collapsed)
             .is_settings_visible(false)
             .is_pane_open(self.pane_open)
-            .open_pane_length(280.0)
+            .open_pane_length(240.0)
             // The native TitleBar above already displays "PecoFence 设置"; setting pane_title
             // while both pane toggle and back buttons are hidden causes WinUI 3's
             // PaneTitleTextBlock to overlap the first NavigationViewItem ("常规").
@@ -355,6 +355,7 @@ impl SettingsComponent {
                                     .content(
                                         windows_reactor::StackPanel::new()
                                             .spacing(14.0)
+                                            .max_width(920.0)
                                             .keyed_children(body),
                                     ),
                             ),
@@ -368,7 +369,7 @@ impl SettingsComponent {
             NavigationViewPaneDisplayMode::LeftCompact
         } else if self.pane_open && self.placement.is_none_or(|p| p.width >= 1008) {
             // Explicit Left avoids WinUI 3's Auto-mode initial 0-width Compact->Expanded
-            // race that leaves MenuItemsScrollViewer stuck at 48px inside a 280px PaneRoot.
+            // race that leaves MenuItemsScrollViewer stuck at 48px inside a 240px PaneRoot.
             NavigationViewPaneDisplayMode::Left
         } else {
             NavigationViewPaneDisplayMode::Auto
@@ -376,7 +377,7 @@ impl SettingsComponent {
     }
 
     pub(crate) fn open_pane_length(&self) -> f64 {
-        if self.pane_open { 280.0 } else { 48.0 }
+        if self.pane_open { 240.0 } else { 48.0 }
     }
 
     pub(crate) fn window_size(&self) -> Option<(i32, i32)> {

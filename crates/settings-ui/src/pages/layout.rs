@@ -266,7 +266,7 @@ pub(super) fn layout(
                 context.callback(Message::MonitorSecond),
             ),
             Row::new(
-                String::new(),
+                tr("布局交换"),
                 Some(
                     Button::new()
                         .content(tr("交换显示器布局"))
@@ -429,7 +429,7 @@ fn storage_hero(
         })
         .border_brush(ThemeBrush::CardStroke)
         .border_thickness(1.0)
-        .corner_radius(12.0)
+        .corner_radius(HERO_RADIUS)
         .padding(20.0)
         .content(
             Grid::new()

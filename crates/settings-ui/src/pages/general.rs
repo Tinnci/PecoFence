@@ -270,57 +270,56 @@ pub(super) fn general(view: &SettingsView, context: &mut ViewContext<SettingsCom
         )
         .icon(glyph::QUIET),
     ];
-    StackPanel::new()
-        .spacing(8.0)
-        .children(vec![
-            section("桌面与启动"),
-            group(desktop),
-            section("外观"),
-            group(appearance),
-            section("栅栏行为"),
-            group(behavior),
-            section("Peek 浮现栅栏"),
-            note("单击托盘图标或按快捷键，把所有栅栏浮到当前窗口之上；再按一次、按 Esc 或点击空白处返回。"),
-            group(peek),
-            section("CI/CD"),
-            note("开启「失败提醒」的任务构建失败时，发出一条通知。通知遵循 Windows 的专注助手与勿扰设置。"),
-            group(vec![toggle(
-                "CI 失败通知",
-                s.ci_failure_notifications,
-                enabled,
-                context,
-                SettingChange::CiFailureNotifications,
-            )]),
-            section("CI/CD 快捷键"),
-            supporting(view.ci_hotkey_status.as_str()),
-            group(vec![
-                toggle(
-                    "启用 CI/CD 快捷键",
-                    s.ci_hotkey_enabled,
-                    enabled,
-                    context,
-                    SettingChange::CiHotkeyEnabled,
-                ),
-                field_combo(
-                    "CI/CD 快捷键",
-                    &["Ctrl + Alt + J", "Ctrl + Alt + K", "Ctrl + Alt + L"],
-                    match s.ci_hotkey_key {
-                        0x4B => 1,
-                        0x4C => 2,
-                        _ => 0,
-                    },
-                    enabled,
-                    context.callback(|i: Option<usize>| {
-                        Message::Setting(SettingChange::CiHotkeyKey(match i.unwrap_or(0) {
-                            1 => 0x4B,
-                            2 => 0x4C,
-                            _ => 0x4A,
-                        }))
-                    }),
-                ),
-            ]),
-        ])
-        .into()
+    let mut sections = vec![
+        section("桌面与启动"),
+        group(desktop),
+        section("外观"),
+        group(appearance),
+        section("栅栏行为"),
+        group(behavior),
+        section("Peek 浮现栅栏"),
+        note("单击托盘图标或按快捷键，把所有栅栏浮到当前窗口之上；再按一次、按 Esc 或点击空白处返回。"),
+        group(peek),
+        section("CI/CD"),
+        note("开启「失败提醒」的任务构建失败时，发出一条通知。通知遵循 Windows 的专注助手与勿扰设置。"),
+    ];
+    if !view.ci_hotkey_status.is_empty() {
+        sections.push(supporting(view.ci_hotkey_status.as_str()));
+    }
+    sections.push(group(vec![
+        toggle(
+            "CI 失败通知",
+            s.ci_failure_notifications,
+            enabled,
+            context,
+            SettingChange::CiFailureNotifications,
+        ),
+        toggle(
+            "启用 CI/CD 快捷键",
+            s.ci_hotkey_enabled,
+            enabled,
+            context,
+            SettingChange::CiHotkeyEnabled,
+        ),
+        field_combo(
+            "CI/CD 快捷键",
+            &["Ctrl + Alt + J", "Ctrl + Alt + K", "Ctrl + Alt + L"],
+            match s.ci_hotkey_key {
+                0x4B => 1,
+                0x4C => 2,
+                _ => 0,
+            },
+            enabled && s.ci_hotkey_enabled,
+            context.callback(|i: Option<usize>| {
+                Message::Setting(SettingChange::CiHotkeyKey(match i.unwrap_or(0) {
+                    1 => 0x4B,
+                    2 => 0x4C,
+                    _ => 0x4A,
+                }))
+            }),
+        ),
+    ]));
+    StackPanel::new().spacing(8.0).children(sections).into()
 }
 
 pub(super) fn widgets(view: &SettingsView, context: &mut ViewContext<SettingsComponent>) -> View {

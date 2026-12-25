@@ -64,14 +64,14 @@ fn wide_initial_mount_uses_explicit_left_pane_mode() {
     let (input, _events) = sample_input();
     let mut comp = SettingsComponent::new(&input);
     assert!(comp.pane_open);
-    assert_eq!(comp.open_pane_length(), 280.0);
+    assert_eq!(comp.open_pane_length(), 240.0);
     assert_eq!(
         comp.pane_display_mode(),
         NavigationViewPaneDisplayMode::Left,
         "initial wide mount must use explicit Left to avoid WinUI Auto 0-width desync"
     );
 
-    // Collapsing switches to LeftCompact (48px, no 280px blank gap).
+    // Collapsing switches to LeftCompact (48px, no 240px blank gap).
     comp.pane_open = false;
     comp.pane_override = Some(false);
     assert_eq!(comp.open_pane_length(), 48.0);
@@ -80,10 +80,10 @@ fn wide_initial_mount_uses_explicit_left_pane_mode() {
         NavigationViewPaneDisplayMode::LeftCompact
     );
 
-    // Re-expanding returns to explicit Left (280px).
+    // Re-expanding returns to explicit Left (240px).
     comp.pane_open = true;
     comp.pane_override = Some(true);
-    assert_eq!(comp.open_pane_length(), 280.0);
+    assert_eq!(comp.open_pane_length(), 240.0);
     assert_eq!(
         comp.pane_display_mode(),
         NavigationViewPaneDisplayMode::Left
